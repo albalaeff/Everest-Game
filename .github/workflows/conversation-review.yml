@@ -42,7 +42,7 @@ jobs:
         # A stallholder may spend up to 15 simulated seconds putting goods
         # down before the reply. Record the occupied worker independently.
         scene: [stands, shop+inside, stall, work, company+guide]
-    timeout-minutes: ${{ matrix.scene == 'stall' && 46 || 32 }}
+    timeout-minutes: ${{ matrix.scene == 'stall' && 55 || 45 }}
     defaults:
       run:
         shell: pwsh
@@ -149,8 +149,49 @@ jobs:
                   raise ValueError(f'Incomplete {name} sequence: {len(frames)}')
               print(name, len(frames), 'frames, 10 frames per simulated second')
               frames[0].save(root / f'{name}.gif', save_all=True, append_images=frames[1:], duration=100, loop=0)
+              # A GIF encoder can combine identical frames. Check the decoded
+              # playback clock including holds, then print one strip per second
+              # for the four sellers so a reviewer can inspect every interval.
+              with Image.open(root / f'{name}.gif') as preview:
+                  elapsed = 0
+                  for i in range(preview.n_frames):
+                      preview.seek(i)
+                      duration = preview.info.get('duration', 0)
+                      if duration <= 0 or duration % 100:
+                          raise ValueError(f'Bad delay in {name} at frame {i}')
+                      elapsed += duration
+                  if elapsed != len(frames) * 100:
+                      raise ValueError(f'Bad playback duration for {name}')
+                  print(name, '1x playback duration (ms)', elapsed)
           '@ | python -
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
+
+      - name: Show the sellers in order at 100 ms intervals
+        if: matrix.scene == 'shop+inside' || matrix.scene == 'stall' || matrix.scene == 'work'
+        run: |
+          Add-Type -AssemblyName System.Drawing
+          foreach ($name in $env:SCENE.Split('+')) {
+            $files = @(Get-ChildItem "$env:RUNNER_TEMP\conversations\$name-*.jpg" | Sort-Object Name)
+            for ($i = 0; $i -lt $files.Count; $i += 10) {
+              $count = [Math]::Min(10,$files.Count - $i)
+              $sheet = [Drawing.Bitmap]::new(160 * $count,216)
+              $canvas = [Drawing.Graphics]::FromImage($sheet)
+              $bytes = [IO.MemoryStream]::new()
+              try {
+                for ($j = 0; $j -lt $count; $j++) {
+                  $frame = [Drawing.Image]::FromFile($files[$i+$j].FullName)
+                  $tile = [Drawing.Rectangle]::new(160 * $j,0,160,216)
+                  try { $canvas.DrawImage($frame,$tile,280,0,400,540,[Drawing.GraphicsUnit]::Pixel) }
+                  finally { $frame.Dispose() }
+                }
+                $sheet.Save($bytes,[Drawing.Imaging.ImageFormat]::Jpeg)
+                $data = [Convert]::ToBase64String($bytes.ToArray())
+                for ($k = 0; $k -lt $data.Length; $k += 6000) {
+                  Write-Host ("STRIP $name-$i " + $data.Substring($k,[Math]::Min(6000,$data.Length-$k)))
+                }
+              } finally { $bytes.Dispose(); $canvas.Dispose(); $sheet.Dispose() }
+            }
+          }
 
       - uses: actions/upload-artifact@v7
         if: always()

@@ -157,6 +157,11 @@ public partial class City
         await Shot("flowers", Valley.Market(16,0), Towards(Valley.Market(16,0),Valley.Market(14,-5)), -.04f);
         await Shot("junction", Valley.Market(10,0), Towards(Indra,Ason), .12f);
         await ThamelView("thamel");
+        foreach (var (name, eye, target, high) in _valley.ElevationViews())
+        {
+            float pitch = Mathf.Atan2(high * .55f - 1.65f, eye.DistanceTo(target));
+            await Shot(name, eye, Towards(eye, target), pitch);
+        }
         await Shot("basantapur", Durbar + P(0, 14), .14f, .22f);
         await StreetView("asan", Ason, Ratna, 12, -.28f);
         await StreetView("indra", Ason, Durbar, 43, .36f);

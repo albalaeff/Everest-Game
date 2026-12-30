@@ -229,10 +229,12 @@ public partial class City
             await frames(18);
             if (render != null)
             {
-                await InspectTraveller(render);
-                await frames(3);
+                await InspectTraveller(render, Press);
+                ReturnToArrivals();
+                await frames(18);
             }
-            float left = 1, right = 0, path = 1, walk = 0, run = 0;
+            float left = 1, right = 0, path = 1, walk = 0, run = 0, motion = 0;
+            _traveller.CheckOutfit();
             float highest = 1, lowest = 0, crown = 1, ground = 0, height = float.MaxValue;
             for (int i = 0; i < 66; i++)
             {
@@ -274,6 +276,7 @@ public partial class City
                 crown = Mathf.Min(crown, _camera.UnprojectPosition(floor + Vector3.Up * 1.82f).Y / size.Y);
                 ground = Mathf.Max(ground, _camera.UnprojectPosition(floor).Y / size.Y);
                 height = Mathf.Min(height, _camera.GlobalPosition.Y - floor.Y);
+                motion = Mathf.Max(motion, _traveller.HemTravel);
                 if (i is >= 6 and < 16) walk = Mathf.Max(walk, _traveller.ShoeLift());
                 if (i is >= 21 and < 28) run = Mathf.Max(run, _traveller.ShoeLift());
                 if (!_outsideView || !_traveller.Visible || !_camera.Current || !_feet.IsOnFloor())
@@ -293,6 +296,8 @@ public partial class City
             // Leave space for the trailing shoe above the controls at the bottom.
             verify(crown > .49f && ground < .92f, "clear central sightline and room below shoes");
             verify(walk > .03f && run > .145f && run > walk + .04f, "shoes clear the floor with higher recovery at a run");
+            GD.Print($"KTM CLOTH peak={motion * 1000:F2}mm");
+            verify(motion is > .0002f and <= .0111f, "bounded jacket movement during starts, running and turns");
             verify(_traveller.Still, "back at rest after turning");
             await CheckFollowClearance(frames, verify, render);
             Handle(camera);
@@ -301,8 +306,8 @@ public partial class City
     }
 
     // The regular follow camera only sees the back. Inspect the same posed
-    // passenger at arrivals without changing their stance or the player's lens.
-    private async Task InspectTraveller(Action<string, Image> render)
+    // passenger at arrivals and on a short separate walk with a closer lens.
+    private async Task InspectTraveller(Action<string, Image> render, Action<Key, bool> press)
     {
         var view = new Camera3D { Far = _camera.Far };
         bool hud = _hud.Visible;
@@ -325,6 +330,28 @@ public partial class City
             await Shot("traveller-profile", new(-.79f, 1.63f, -.33f), 1.61f, 31);
             await Shot("traveller-jacket", new(-.5f, 1.34f, -1.45f), 1.32f, 40);
             await Shot("traveller-outfit", new(.74f, 1.14f, -2.1f), .92f, 49);
+            await Shot("traveller-face", new(0, 1.65f, -.88f), 1.645f, 26);
+            await Shot("traveller-chest", new(.17f, 1.32f, -1.32f), 1.25f, 32);
+            await Shot("traveller-sleeve", new(1.16f, 1.3f, .31f), 1.23f, 36);
+            await Shot("traveller-back", new(-.12f, 1.39f, 1.43f), 1.27f, 34);
+            await Shot("traveller-trousers", new(-.85f, .71f, 1.58f), .56f, 37);
+            _traveller.StartBlinkCheck();
+            for (int i = 0; i < 9; i++)
+                await Shot($"traveller-lids-{i}", new(.015f, 1.68f, -.56f), 1.67f, 19);
+
+            // Follow the rear pleats, hem and swinging sleeves through a start
+            // and a stop. Restore the approach mark before the regular walk.
+            try
+            {
+                for (int i = 0; i < 24; i++)
+                {
+                    if (i == 2) press(Key.W, true);
+                    if (i == 14) press(Key.W, false);
+                    floor = _traveller.BodyCentre - Vector3.Up * .97f;
+                    await Shot($"traveller-drape-{i:D2}", new(.42f, 1.32f, 1.38f), 1.15f, 39);
+                }
+            }
+            finally { press(Key.W, false); }
         }
         finally
         {
@@ -355,12 +382,16 @@ public partial class City
         await Settle(Streets.P(673, 148), "wall");
         verify(_camera.Position.X > 674 && _camera.Position.X + _lens.Radius < 674.5f,
             "short follow arm clears the passport wall");
+        var portrait = _traveller.VisiblePortrait();
+        verify(portrait != null, "face visible with the short follow arm");
         await Settle(Streets.P(674, 148), "eyes");
         verify(_outsideView && _followDistance == 0 && _camera.Position.DistanceTo(OwnEye().Origin) < .01f,
             "use own eyes when the lens cannot fit");
+        verify(_traveller.VisiblePortrait() == null, "face and beard hidden in the eye view");
         await Settle(Streets.P(670, 148), "recovery");
         verify(_outsideView && _followDistance > 3 && _camera.Position.Y > 2.2f,
             "recover the high follow shot on leaving the wall");
+        verify(ReferenceEquals(portrait, _traveller.VisiblePortrait()), "restore the same face after the cutaway");
 
         await Settle(Streets.P(672.5f, 151.22f), "lane");
         verify(_camera.Position.X > 675.5f && Mathf.Abs(_camera.Position.Z - 151) < .18f,
@@ -388,6 +419,45 @@ internal sealed partial class Traveller
 {
     // Physics can be a tick ahead of both the visible model and its camera.
     internal Vector3 BodyCentre => _root.GlobalPosition + Vector3.Up * .97f;
+
+    internal void StartBlinkCheck() => _lidTime = -.05f;
+
+    internal float CoatInCabin => _canvas.GetShaderParameter("in_cabin").AsSingle();
+
+    internal float HemTravel
+    {
+        get
+        {
+            float Edge(string uniform)
+            {
+                var strip = _canvas.GetShaderParameter(uniform).AsVector4();
+                return new Vector2(strip.Z, strip.W).Length();
+            }
+            return Mathf.Max(Edge("hem_l"), Edge("hem_r"));
+        }
+    }
+
+    // The second set of texture coordinates aliases the first two floats of
+    // each bind position. Check Godot's actual import, including split seams.
+    internal void CheckOutfit()
+    {
+        using var data = _skin.Mesh.SurfaceGetArrays(0);
+        var position = data[(int)Mesh.ArrayType.Vertex].AsVector3Array();
+        var rest = data[(int)Mesh.ArrayType.TexUV2].AsVector2Array();
+        if (position.Length == 0 || position.Length != rest.Length || _skin.GetActiveMaterial(0) != _canvas)
+            throw new InvalidOperationException("Missing traveller cloth or rest coordinates");
+        for (int i = 0; i < rest.Length; i++)
+            if (rest[i].DistanceTo(new(position[i].X, position[i].Y)) > .002f)
+                throw new InvalidOperationException($"Traveller bind mismatch at {i}");
+    }
+
+    // A missing override can mean the original imported face is visible.
+    // Check the effective finish through the actual camera transition.
+    internal Material? VisiblePortrait()
+    {
+        var face = _skin.GetActiveMaterial(FaceSurface);
+        return ReferenceEquals(face, _hiddenFace) ? null : face;
+    }
 
     // Clearance of the higher shoe above the level arrivals floor, after IK.
     internal float ShoeLift()

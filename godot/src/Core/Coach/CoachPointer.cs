@@ -125,7 +125,7 @@ public static class CoachPointer
             case CoachTip.Haul:
                 return world.LiftPoint() is { } edge ? new Pointing(edge, PointerWay.Down, true, PointerSays.Haul) : null;
             case CoachTip.LadderBroken:
-                return NearestEnd(view, world) is { } end ? new Pointing(end.Near, PointerWay.Down, true, PointerSays.Raise) : null;
+                return NearestEnd(view, world, brokenOnly: true) is { } end ? new Pointing(end.Near, PointerWay.Down, true, PointerSays.Raise) : null;
             case CoachTip.SeracCrack:
                 return new Pointing(Beside(-1), PointerWay.Left, false, PointerSays.BackOff);
             case CoachTip.StoppedUnderSeracs:
@@ -247,11 +247,15 @@ public static class CoachPointer
     }
 
     /// <summary>The ladder's end nearest the player, within reach of a tip about it, and its other end.</summary>
-    private static (Point Near, Point Far)? NearestEnd(ClimberView view, IPointerWorld world)
+    private static (Point Near, Point Far)? NearestEnd(ClimberView view, IPointerWorld world, bool brokenOnly = false)
     {
         (Point Near, Point Far, double Away)? best = null;
         foreach (var id in world.Ladders)
         {
+            if (brokenOnly && world.Condition(id) != LadderCondition.Broken)
+            {
+                continue;
+            }
             var shape = world.Ladder(id);
             if (shape.Count == 0)
             {

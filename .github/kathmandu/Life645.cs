@@ -168,17 +168,24 @@ public partial class City
             for (int i = 0; i < 65 && !_life.BetweenSamples; i++) await Draw();
             Require(_life.BetweenSamples, "No pause between samples at Mira's tray");
             var hand = _life.AskForPrice(_feet.Position);
+            start = (long)Engine.GetPhysicsFrames();
+            Capture("mira", 0, 0);
             var rest = hand().Origin;
             float reach = 0, normal = 0;
             for (int i = 0; i < 10; i++)
             {
                 await Draw();
+                Capture("mira", i + 1, (long)Engine.GetPhysicsFrames() - start);
                 var wrist = hand();
                 float from = wrist.Origin.DistanceTo(rest);
                 if (from > reach) (reach, normal) = (from, wrist.Basis.Y.Y);
             }
             Stand(stall - side * 6.5f, stall);
-            for (int i = 0; i < 7; i++) await Draw();
+            for (int i = 0; i < 7; i++)
+            {
+                await Draw();
+                Capture("mira", i + 11, (long)Engine.GetPhysicsFrames() - start);
+            }
             float back = hand().Origin.DistanceTo(rest);
             GD.Print($"LIFE Mira wrist travel={reach:F3} palm up={normal:F3} departure={back:F3}");
             Require(reach > .09f && normal < .62f && back < .07f && _life.MarketComplete(),

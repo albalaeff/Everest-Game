@@ -113,6 +113,86 @@ func check_counter(trade: String) -> void:
     print("SHOP COUNTER ", trade, " pieces=", packed.size())
     parent.free()
 
+# Use the narrowest site and the same kit transforms as the production wall.
+# Check the real contacts as well as the unbatched stock bearing on the joinery.
+func check_market(room: ROOM, trade: String, layout: int) -> void:
+    const Kit = preload("res://src/Kathmandu/ShopKit.gd")
+    const Market = preload("res://src/Kathmandu/ShopMarket.gd")
+    var label := "%s #%d" % [trade,layout]
+    var side := -1 if layout == 1 else 1
+    var parent := Node3D.new()
+    var frame := Kit.new(parent,105.)
+    var detail := Kit.new(parent,38.)
+    Market.new().furnish(frame,detail,trade,layout)
+    var supports := frame.placed()
+    var limits := AABB(Vector3(-1.76,0,-.351),Vector3(3.52,2.70,1.471))
+    var signature: String = {"books":"map_folded","produce":"nanglo","craft":"bowl_sing"}[trade]
+    var packed: Array[AABB] = []
+    var counts := {}
+    for piece in supports + detail.placed():
+        var name_: String = piece[0]
+        var box: AABB = piece[1]
+        check(limits.encloses(box),"Outside market bay %s %s %s" % [label,name_,box])
+        if not name_:
+            continue
+        counts[name_] = counts.get(name_,0)+1
+        for other in packed:
+            check(not box.intersects(other),"Stock overlap %s %s %s" % [label,name_,box])
+        packed.append(box)
+        if name_ in Market.Stock.MASKS:
+            continue
+        var foot := box.get_center()
+        foot.y = box.position.y
+        var supported := false
+        for part in supports:
+            var board: AABB = part[1]
+            if absf(board.end.y-foot.y) < .007 and board.grow(.007).has_point(foot):
+                supported = true
+                break
+        check(supported,"Unsupported %s %s %s" % [label,name_,foot])
+    var actual := 0
+    for batch in room._fittings.get_children():
+        if batch is MultiMeshInstance3D and batch.visibility_range_begin == 0.:
+            if batch.multimesh.mesh == Kit._goods[signature].mesh:
+                actual += batch.multimesh.instance_count
+    check(actual == counts.get(signature,0) and actual >= 5,"Missing stock " + label)
+    if trade == "produce":
+        check(counts.get("scale",0) == 1 and not detail._heaps.is_empty(),"Missing weigh station or crops " + label)
+    var edges: Array = Market.JOINTS[trade]
+    var fronts := frame.front_depths(edges)
+    var fine := detail.front_depths(edges)
+    var near := -INF
+    var far := INF
+    for i in fronts.size():
+        var span: float = edges[i+1]-edges[i]
+        var z: float = -3.37+side*(edges[i]+span*.5)
+        var depth := maxf(fronts[i],fine[i])
+        near = maxf(near,depth)
+        far = minf(far,depth)
+        var edge := room.half_width()-.52-depth
+        check(edge > 1.08, "Narrow browsing space " + label)
+        var fitted := false
+        for shape in room._solid.get_children():
+            var size: Vector3 = shape.shape.size
+            if is_equal_approx(size.z,span) and absf(shape.position.z-z) < .001:
+                fitted = absf(side*shape.position.x-size.x*.5-edge) < .002
+                if fitted:
+                    break
+        check(fitted,"Incorrect bay contact %s section %d" % [label,i])
+    check(near-far > .15,"No approach recess " + label)
+    # A 64 cm corridor accommodates the 59.2 cm player across the approach.
+    # Sweep from the centre aisle to within 4 cm of the inset front.
+    if trade != "books":
+        var offset: float = [ -1.108,1.108,0. ][layout] if trade == "produce" else 0.
+        var reach := room.half_width()-.52-far-.04
+        var lane := AABB(Vector3(minf(0.,side*reach),.10,-3.37+side*offset-.32),Vector3(reach,1.9,.64))
+        for shape in room._solid.get_children():
+            var box: AABB = shape.transform * AABB(-shape.shape.size/2,shape.shape.size)
+            check(not box.intersects(lane),"Blocked inset " + label)
+    check(room._lamp.position.x*side > .5 and room._lamp.light_color.is_equal_approx(Color(Market.LIGHTS[trade])), "Task lighting " + label)
+    print("SHOP MARKET ",label," ",counts," projection=",far,"..",near)
+    parent.free()
+
 func _initialize() -> void:
     call_deferred("run")
 
@@ -153,6 +233,8 @@ func run() -> void:
                     if child is MultiMeshInstance3D:
                         work += child.multimesh.instance_count
                 check(work > 35, "%s #%d: missing workstation" % [trade,layout])
+            if trade in ["craft","books","produce"]:
+                check_market(room,trade,layout)
             if anchor:
                 if layout == 0:
                     check_counter(trade)

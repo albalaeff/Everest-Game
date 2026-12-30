@@ -8,6 +8,7 @@ using Everest.Core;
 using Everest.Core.Climbers;
 using Everest.Core.IceTools;
 using Everest.Core.Ropework;
+using Everest.Physics;
 using Everest.Walking;
 using Everest.World;
 using Godot;
@@ -48,6 +49,10 @@ public sealed partial class Climbers : Node3D
     /// through the other.</summary>
     private const float Inside = 0.5f;
     private const float Clear = 0.65f;
+
+    // The carried climber looks from above Pemba’s pack, with clearance behind its shell.
+    private const double CarryEyeRise = 0.28;
+    private const double CarryEyeBack = 0.76;
 
     /// <summary>Where Pemba stands holding a ladder's line for the player crossing it (the core's
     /// <see cref="SherpaDoing.Holding"/>): this far to the side of the line, metres, out of their way,
@@ -107,7 +112,10 @@ public sealed partial class Climbers : Node3D
     private IceBrace _brace = null!;
     private Level? _level;
     private double _ownTurn;
+    private double _aidShare;
+    private int _aidLeg;
     private Vector3 _eyesOff;
+    private (V3 Start, double Seconds)? _carryPickup;
     private Vector3 _cameraLeft = new(float.NaN, float.NaN, float.NaN);
     /// <summary>The nodes that change the figures as they're posed (<see cref="IFigureHook"/>: the rope
     /// work, the ice tools, the devices), in the order they're asked, and how many there were when found.</summary>
@@ -178,6 +186,7 @@ public sealed partial class Climbers : Node3D
         _pressed = Math.Max(_pressed, Math.Min(player + Walker.PembaAhead, _route.Length));
         ShowPemba(player, seconds);
         ShowOwn(player, seconds);
+        ShowPembaVisibility();
         _walker.Landings(_ownPath, _pembaPath, _leading.Distance);
     }
 
@@ -225,6 +234,8 @@ public sealed partial class Climbers : Node3D
         var holds = false;
         var recover = false;
         var fallen = false;
+        var aid = (double?)null;
+        var resetAid = true;
         var side = 0.0;
         var onLine = false;
         if (_climb is { Running: true, Sherpa: { } sherpa } climb)
@@ -235,6 +246,13 @@ public sealed partial class Climbers : Node3D
             onLine = view.Ladder is not null || view.Falling || view.Hanging || view.OnIce || view.Lowering;
             fallen = ClimberFall.Fallen(view);
             recover = view.Falling || view.Down || view.Hanging || view.Hauled || view.CarriedBy is not null;
+            resetAid = recover || onLine || view.Dead || view.Carrying is not null;
+            if (!resetAid && view.Helping is { Kind: RescueKind.Aid } helping && helping.Whom == climb.Player &&
+                climb.Physics.Climber(climb.Player) is { Down: true, Dead: false, Hanging: false, Hauled: false, OnLine: null, CarriedBy: null } &&
+                climb.Physics.AidDue(climb.Player) is { What: AidKind.Splint, Part: InjuryPart.Leg } splint)
+            {
+                aid = splint.Progress;
+            }
             if (climb.Rules.Sherpa.View is { Doing: SherpaDoing.Holding, Ladder: { } ladder })
             {
                 holds = true;
@@ -316,6 +334,7 @@ public sealed partial class Climbers : Node3D
             var watch = new Gaze(0, _hold.Wall ? -0.75 : -0.3);
             look = new Gaze(look.Yaw + (watch.Yaw - look.Yaw) * share, look.Pitch + (watch.Pitch - look.Pitch) * share);
         }
+        (root, stance, look) = TreatmentPose(root, stance, look, aid, seconds, resetAid);
         look = _pembaMotion.Look(look, seconds, reset);
         _pembaMotion.BeforeFall(pose, fallen, _pembaPath.Jumped || !fallen && !walking);
         pose.PlaceTurned(root.Origin, Quat.FromRotation(root));
@@ -325,17 +344,77 @@ public sealed partial class Climbers : Node3D
         pose.Pose(frame.Stance, seconds, grips: frame.Grips, look: frame.Look ?? look);
         FigureHooks.Posed(_hooks, frame);
         _pemba.Draw();
-        // Where he stands, as the hooks left him: a fall carries him off the route.
-        root = pose.Root;
+    }
+
+    /// <summary>Pemba braces his boots and bends over the casualty's leg while the rescue rules
+    /// apply the splint. Foot placement, aid progress and the lift remain owned by their usual systems.</summary>
+    private (Affine Root, Stance Stance, Gaze Look) TreatmentPose(
+        Affine root, Stance stance, Gaze look, double? progress, double seconds, bool reset)
+    {
+        if (reset || _own is not { } casualty)
+        {
+            _aidShare = 0;
+            return (root, stance, look);
+        }
+
+        var elapsed = seconds / 0.32;
+        var starting = _aidShare <= 0;
+        _aidShare = Math.Clamp(_aidShare + (progress is null ? -elapsed : elapsed), 0, 1);
+        if (_aidShare <= 0)
+        {
+            return (root, stance, look);
+        }
+
+        var pose = casualty.Pose;
+        V3 Knee(int side) => pose.OnBone(side == 0 ? ClimberRig.ShinL : ClimberRig.ShinR, 0, 0, 0);
+        if (starting)
+        {
+            _aidLeg = (Knee(0) - root.Origin).LengthSquared <= (Knee(1) - root.Origin).LengthSquared ? 0 : 1;
+        }
+        var knee = Knee(_aidLeg);
+        var ankle = pose.OnBone(_aidLeg == 0 ? ClimberRig.FootL : ClimberRig.FootR, 0, 0, 0);
+        var share = Smooth(_aidShare);
+        var toward = knee - root.Origin;
+        toward = new V3(toward.X, 0, toward.Z);
+        var forward = -root.Az;
+        var angle = Math.Atan2(forward.Cross(toward).Y, forward.Dot(toward));
+        var turned = Quat.FromAxisAngle(V3.Up, angle * share) * Quat.FromRotation(root);
+        var braced = Affine.Compose(root.Origin, turned, V3.One);
+        var local = braced.Inverse();
+        var leg = local.Point(knee);
+        V3 Boot(V3 foot) => local.Point(root.Point(foot));
+        Hold Hand(int side)
+        {
+            var along = side == 0 ? 0.18 : 0.58 + 0.09 * Math.Sin((progress ?? 1) * Math.PI * 2);
+            var target = local.Point(knee.Lerp(ankle, along) + V3.Up * 0.085);
+            var free = stance.Wrists[side];
+            return free with { At = free.At.Lerp(target, share) };
+        }
+
+        var hips = new V3(Math.Clamp(leg.X * 0.18, -0.11, 0.11), 0.50, Math.Clamp(leg.Z * 0.18, -0.18, 0.08));
+        return (braced, stance with
+        {
+            Hips = stance.Hips.Lerp(hips, share),
+            Lean = stance.Lean + (1.05 - stance.Lean) * share,
+            Ankles = new Pair<V3>(Boot(stance.Ankles.Left), Boot(stance.Ankles.Right)),
+            Wrists = new Pair<Hold>(Hand(0), Hand(1)),
+        }, new Gaze(look.Yaw * (1 - share), look.Pitch + (-0.75 - look.Pitch) * share, look.Roll));
+    }
+
+    private void ShowPembaVisibility()
+    {
+        // Use the eyes that will draw this frame, including a fall or a carry.
+        var pemba = _pemba!;
+        var root = pemba.Pose.Root;
         var camera = _walker!.Camera.GlobalPosition;
         var at = new Vector3((float)root.Origin.X, (float)root.Origin.Y, (float)root.Origin.Z);
-        _pemba.Detail(at.DistanceTo(camera) < FarOff);
+        pemba.Detail(at.DistanceTo(camera) < FarOff);
         // The line up his middle: under or over him on a ladder, the eyes are well clear of him.
         var up = new Vector3((float)root.Ay.X, (float)root.Ay.Y, (float)root.Ay.Z);
         var boots = at + up * 0.15f;
         var middle = boots + up * Math.Clamp((camera - boots).Dot(up), 0, 1.55f);
         _pembaSeen = camera.DistanceTo(middle) > (_pembaSeen ? Inside : Clear);
-        _pemba.Seen(_pembaSeen);
+        pemba.Seen(_pembaSeen);
     }
 
     /// <summary>Where Pemba stands to hold <paramref name="ladder"/>'s line: a step back from the end
@@ -465,7 +544,14 @@ public sealed partial class Climbers : Node3D
         }
         // The doorway leads the look while crawling. Once seated, a free look needs the same
         // clearance over the shoulder as outside, including as the camera follows into the exit.
-        var eyes = frame.Eyes ?? (walker.Still || running?.Passing?.Look is not null
+        var carriedEyes = !walker.Still && through is null && running is not null
+            ? CarriedEyes(running, camera, seconds)
+            : null;
+        if (carriedEyes is null)
+        {
+            _carryPickup = null;
+        }
+        var eyes = carriedEyes ?? frame.Eyes ?? (walker.Still || running?.Passing?.Look is not null
             ? pose.Eyes(headYaw, headPitch)
             : pose.FirstPersonEyes(headYaw, headPitch));
         if (through is not null && frame.Eyes is null)
@@ -475,6 +561,7 @@ public sealed partial class Climbers : Node3D
             eyes += new V3(-Math.Sin(heading), 0, -Math.Cos(heading)) * (HeadReach * Math.Sin(Math.Clamp(stance.Lean, 0, Math.PI / 2)));
         }
         var eyesAt = new Vector3((float)eyes.X, (float)eyes.Y, (float)eyes.Z);
+        walker.CarriedEye = carriedEyes is not null ? eyesAt : null;
         if (walker.Still)
         {
             // The body under the eyes where they're held, and then what the hooks do to it there.
@@ -484,9 +571,9 @@ public sealed partial class Climbers : Node3D
             _eyesOff = Vector3.Zero;
             FigureHooks.Posed(_hooks, frame);
         }
-        else if (frame.Eyes is not null)
+        else if (frame.Eyes is not null || carriedEyes is not null)
         {
-            // A hook has the eyes (on a falling head): there at once, and followed afresh after.
+            // A fall or carry sets the eyes directly so smoothing cannot drag them through a body.
             camera.GlobalPosition = eyesAt;
             _cameraLeft = eyesAt;
             _eyesOff = Vector3.Zero;
@@ -504,6 +591,46 @@ public sealed partial class Climbers : Node3D
         // The gloves in the figure's hands' places, before its bones are drawn with them hidden.
         _gloves!.Place(pose, frame.Mode == GaitMode.Upright ? frame.Grips : grips);
         _own.Draw();
+    }
+
+    private V3? CarriedEyes(Climb climb, Camera3D camera, double seconds)
+    {
+        if (climb.Sherpa is not { } sherpa || climb.Physics.Climber(climb.Player).CarriedBy != sherpa ||
+            climb.Physics.Climber(sherpa).Carrying != climb.Player)
+        {
+            return null;
+        }
+        var carrier = _pemba!.Pose;
+        var root = carrier.Root;
+        var chest = carrier.OnBone(ClimberRig.Chest, 0, 0, 0);
+        var settled = carrier.OnBone(ClimberRig.Chest, 0, CarryEyeRise, 0) + root.Az * CarryEyeBack;
+        if (_carryPickup is null)
+        {
+            // Follow Pemba from the last drawn eye height instead of starting a standing recovery.
+            var previous = float.IsFinite(_cameraLeft.X) ? _cameraLeft : camera.GlobalPosition;
+            var off = new V3(previous.X, previous.Y, previous.Z) - chest;
+            _carryPickup = (new V3(off.Dot(root.Ax), off.Dot(root.Ay), off.Dot(root.Az)), 0);
+        }
+        var (start, elapsed) = _carryPickup.Value;
+        var from = chest + root.Ax * start.X + root.Ay * start.Y + root.Az * start.Z;
+        var eyes = from.Lerp(settled, Smooth(elapsed / ClimberFall.Rising));
+        if (elapsed < ClimberFall.Rising)
+        {
+            // Stay behind the pack and outside the shadow-only silhouette during the lift.
+            var rear = Math.Max(CarryEyeBack - (eyes - chest).Dot(root.Az), Clear + camera.Near - (eyes - root.Origin).Dot(root.Az));
+            eyes += root.Az * Math.Max(0, rear);
+            _carryPickup = (start, Math.Min(elapsed + seconds, ClimberFall.Rising));
+        }
+        _level ??= GetNodeOrNull<Level>("../Level");
+        if (_level?.Icefall is { } level)
+        {
+            var terrain = level.Ground.Drawn.HeightAt(eyes.X, eyes.Z);
+            if (double.IsFinite(terrain))
+            {
+                eyes = new V3(eyes.X, Math.Max(eyes.Y, terrain + FallEyes.OffTheGround), eyes.Z);
+            }
+        }
+        return eyes;
     }
 
     /// <summary>The figure hooks (<see cref="IFigureHook"/>), looked for again when their group changes.</summary>
