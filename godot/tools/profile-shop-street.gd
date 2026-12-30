@@ -19,6 +19,13 @@ func run() -> void:
     setup_view()
     await physics_frame
     await physics_frame
+    # Enter from beyond the unload radius both times. The shell hysteresis spans 54–60 m.
+    sample_at(100.)
+    await process_frame
+    if root.get_visible_rect().size != Vector2(SIZE):
+        push_error("Expected a 1920 x 1080 render target")
+        quit(1)
+        return
     sample_at(0.)
     check_openings()
     var first := snapshot("eye")
@@ -35,6 +42,10 @@ func run() -> void:
 
 func setup_view() -> void:
     # City.OwnEye at rest and the High viewport and sun settings, without the rest of the city.
+    # Keep the native render target even on the small hosted desktop.
+    root.content_scale_size = SIZE
+    root.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_KEEP
+    root.content_scale_mode = Window.CONTENT_SCALE_MODE_VIEWPORT
     camera.keep_aspect = Camera3D.KEEP_HEIGHT
     camera.fov = 71.
     camera.near = .045
@@ -65,7 +76,7 @@ func setup_view() -> void:
     camera.environment = day
     print("SHOP CONFIG ", Engine.get_version_info().string, " ", RenderingServer.get_video_adapter_name(),
         " ", RenderingServer.get_current_rendering_method(), " ", RenderingServer.get_current_rendering_driver_name(),
-        " viewport=", root.size, " scale=", root.scaling_3d_scale, " msaa=", root.msaa_3d,
+        " window=", root.size, " viewport=", root.get_visible_rect().size, " scale=", root.scaling_3d_scale, " msaa=", root.msaa_3d,
         " lod=", root.mesh_lod_threshold, " fov_y=", camera.fov, " seed=", SEED)
 
 func counts(pass_type: Viewport.RenderInfoType) -> Vector3i:
@@ -82,9 +93,11 @@ func image_at(name: String) -> Image:
 
 func measure(stage: String) -> Array:
     var detail := {"fittings":0, "shell_only":0, "proxy":0}
+    var order: Array[String] = []
     for room in rooms:
         var tier := "proxy" if room._proxy.visible else ("fittings" if room._fittings.visible else "shell_only")
         detail[tier] += 1
+        order.append(tier)
     print("SHOP TIERS ", stage, " eye=", camera.position, " ", detail)
     for warmup in 8:
         await RenderingServer.frame_post_draw
@@ -99,7 +112,7 @@ func measure(stage: String) -> Array:
             reference = [view, shadow]
         check([view, shadow] == reference, "Unstable counters")
     image_at(stage)
-    return reference
+    return [order, reference]
 
 # Depth-tested cards just inside each opening. Count only unobstructed strips, never
 # silhouetted facades, physics rays or MultiMesh visibility flags. No card casts shadows.
@@ -114,10 +127,12 @@ func apertures() -> void:
         var quad := QuadMesh.new()
         quad.size = Vector2(2.*half, 1.94)
         card.mesh = quad
+        card.visibility_range_end = 105.
         card.position = Vector3(0, 1.21, -.13)
         card.material_override = ink
         card.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
         room.add_child(card)
+        check(camera.position.distance_to(room.to_global(Vector3(0, 1.5, -4))) < 105., "Door beyond shell range")
         var a := camera.unproject_position(card.to_global(Vector3.LEFT*half)).x
         var b := camera.unproject_position(card.to_global(Vector3.RIGHT*half)).x
         var span := Vector2i(ceili(a-.5), floori(b-.5))
@@ -125,13 +140,19 @@ func apertures() -> void:
         for other in spans:
             check(span.y < other.x or span.x > other.y, "Ambiguous aperture")
         spans.append(span)
+    if failures > 0:
+        return
     for frame in 3:
         await RenderingServer.frame_post_draw
     var red := image_at("red")
+    if failures > 0:
+        return
     ink.albedo_color = Color.GREEN
     for frame in 3:
         await RenderingServer.frame_post_draw
     var green := image_at("green")
+    if failures > 0:
+        return
     var visible := 0
     var widths: Array[int] = []
     for span in spans:
@@ -139,7 +160,7 @@ func apertures() -> void:
         var run_length := 0
         for x in range(span.x, span.y+1):
             var clear := true
-            for y in range(537, 543):
+            for y in range((SIZE.y >> 1) - 3, (SIZE.y >> 1) + 3):
                 var r := red.get_pixel(x, y)
                 var g := green.get_pixel(x, y)
                 if r.r-g.r < .55 or g.g-r.g < .55:

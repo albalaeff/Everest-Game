@@ -74,7 +74,7 @@ jobs:
         run: |
           $dir = (New-Item -ItemType Directory "$env:RUNNER_TEMP/profile").FullName
           $log = Join-Path $dir profile.log
-          & $env:GODOT --path . --display-driver windows --rendering-method mobile --rendering-driver d3d12 --audio-driver Dummy --windowed --resolution 1920x1080 --fixed-fps 60 --script res://tools/profile-shop-street.gd -- "--shop-output=$dir" 2>&1 | Tee-Object -FilePath $log
+          & $env:GODOT --path . --display-driver windows --rendering-method mobile --rendering-driver d3d12 --audio-driver Dummy --windowed --resolution 960x540 --fixed-fps 60 --script res://tools/profile-shop-street.gd -- "--shop-output=$dir" 2>&1 | Tee-Object -FilePath $log
           $result = $LASTEXITCODE
           Write-Host "SHOP EXIT $result"
           if ($result -or (Select-String -Quiet -Path $log -Pattern '^(SCRIPT |SHADER )?ERROR:') -or !(Select-String -Quiet -Path $log -Pattern '^SHOP PROFILE COMPLETE failures=0$')) { throw "Check shop profile" }
