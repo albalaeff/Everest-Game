@@ -371,8 +371,8 @@ public partial class City
                 Afternoon(-32);
                 float lastRain = await Clearing("Shower", bearingFromCentre, -.32f);
                 Afternoon(-1.6f);
-                await Clearing("Last", bearingFromCentre, -.32f);
-                float prior = Layer("steam"), jump = 0;
+                float last = await Clearing("Last", bearingFromCentre, -.32f);
+                float prior = last, jump = 0;
                 for (int i = 0; i < 26; i++)
                 {
                     await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
@@ -393,9 +393,12 @@ public partial class City
                 Afternoon(110);
                 float dry = await Clearing("Dry", bearingFromCentre, -.32f);
                 await Clearing("LaneDry", bearingFromCentre + 1.36f, -.12f);
-                bool recovery = sun && grey < .01f && lastRain > .01f && near > .01f && jump < .02f &&
-                    covered < .005f && outside > fading && fading > 0 && dry == 0 && day.Puddles == 0;
-                GD.Print($"REVIEW TAPER recovery={recovery} peak-step={jump:F6}");
+                GD.Print($"REVIEW TAPER peak-step={jump:F6}");
+                if (!sun || grey >= .01f || lastRain <= .01f || last <= .01f || near <= .01f ||
+                    Math.Abs(last - near) >= .02f || jump >= .02f)
+                    throw new InvalidOperationException("Missing or abrupt evaporation across the last shower");
+                if (covered >= .005f || outside <= fading || fading <= 0 || dry != 0 || day.Puddles != 0)
+                    throw new InvalidOperationException("Evaporation missed shelter, return or drying");
                 GD.Print("REVIEW WEATHER COMPLETE");
                 GD.Print("REVIEW COMPLETE");
                 GetTree().Quit();
