@@ -4,52 +4,9 @@ on:
     branches: ["qa/887-goods"]
 permissions:
   contents: read
+  actions: read
 jobs:
-  bake:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 24
-    env:
-      OMP_NUM_THREADS: "1"
-      OPENBLAS_NUM_THREADS: "1"
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-          sparse-checkout: |
-            godot/tools/goods
-            godot/boudha/figures
-            godot/goods
-      - uses: actions/setup-python@v6
-        with:
-          python-version: "3.11"
-      - name: Bake
-        working-directory: godot/tools/goods
-        run: |
-          python -m pip install --disable-pip-version-check --quiet numpy==1.26.4 scipy==1.15.3 scikit-image==0.25.2 bpy==4.5.4 ruff==0.17.8
-          ruff format --diff .
-          ruff check .
-          python -u bake.py ShopGoods.glb
-          sha256sum ShopGoods.glb
-          python - <<'PY'
-          import json,struct
-          def count(path):
-              data=open(path,'rb').read()
-              doc=json.loads(data[20:20+struct.unpack_from('<I',data,12)[0]])
-              return {m['name']:sum(doc['accessors'][p['indices']]['count']//3 for p in m['primitives']) for m in doc['meshes']}
-          old,new=count('../../goods/ShopGoods.glb'),count('ShopGoods.glb')
-          assert old.keys()==new.keys()
-          print('Unchanged',[(k,new[k]) for k in old if old[k]>=new[k]])
-          print('Library',len(new),sum(old.values()),sum(new.values()))
-          print('Under 1k',[(k,new[k]) for k in new if new[k]<1000])
-          PY
-          python check_jars.py ShopGoods.glb
-      - uses: actions/upload-artifact@v6
-        with:
-          name: goods
-          path: godot/tools/goods/ShopGoods.glb
-
   shop:
-    needs: bake
     runs-on: windows-2025
     timeout-minutes: 32
     defaults:
@@ -66,6 +23,8 @@ jobs:
         with:
           name: goods
           path: godot/goods
+          run-id: 52847150630
+          github-token: ${{ github.token }}
       - name: Check jar topology
         id: topology
         continue-on-error: true
@@ -95,7 +54,9 @@ jobs:
 
       - name: Import assets and build debug on Windows
         run: |
-          Get-FileHash goods/ShopGoods.glb
+          $sha = (Get-FileHash goods/ShopGoods.glb).Hash
+          if ($sha -ne '056aaf31f0e16e74aaa9803d7f758b1fd700e6abc8562a1fe00287a2df120ef6') { throw "Unexpected source" }
+          Write-Host "BAKE $sha"
           & $env:GODOT --headless --path . --import
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           dotnet build Everest.csproj -c Debug --nologo -warnaserror
@@ -118,10 +79,7 @@ jobs:
         if: always()
         timeout-minutes: 5
         run: |
-          $src = Get-Content -Raw tools/check-shop-fronts.gd
-          $src = $src.Replace('tallest = maxi(tallest, got.triangles)', 'if got.triangles > tallest and got.triangles > 1850000: print("PACK ",trade," ",look," ",width," ",got.goods)' + [char]10 + '                    tallest = maxi(tallest, got.triangles)')
-          Set-Content tools/measure-887.gd $src
-          & $env:GODOT --headless --script tools/measure-887.gd
+          & $env:GODOT --headless --script tools/check-shop-fronts.gd
       - uses: actions/upload-artifact@v6
         if: always()
         with:

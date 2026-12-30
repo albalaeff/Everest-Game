@@ -107,6 +107,7 @@ const FACINGS := ["noodles","biscuits","carton","tin","soap","jar_label","jar_bi
     "butter_lamp","bowl_plain"]
 
 var against_wall := true
+var _in_bay := false
 
 
 func _r(i: float) -> float:
@@ -126,7 +127,7 @@ func fill(k, good: String, p: Vector3, area: Vector2, o := {}) -> void:
     var step := own.size + Vector3(gap, 0.0, gap)
     var cols := clampi(floori((area.x + gap) / step.x), 1, o.get("wide", 99))
     var rows := clampi(floori((area.y + gap) / step.z), 1, o.get("deep", 3))
-    var faced := against_wall and rows > 1 and good in FACINGS
+    var faced: bool = (_in_bay or o.get("bay", false)) and against_wall and rows > 1 and good in FACINGS
     var high: int = o.get("high", 1)
     var each: int = o.get("each", 1)
     var prints: Array = o.get("prints", PRINTS.get(good, [0]))
@@ -251,6 +252,7 @@ func slats(k, p: Vector3, w: float, h: float, d: float) -> void:
 
 
 func shelf(k, trade: String, p: Vector3, slot: int) -> void:
+    _in_bay = true
     var i := posmod(slot, 420)
     # Which colours and labels this bay starts with, unlike its neighbours'.
     var v := int(_r(i * 0.37 + 2.0) * 90.0)
@@ -492,6 +494,7 @@ func shelf(k, trade: String, p: Vector3, slot: int) -> void:
                 5:
                     fill(k, "book", a, Vector2(0.2, 0.2), {"i": v, "gap": 0.001, "deep": 1, "loose": 0.0, "lack": 0.0})
                     fill(k, "cup_dry", b, half, {"i": v, "gap": 0.014, "deep": 3})
+    _in_bay = false
 
 
 func _grocery(k, p: Vector3, i: int) -> void:
