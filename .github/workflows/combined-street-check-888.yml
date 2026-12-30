@@ -1,0 +1,141 @@
+name: Combined Kathmandu street and weather review
+on:
+  push:
+    branches: [qa/888-city-review]
+permissions:
+  contents: read
+jobs:
+  review:
+    if: github.event.repository.private == false
+    strategy:
+      fail-fast: false
+      matrix:
+        build: [branch, weather]
+    runs-on: windows-2025
+    timeout-minutes: 93
+    defaults:
+      run:
+        shell: pwsh
+        working-directory: godot
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+      DOTNET_NOLOGO: "1"
+      EVEREST_KTM_WEATHER_CHECK: ${{ matrix.build == 'weather' && '1' || '0' }}
+      EVEREST_KTM_PARKED_CHECK: ${{ matrix.build == 'branch' && '1' || '0' }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: 76df139e3a8beb61d5edd2b641f483bd5de286ab
+          persist-credentials: false
+      - uses: ./.github/actions/last-import
+      - uses: actions/checkout@v7
+        with:
+          clean: false
+          ref: 15a38ef999964836315b9847753cb7276edbdf37
+          persist-credentials: false
+      - name: Confirm exact combined tree
+        run: |
+          if ((git rev-parse 'HEAD^{tree}') -ne '89c2528ee373d511912c6f81de946fa9395e4f68') { throw 'Unexpected source' }
+          git rev-parse HEAD
+      - name: Connect the review to the debug controller in this VM only
+        run: |
+          $city = 'src/Kathmandu/City.cs'
+          $code = Get-Content -Raw $city
+          foreach ($token in 'CallDeferred(nameof(CheckCity))','Axis(Key.S, Key.W)','Input.IsPhysicalKeyPressed(Key.Shift)') {
+            if ([regex]::Matches($code, [regex]::Escape($token)).Count -ne 1) { throw "Controller changed: $token" }
+          }
+          $code.Replace('CallDeferred(nameof(CheckCity))','CallDeferred(nameof(ReviewCity))').Replace('Axis(Key.S, Key.W)','(_reviewForward ? -1f : Axis(Key.S, Key.W))').Replace('Input.IsPhysicalKeyPressed(Key.Shift)','(_reviewRun || Input.IsPhysicalKeyPressed(Key.Shift))') | Set-Content $city
+          Copy-Item ../.github/kathmandu/Review.cs src/Kathmandu/City.Review.cs
+          "Review ${{ matrix.build }} on $(git rev-parse HEAD)" >> $env:GITHUB_STEP_SUMMARY
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Verify and install Godot for Windows
+        run: |
+          $release = '4.8-stable'
+          $url = "https://github.com/godotengine/godot/releases/download/$release"
+          $archive = "Godot_v${release}_mono_win64.zip"
+          $zip = Join-Path $env:RUNNER_TEMP $archive
+          $sums = Join-Path $env:RUNNER_TEMP SHA512-SUMS.txt
+          Invoke-WebRequest "$url/SHA512-SUMS.txt" -OutFile $sums -MaximumRetryCount 3
+          Invoke-WebRequest "$url/$archive" -OutFile $zip -MaximumRetryCount 3
+          $hash = (Get-FileHash $zip -Algorithm SHA512).Hash
+          $pattern = '^' + $hash + '\s+\*?' + [regex]::Escape($archive) + '$'
+          if (!(Select-String -Quiet -Path $sums -Pattern $pattern)) { throw 'Editor checksum mismatch' }
+          $dir = Join-Path $env:RUNNER_TEMP editor
+          Expand-Archive -Path $zip -DestinationPath $dir
+          $editors = @(Get-ChildItem $dir -Recurse -Filter '*_console.exe')
+          if ($editors.Count -ne 1) { throw 'Expected one Godot console executable' }
+          "GODOT=$($editors[0].FullName)" >> $env:GITHUB_ENV
+          git rev-parse HEAD
+
+      - name: Import assets and build debug on Windows
+        run: |
+          & $env:GODOT --headless --path . --import
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          dotnet build Everest.csproj -c Debug --nologo -warnaserror
+
+      - name: Render the selected city route and verify shutdown
+        timeout-minutes: 74
+        run: |
+          Add-Type -AssemblyName System.Windows.Forms
+          $desktop = [System.Windows.Forms.SystemInformation]::VirtualScreen
+          if ([System.Windows.Forms.Cursor]::Clip -ne $desktop) { throw 'Unexpected cursor limits' }
+          $env:EVEREST_KTM_CHECK = (New-Item -ItemType Directory "$env:RUNNER_TEMP\review").FullName
+          $log = Join-Path $env:RUNNER_TEMP review.log
+          & $env:GODOT --path . --display-driver windows --rendering-method mobile --rendering-driver d3d12 --audio-driver Dummy --resolution 960x540 --fixed-fps 10 res://scenes/kathmandu.tscn -- --quality=medium --windowed 2>&1 | Tee-Object -FilePath $log
+          $code = $LASTEXITCODE
+          $after = [System.Windows.Forms.Cursor]::Clip
+          Write-Host "REVIEW EXIT $code cursor $after desktop $desktop"
+          if ($code -or $after -ne $desktop -or (Get-Process 'Godot_v*' -ErrorAction SilentlyContinue)) { throw 'Review or shutdown failed' }
+          $lines = Get-Content $log
+          if ($lines -cnotcontains 'REVIEW COMPLETE' -or ($lines -match '^((SCRIPT|SHADER) )?ERROR:')) { throw 'Incomplete route' }
+          if ($env:EVEREST_KTM_WEATHER_CHECK -eq '1') {
+            if ($lines -cnotcontains 'REVIEW WEATHER COMPLETE' -or ($lines -match '^REVIEW FRAME ').Count -ne 120) { throw 'Incomplete storm' }
+          } elseif (($lines -match '^REVIEW WALK ').Count -ne 17) { throw 'Missing walks' }
+
+      - name: Collect only named in-game views, including evidence up to a failure
+        if: always()
+        run: |
+          Add-Type -AssemblyName System.Drawing
+          $out = New-Item -ItemType Directory "$env:RUNNER_TEMP\views"
+          $names = 'parked approach passing depart durbarApproach durbarNorth thamelSouth thamelNorth shopDoor shopInside courtEntrance courtBays courtRelief courtReturn'
+          if ($env:EVEREST_KTM_PARKED_CHECK -eq '1') { $names += ' airportTransit airportCycles durbarRickshaw goldDry goldWet rainCockpit rainReturn nightCockpit nightBeams' }
+          if ($env:EVEREST_KTM_WEATHER_CHECK -eq '1') { $names = 'squareSun squareFront squareRain wetStone wetRings dripline underAwning wetStatue runFirst runThird hoodImpact squareAfter afterStatue poolRain poolAfter' }
+          $missing = @()
+          foreach ($name in $names.Split(' ')) {
+            $file = "$env:RUNNER_TEMP\review\$name.png"
+            if (!(Test-Path $file)) { $missing += $name; continue }
+            $frame = [System.Drawing.Bitmap]::new($file)
+            try {
+              $colors = [Collections.Generic.HashSet[int]]::new()
+              for ($y = 0; $y -lt $frame.Height; $y += 19) {
+                for ($x = 0; $x -lt $frame.Width; $x += 19) {
+                  [void]$colors.Add($frame.GetPixel($x,$y).ToArgb())
+                }
+              }
+              if ($colors.Count -lt 8) { throw "Blank view $name" }
+              Write-Host "$name $($frame.Width)x$($frame.Height) sampled colors $($colors.Count)"
+            } finally { $frame.Dispose() }
+            Copy-Item $file $out.FullName
+          }
+          if ($env:EVEREST_KTM_WEATHER_CHECK -eq '1') {
+            foreach ($place in 'open', 'awning', 'return') {
+              $wav = "$env:RUNNER_TEMP\review\rain-$place.wav"
+              if (Test-Path -LiteralPath $wav) { Copy-Item -LiteralPath $wav -Destination $out.FullName }
+              else { $missing += "rain-$place.wav" }
+            }
+          }
+          if ($missing.Count) { throw "Missing $missing" }
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: kathmandu-${{ matrix.build }}
+          path: |
+            ${{ runner.temp }}/views/*.png
+            ${{ runner.temp }}/views/rain-*.wav
+          retention-days: 1
+          if-no-files-found: warn
