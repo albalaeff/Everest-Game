@@ -38,10 +38,15 @@ func run():
     await scene_changed
     root.grab_focus()
     await settle(4.0)
-    if not check(current_scene.get_node("Climb").Underway and focus_key() == "climb" and line("climb") != null, "normal saved-climb entry"):
+    var climb := current_scene.get_node("Climb")
+    var resume := line("climb")
+    var replace_save := line("new-climb")
+    print("REPORT ENTRY paused=", paused, " underway=", climb.Underway, " focus=", focus_key(), " continue=", resume != null)
+    # Kathmandu precedes Continue in the current menu. Select the visible saved-climb action.
+    if not check(paused and climb.Underway and resume != null and replace_save != null, "normal saved-climb entry"):
         quit(1)
         return
-    await click(line("climb"))
+    await click(resume)
     await settle(3.0)
     print("REPORT DRAW opening frozen climb")
     RenderingServer.force_draw()
