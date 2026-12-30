@@ -18,6 +18,7 @@ public partial class CoachWalkProbe : Node
     private double _yaw, _from;
     private bool? _edge;
     private float _worst;
+    private int _captions;
     private ulong _time;
 
     private Vector3 _before;
@@ -64,12 +65,22 @@ public partial class CoachWalkProbe : Node
             _from = climb.Along;
             _phase = 1;
         }
+        // Compare with the actual laid-out subtitle plate after drawing, including the next E hint.
+        var sub = Field<VBoxContainer>(hud.Hud, "_subtitle");
+        if (marks.Count == 1 && sub.GetChildCount() > 0 && sub.GetChild(0) is Control plate && plate.IsVisibleInTree() && plate.Size.Y > 0)
+        {
+            float room = plate.GetGlobalRect().Position.Y - marks[0].At.Y;
+            _captions++;
+            GD.Print($"COACH clearance frame={frame} room={room:F2} key={marks[0].Key}");
+            if (room < 20) throw new InvalidOperationException("Insufficient clearance for the ring, arrowhead or key");
+        }
         if (_phase == 3)
         {
             if (frame % 3 == 0) GD.Print($"COACH check key second={body.Second} first={body.First} tip={coach.Tip} count={marks.Count} next={(marks.Count > 0 ? marks[0].Key : "-")}");
             if (frame > 150) throw new InvalidOperationException("R did not change the live cue");
             if (body.Second != "approach") return "";
             if (marks.Count == 0 || marks[0].Key != "E" || body.First != null) return "";
+            if (_captions == 0) throw new InvalidOperationException("Subtitle overlap not exercised");
             GD.Print($"COACH PASS R clipped {body.Second}, E next. Rings={_rings} edges={_edges} transitions={_changes} moving={_walk} error={_worst:F4}px start={_from:F3} end={climb.Along:F3}");
             return "done";
         }
@@ -91,7 +102,7 @@ public partial class CoachWalkProbe : Node
         _edge = edge;
         if (edge) _edges++; else _rings++;
         // Independent normalized ray vs. the four safe-area planes. Top and bottom are asymmetric.
-        float scale = Mathf.Max(1, Mathf.Max(Mathf.Abs(ray.X) / .30f, ray.Y / .28f));
+        float scale = Mathf.Max(1, Mathf.Max(Mathf.Abs(ray.X) / .30f, ray.Y / .18f));
         scale = Mathf.Max(scale, -ray.Y / .32f);
         var expected = centre + (raw - centre) / scale;
         float drift = mark.At.DistanceTo(expected);
@@ -125,6 +136,6 @@ public partial class CoachWalkProbe : Node
                 return "clip";
             }
         }
-        return change ? "transition" : "sample";
+        return (change || _step == 1) ? "transition" : "sample";
     }
 }

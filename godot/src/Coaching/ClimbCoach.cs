@@ -25,7 +25,9 @@ internal sealed class ClimbCoach(ClimbHud hud, string? saves)
     /// the coach marks stand: clear of the instruments, the card, the keys and the subtitles.</summary>
     private const float EdgeAside = 0.2f;
     private const float EdgeTop = 0.18f;
-    private const float EdgeBottom = 0.22f;
+    // Reserve the speaker, two lines of speech and the arrowhead even between lines of dialogue.
+    // A fixed inset keeps the target still when a subtitle appears or disappears.
+    private const float EdgeBottom = 0.32f;
 
     private Climb? _climb;
     private Coach? _coach;

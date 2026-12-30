@@ -46,12 +46,12 @@ jobs:
           "GODOT=$($editors[0].FullName)" >> $env:GITHUB_ENV
           git rev-parse HEAD
 
-      - name: Check the four reviewed files and install the observer only in this checkout
+      - name: Check all five candidate files and install the observer only in this checkout
         run: |
           git rev-parse HEAD
-          # Candidate also moves WalkHud to priority 11 after final eye placement.
-          # PR #798 at cc19bf0b508f95e1f47c8799c074b33fdd987de4 over cb9e6ae12de80dec4fff30d641e4ebad18aae529.
-          if ((git hash-object 'src/Coaching/ClimbCoach.cs') -ne 'bf14af469ec03309e722e608e39e83ff1f0c1c24') { throw 'Unexpected godot/src/Coaching/ClimbCoach.cs' }
+          # Test the exact five candidate files from a56d4155855a77f925b6f32157adda16591d8069 over cb9e6ae.
+          if ((git hash-object 'src/Walking/WalkHud.cs') -ne '73f43087bbd404af39552602545153019320303e') { throw 'Unexpected godot/src/Walking/WalkHud.cs' }
+          if ((git hash-object 'src/Coaching/ClimbCoach.cs') -ne 'bf65c6af346fee50afeb7e6d36c59e5cb4ced403') { throw 'Unexpected godot/src/Coaching/ClimbCoach.cs' }
           if ((git hash-object 'src/Coaching/CoachMarkEdge.cs') -ne 'b92935edae21e4fc3f9290cc47b3cc92d936f621') { throw 'Unexpected godot/src/Coaching/CoachMarkEdge.cs' }
           if ((git hash-object 'tests/Coach/CoachMarkEdgeTests.cs') -ne '3818eec8f798633c936d51678127f4676cf5ded0') { throw 'Unexpected godot/tests/Coach/CoachMarkEdgeTests.cs' }
           if ((git hash-object 'tests/Everest.Tests.csproj') -ne 'a7766ce8dc211632769922e6b3e508802b4a3022') { throw 'Unexpected godot/tests/Everest.Tests.csproj' }
