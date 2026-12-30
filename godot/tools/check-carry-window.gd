@@ -112,22 +112,31 @@ func accept_carry() -> bool:
         saw_down = saw_down or sample.down
     if not check(saw_down and sample.carried, "Pemba treated and lifted the injured player"):
         return false
-    # Turn using the real captured-mouse handler. The production anchor leaves free look intact.
-    var chest: Vector3 = sample.carrier_chest
-    var toward := (chest - camera.global_position).normalized()
-    var forward := -camera.global_basis.z
-    var yaw := wrapf(atan2(-toward.x, -toward.z) - atan2(-forward.x, -forward.z), -PI, PI)
-    var pitch := asin(toward.y) - asin(forward.y)
-    var motion := InputEventMouseMotion.new()
-    motion.position = root.get_visible_rect().get_center()
-    motion.relative = Vector2(-yaw, -pitch) / 0.0022 # FirstPersonLook.Mouse, radians per pixel.
-    root.push_input(motion, true)
-    await settle(0.35)
+    # Wait for the first rendered carry pose before measuring or turning the native view.
+    await RenderingServer.frame_post_draw
     sample = probe.Sample()
-    chest = sample.carrier_chest
-    if not check((-camera.global_basis.z).dot((chest - camera.global_position).normalized()) > 0.80,
-            "captured mouse turns the carried view toward Pemba"):
-        return false
+    var chest: Vector3 = sample.carrier_chest
+    for attempt in range(7):
+        var toward := (chest - camera.global_position).normalized()
+        var forward := -camera.global_basis.z
+        var facing := forward.dot(toward)
+        print("CARRY LOOK iteration=", attempt, " facing=", facing, " rearward=", sample.behind,
+            " yaw=", sample.yaw, " aim_yaw=", sample.aim_yaw)
+        if facing > 0.90:
+            break
+        var yaw := wrapf(atan2(-toward.x, -toward.z) - atan2(-forward.x, -forward.z), -PI, PI)
+        var pitch := asin(clampf(toward.y, -1.0, 1.0)) - asin(clampf(forward.y, -1.0, 1.0))
+        var motion := InputEventMouseMotion.new()
+        motion.position = root.get_visible_rect().get_center()
+        motion.relative = Vector2(-yaw, -pitch).limit_length(0.55) / 0.0022 # FirstPersonLook.Mouse.
+        motion.screen_relative = motion.relative
+        Input.parse_input_event(motion)
+        await settle(0.11)
+        await RenderingServer.frame_post_draw
+        sample = probe.Sample()
+        chest = sample.carrier_chest
+    var aimed := check((-camera.global_basis.z).dot((chest - camera.global_position).normalized()) > 0.80,
+        "captured mouse turns the carried view toward Pemba")
     var at: float = sample.along
     var first_eye: Vector3 = sample.eye
     var last_eye := first_eye
@@ -172,7 +181,7 @@ func accept_carry() -> bool:
         "camera moves during an actual Pemba carry")
     var support := check(behind * 5 >= frames * 4 and visible * 5 >= frames * 4 and in_view * 5 >= frames * 4,
         "eyes stay behind a visible Pemba during the carry")
-    return moved and support and captured == 3
+    return aimed and moved and support and captured == 3
 
 func record_image(number: int):
     var frame := root.get_texture().get_image()

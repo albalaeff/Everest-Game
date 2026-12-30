@@ -58,6 +58,8 @@ public partial class CarryWindowProbe : Node
             ["behind"] = depthBehindChest,
             ["height"] = eye.Y - pemba.Pose.Root.Origin.Y,
             ["carrier_visible"] = visible,
+            ["yaw"] = _climb.Look.Yaw,
+            ["aim_yaw"] = _climb.Look.AimYaw,
             ["carrier_chest"] = new Vector3((float)chest.X, (float)chest.Y, (float)chest.Z),
         };
     }
