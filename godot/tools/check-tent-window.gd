@@ -13,7 +13,7 @@ func run():
         quit(1)
         return
     await scene_changed
-    root.size = Vector2i(960, 540)
+    root.size = Vector2i(640, 360)
     root.grab_focus()
     await settle(2.0)
     await select("climb")

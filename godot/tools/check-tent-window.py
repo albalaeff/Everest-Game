@@ -36,7 +36,7 @@ if not pointer_is_free():
 child = subprocess.run(
     [
         "godot", "--path", ".", "--display-driver", "x11",
-        "--rendering-method", "gl_compatibility", "--resolution", "960x540",
+        "--rendering-method", "gl_compatibility", "--resolution", "640x360", "--audio-driver", "Dummy",
         "--max-fps", "30", "--script", "tools/check-tent-window.gd",
     ],
     check=False,
