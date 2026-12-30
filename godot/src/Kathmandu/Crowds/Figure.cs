@@ -34,6 +34,7 @@ internal class Figure
     internal bool Speaking, Listening;
     internal string? Line;
     internal float CounterHeight;
+    internal VendorManner? Seller;
     internal int Greeting;
     internal bool Calling;
     internal Viseme CallLips;
@@ -55,7 +56,11 @@ internal class Figure
         bool gait = Acting.Gait(Clip);
         From = gait && Reach < .5f ? Look.Moves.Still[Clip] : from + (int)Frame % count;
         gait &= Acting.Gait(clip);
-        if (clip == Clip.Greet) Greeting++;
+        if (clip == Clip.Greet)
+        {
+            Greeting++;
+            Seller?.Greet();
+        }
         Clip = clip;
         if (!gait) Frame = 0;
         _with = gait ? from : -1;

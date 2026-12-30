@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Everest.Core.Kathmandu.Crowds;
 using Godot;
 
 namespace Everest.Kathmandu;
@@ -161,6 +162,48 @@ internal sealed partial class StreetLife
             Look(.18f * _work, _work * (.3f - _lift * .43f + glance) - .59f * _look * (1 - _work), .42f * _work);
             var palm = new Basis(Vector3.Right, -.75f) * new Basis(Vector3.Forward, Vector3.Down, Vector3.Left);
             Reach(_left, item + Vector3.Up * .031f, palm, _work, .57f);
+        }
+
+        // Leave the sample in its pan until the release finishes. A price
+        // gesture needs a clear beat before the next scheduled lift.
+        public bool BetweenSamples => !_weighing && _work <= .001f && _elapsed % 15 is > 3.25f and < 13;
+
+        private SalesBeat _quote;
+        private float _sinceQuote, _reply;
+        private bool _asked, _released;
+
+        // Mira faces -Z in this rig. The left grip and the weighing clock
+        // belong to Serve. Only her free hand answers a question about price.
+        public void Quote(VendorManner seller, bool asked, bool free, float dt)
+        {
+            if (asked && !_asked)
+            {
+                _released = !free || !BetweenSamples;
+                if (!_released) _quote = seller.Reply();
+                _sinceQuote = 0;
+            }
+            _asked = asked;
+            _released |= !free || !asked || _weighing;
+            if (_released && _reply <= 0) return;
+            _sinceQuote += dt * seller.Rate;
+            float t = _sinceQuote;
+            float up = Mathf.SmoothStep(.16f, .7f, t) - Mathf.SmoothStep(1.05f, 1.72f, t);
+            _reply = Mathf.MoveToward(_reply, _released ? 0 : up * (1 - _work), dt * 3);
+            if (_reply <= 0) return;
+            float beat = Mathf.SmoothStep(.58f, .93f, t);
+            var target = _quote switch
+            {
+                SalesBeat.Mark => new Vector3(.18f, 1.23f - .09f * beat, -.28f),
+                SalesBeat.Detail => new Vector3(.19f, 1.11f, -.28f - .09f * beat),
+                SalesBeat.DrawIn => new Vector3(.17f, 1.16f, -.34f + .13f * beat),
+                SalesBeat.Settle => new Vector3(.22f, 1.17f - .08f * beat, -.27f),
+                // Trace a span back towards the centre without moving the tray hand.
+                SalesBeat.Width => new Vector3(.305f - .17f * beat, 1.185f, -.27f),
+                SalesBeat.Sweep => new Vector3(.14f + .13f * beat, 1.12f, -.31f),
+                _ => throw new InvalidOperationException()
+            };
+            var normal = _quote is SalesBeat.DrawIn or SalesBeat.Mark or SalesBeat.Width ? Vector3.Left : Vector3.Down;
+            Reach(_right, target, Asan.Script.Grip(Vector3.Forward, normal), _reply * seller.Energy, .19f);
         }
 
         public void Explain(float chat, float clock, float dt)

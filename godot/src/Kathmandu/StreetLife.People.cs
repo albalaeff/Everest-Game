@@ -71,7 +71,7 @@ internal sealed partial class StreetLife : IThrong, IHosts
         list.Add((middle, best));
         p.Shape = new Figure
         {
-            Look = best, Sheltered = p.Person.Job == Trade.Keeper || Indoors(p), Seed = Troupe.Tone(best, _whim.NextSingle()), Dye = best.Dyes[_whim.Next(best.Dyes.Length)], Size = best.Size * (.955f + .09f * _whim.NextSingle()),
+            Seller = p.Seller, Look = best, Sheltered = p.Person.Job == Trade.Keeper || Indoors(p), Seed = Troupe.Tone(best, _whim.NextSingle()), Dye = best.Dyes[_whim.Next(best.Dyes.Length)], Size = best.Size * (.955f + .09f * _whim.NextSingle()),
             Passer = p.Pass = new Passer { Open = !best.Rig.Woman, Temper = .8f + .4f * _whim.NextSingle() }
         };
         Mouths.Give(p.Pass, best, _whim.NextSingle());
@@ -191,7 +191,7 @@ internal sealed partial class StreetLife : IThrong, IHosts
     {
         var s = p.Shape!;
         (p.Standing, p.Think, p.Speed, p.Chat, p.Toward, p.Swing, p.Going) = (true, 0, 0, 0, p.Body.Rotation.Y, 0, Vector3.Zero);
-        (p.Hears, p.Bows, p.Telling) = (false, false, false);
+        (p.Hears, p.Bows, p.Telling, p.Welcoming) = (false, false, false, false);
         (s.Line, s.Direction, s.Speaking, s.Listening) = (null, null, false, false);
         s.Begin(Clip.Stand, true);
         (s.Speed, s.Frame) = (0, _whim.NextSingle() * (s.Look.Rows[Clip.Stand].Count - 1));
@@ -319,7 +319,27 @@ internal sealed partial class StreetLife : IThrong, IHosts
             (s.Line, s.Minds, p.Glance, p.Bows) = (null, null, .6f, false);
             ConversationBeat.Release(s);
         }
-        s.Listening = p.Chat > .4f && !p.Hears && !p.Telling;
+        bool customer = s.Seller is not null && p.Heeds && p.Chat <= 0;
+        if (s.Seller is { } seller && p.Chat <= 0)
+        {
+            // These are shop staff and barrow keepers. A single welcome when
+            // someone approaches, then let them browse without another pitch.
+            if (customer && !s.Listening)
+            {
+                p.Welcoming = true;
+                p.Whim = .25f + .45f * seller.Focus;
+            }
+            if (!customer || ConversationBeat.Crowded(s))
+            {
+                p.Welcoming = false;
+                if (Acting.Sales(s.Clip))
+                {
+                    ConversationBeat.Release(s);
+                    p.Whim = .58f;
+                }
+            }
+        }
+        s.Listening = customer || p.Chat > .4f && !p.Hears && !p.Telling;
         s.Speaking = answer || p.Chat > .4f && p.Telling && ConversationBeat.Expressive(s.Clip);
         if (!s.Speaking || s.Clip != Clip.Point) s.Direction = null;
         Watch(p, dt);
@@ -333,7 +353,7 @@ internal sealed partial class StreetLife : IThrong, IHosts
         }
         if (!p.Standing && p.Speed > .12f) return;
         int count = s.Look.Rows[s.Clip].Count;
-        s.Frame += dt * Acting.Rate * (.93f + .14f * (s.Seed % 1));
+        s.Frame += dt * Acting.Rate * ConversationBeat.Pace(s);
         bool over = s.Frame >= count;
         if (over) s.Frame -= count;
         // Far off nobody sees which shoe goes first. Near by they step round by themselves.
@@ -402,6 +422,15 @@ internal sealed partial class StreetLife : IThrong, IHosts
             p.Bows = false;
             if (p.Hears) return Clip.Greet;
         }
+        if (s.Seller is { } seller)
+        {
+            if (p.Welcoming || Purposeful(p) is Purpose.Talk or Purpose.Answer)
+            {
+                p.Welcoming = false;
+                return ConversationBeat.Sell(seller, s.Line);
+            }
+            return ConversationBeat.Rest(seller, s.Listening);
+        }
         return Purposeful(p) switch
         {
             Purpose.Talk => p.Person.Job == Trade.Guide || r < .38f ? Clip.Explain : Clip.Tell,
@@ -410,7 +439,6 @@ internal sealed partial class StreetLife : IThrong, IHosts
             Purpose.Answer when p.Person.Job == Trade.Guide && ShowWay(s) => Clip.Point,
             Purpose.Answer => p.Person.Job == Trade.Guide || s.Line?.Contains("price", StringComparison.OrdinalIgnoreCase) == true ? Clip.Explain : Clip.Tell,
             Purpose.Window => r < .62f ? Clip.Browse : r < .75f && ConversationBeat.Strap(s) ? Clip.Adjust : Clip.Stand,
-            Purpose.Sell => p.Heeds ? Clip.Listen : r < .45f ? Clip.Ease : Clip.Stand,
             _ => r < .16f && ConversationBeat.Strap(s) ? Clip.Adjust : r < .35f ? Clip.Ease : Clip.Stand
         };
     }
