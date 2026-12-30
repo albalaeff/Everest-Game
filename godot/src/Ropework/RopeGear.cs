@@ -53,6 +53,7 @@ internal sealed partial class RopeGear : Node3D
     private readonly DeviceSteps _spotSteps = new();
     private readonly List<KitBar> _bars = [];
     private IFallGround? _ground;
+    private Pair<Hold>? _freeHangingWrists;
     private Climb? _climb;
 
     /// <summary>Whose rope work this is.</summary>
@@ -108,6 +109,7 @@ internal sealed partial class RopeGear : Node3D
             _beforeRelease = null;
         }
         _lastRung = null;
+        _freeHangingWrists = null;
         var physics = climb.Physics;
         var view = running && frame.Climber is { } id ? physics.Climber(id) : Racked(physics.Climber(climb.Player));
         _view = view;
@@ -233,6 +235,12 @@ internal sealed partial class RopeGear : Node3D
                 ClimberFall.ReachFor(pose.Stance.Wrists.Left, hands.Holds.Left, grab),
                 ClimberFall.ReachFor(pose.Stance.Wrists.Right, hands.Holds.Right, grab)),
         };
+        if (frame.Who == FigureOf.Own && grab > 0 && view is
+            { Falling: true, Hanging: true, Dead: false, Down: false, Hauled: false } &&
+            !(view.Moving && view.Walking == Simulation.Direction.Up))
+        {
+            _freeHangingWrists = pose.Stance.Wrists;
+        }
         frame.Grips = new Pair<double>(grab, grab);
         frame.Look = pose.Look;
     }
@@ -253,6 +261,21 @@ internal sealed partial class RopeGear : Node3D
         {
             // The fists closed round the rungs they hold, before a device goes in a hand.
             frame.Stance = OnRungs.Grip(frame.Pose, frame.Stance, _onRungs, frame.Grips);
+        }
+        if (_freeHangingWrists is { } free && _ground is { } fallGround)
+        {
+            // The rope targets are applied after the fall solver. Check the resulting IK against
+            // the same local ice surface the first-person view uses, before placing gloves and gear.
+            fallGround.Around(frame.Pose.OnBone(ClimberRig.Pelvis, 0, 0, 0));
+            var jobs = Ropes.Jobs;
+            if (jobs.Left == HandJob.Above && Hands.Holds.Left is not null)
+            {
+                LimitHangingReach(frame, fallGround, 0, free.Left);
+            }
+            if (jobs.Right == HandJob.Above && Hands.Holds.Right is not null)
+            {
+                LimitHangingReach(frame, fallGround, 1, free.Right);
+            }
         }
         Ropes.Hold(_view, _body);
         for (var side = 0; side < 2; side++)
@@ -279,6 +302,75 @@ internal sealed partial class RopeGear : Node3D
         }
         Dismount(frame);
         _drawn = true;
+    }
+
+    /// <summary>Reduce only a reach into the ice. Check the posed wrist and elbow because the
+    /// shoulder and arm constraints can move them away from the requested hand position.</summary>
+    private static void LimitHangingReach(FigureFrame frame, IFallGround ground, int side, Hold free)
+    {
+        var pose = frame.Pose;
+        var stance = frame.Stance;
+        var reaching = stance.Wrists[side];
+        double Clearance()
+        {
+            double At(int index)
+            {
+                var point = FallingBody.Points[index];
+                var joint = pose.OnBone(point.Bone, point.At.X, point.At.Y, point.At.Z);
+                return ground.Depth(joint, out _) - point.Radius;
+            }
+            return Math.Min(At(FallingBody.At.Wrists[side]), At(FallingBody.At.Elbows[side]));
+        }
+        var best = Clearance();
+        if (best >= 0)
+        {
+            return;
+        }
+
+        Stance AtShare(double share)
+        {
+            var elbow = (free.Elbow, reaching.Elbow) switch
+            {
+                ({ } from, { } to) => from.Lerp(to, share),
+                _ => share > 0.5 ? reaching.Elbow : free.Elbow,
+            };
+            var wrist = new Hold(free.At.Lerp(reaching.At, share), elbow);
+            return stance with { Wrists = side == 0 ? new(wrist, stance.Wrists.Right) : new(stance.Wrists.Left, wrist) };
+        }
+        var safe = 1.0;
+        var blocked = 1.0;
+        const double interval = 0.25;
+        for (var share = 1 - interval; share >= 0; share -= interval)
+        {
+            pose.Again(AtShare(share), frame.Grips);
+            var clearance = Clearance();
+            if (clearance > best)
+            {
+                best = clearance;
+                safe = share;
+            }
+            if (clearance >= 0)
+            {
+                safe = share;
+                for (var pass = 0; pass < 4; pass++)
+                {
+                    var middle = (safe + blocked) * 0.5;
+                    pose.Again(AtShare(middle), frame.Grips);
+                    if (Clearance() >= 0)
+                    {
+                        safe = middle;
+                    }
+                    else
+                    {
+                        blocked = middle;
+                    }
+                }
+                break;
+            }
+            blocked = share;
+        }
+        frame.Stance = safe == 1 ? stance : AtShare(safe);
+        pose.Again(frame.Stance, frame.Grips);
     }
 
     /// <summary>After the rope has taken its hands, release only the remaining rung grips.</summary>
