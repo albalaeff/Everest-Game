@@ -8,7 +8,7 @@ jobs:
   visit:
     if: github.event.repository.private == false
     runs-on: windows-2025
-    timeout-minutes: 38
+    timeout-minutes: 59
     defaults:
       run:
         shell: pwsh
@@ -29,11 +29,12 @@ jobs:
         with:
           persist-credentials: false
           clean: false
-          ref: 03971a204b2ed42858b3527ec4438696d875fecc
+          ref: 6575aa16a38513d311450086e3178cc766cc34bb
       - name: Check the subject
         run: |
-          if ((git rev-parse HEAD) -ne '03971a204b2ed42858b3527ec4438696d875fecc') { throw 'Unexpected revision' }
+          if ((git rev-parse HEAD) -ne '6575aa16a38513d311450086e3178cc766cc34bb') { throw 'Unexpected revision' }
           git rev-parse HEAD
+          git rev-parse 'HEAD^{tree}'
       - name: Connect the review to the debug controller in this VM only
         run: |
           $city = 'src/Kathmandu/City.cs'
@@ -75,6 +76,22 @@ jobs:
                   if (!room.Call("sample_prompt").AsString().Contains("Inspect")) throw new InvalidOperationException("Stuck tray");
                   await Walk(At(0,.91f));
                   GD.Print($"VISIT PASS {id}");
+              }
+              foreach (var room in rooms.Skip(5))
+              {
+                  var id = room.Name.ToString();
+                  var yaw = room.Rotation.Y;
+                  _feet.Velocity = Vector3.Zero;
+                  _feet.Position = room.ToGlobal(new Vector3(.12f,.065f,-4.8f));
+                  await View(id+"-counter",yaw,-.25f,14);
+                  if (_valley.DisplayTray(Player)!=room) throw new InvalidOperationException($"Missing tray {id}");
+                  Handle(new InputEventKey { Keycode = Key.E, Pressed = true });
+                  await View(id+"-sample",yaw,-.76f,37);
+                  if (!room.Call("sample_prompt").AsString().Contains("Return")) throw new InvalidOperationException("No sample");
+                  Handle(new InputEventKey { Keycode = Key.E, Pressed = true });
+                  await Ticks(38);
+                  if (!room.Call("sample_prompt").AsString().Contains("Inspect")) throw new InvalidOperationException("Stuck tray");
+                  GD.Print($"SAMPLE PASS {id}");
               }
               var veg = _valley.Stores.First(r => r.Get("_trade").AsString() == "produce" && r.Get("_layout").AsInt32() == 0);
               _feet.Velocity = Vector3.Zero;
@@ -123,6 +140,51 @@ jobs:
           & $env:GODOT --headless --path . --script res://tools/check-shop-rooms.gd 2>&1 | Tee-Object -FilePath rooms.log
           if ($LASTEXITCODE -or !(Select-String -Quiet -Path rooms.log -Pattern '^ROOM CHECK layouts=63 .* failures=0$') -or (Select-String -Quiet -Path rooms.log -Pattern '^(SCRIPT |SHADER )?ERROR:')) { throw 'Room check failed' }
 
+      - name: Check the busy shop street and all stocked facades
+        timeout-minutes: 5
+        run: |
+          foreach ($probe in 'street','fronts') {
+            & $env:GODOT --headless --path . --script "res://tools/check-shop-$probe.gd" 2>&1 | Tee-Object -FilePath "$probe.log"
+            if ($LASTEXITCODE -or (Select-String -Quiet -Path "$probe.log" -Pattern '^(SCRIPT |SHADER )?ERROR:')) { throw "Failed $probe check" }
+          }
+          if (!(Select-String -Quiet -Path street.log -Pattern '^SHOP STREET visited=.* failures=0 on the actual streets
+        if: always()
+        timeout-minutes: 42
+        run: |
+          $env:EVEREST_KTM_CHECK = (New-Item -ItemType Directory "$env:RUNNER_TEMP\review").FullName
+          $log = Join-Path $env:RUNNER_TEMP review.log
+          & $env:GODOT --path . --display-driver windows --rendering-method mobile --rendering-driver d3d12 --audio-driver Dummy --resolution 960x540 --fixed-fps 10 res://scenes/kathmandu.tscn -- --quality=medium --windowed 2>&1 | Tee-Object -FilePath $log
+          if ($LASTEXITCODE -or !(Select-String -Quiet -Path $log -Pattern '^LOCAL VISITS COMPLETE$') -or (Select-String -Quiet -Path $log -Pattern '^(SCRIPT |SHADER )?ERROR:')) { throw 'Visit failed' }
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: shop-views
+          path: |
+            ${{ runner.temp }}/review/*.png
+            ${{ runner.temp }}/review.log
+            godot/rooms.log
+            godot/street.log
+            godot/fronts.log
+          retention-days: 7
+)) { throw 'Street check did not finish' }
+          if (!(Select-String -Quiet -Path fronts.log -Pattern '^Shop fronts: .* 0 failures on the actual streets
+        if: always()
+        timeout-minutes: 29
+        run: |
+          $env:EVEREST_KTM_CHECK = (New-Item -ItemType Directory "$env:RUNNER_TEMP\review").FullName
+          $log = Join-Path $env:RUNNER_TEMP review.log
+          & $env:GODOT --path . --display-driver windows --rendering-method mobile --rendering-driver d3d12 --audio-driver Dummy --resolution 960x540 --fixed-fps 10 res://scenes/kathmandu.tscn -- --quality=medium --windowed 2>&1 | Tee-Object -FilePath $log
+          if ($LASTEXITCODE -or !(Select-String -Quiet -Path $log -Pattern '^LOCAL VISITS COMPLETE$') -or (Select-String -Quiet -Path $log -Pattern '^(SCRIPT |SHADER )?ERROR:')) { throw 'Visit failed' }
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: shop-views
+          path: |
+            ${{ runner.temp }}/review/*.png
+            ${{ runner.temp }}/review.log
+            godot/rooms.log
+          retention-days: 7
+)) { throw 'Facade check did not finish' }
       - name: Walk into the new shops on the actual streets
         if: always()
         timeout-minutes: 29
