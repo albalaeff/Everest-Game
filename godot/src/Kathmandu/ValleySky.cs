@@ -171,8 +171,9 @@ internal sealed class ValleySky
         var source = night ? view.Moon.Way : view.Sun;
         var toward = new Vector3((float)source.X, (float)source.Y, (float)source.Z).Normalized();
         float moon = (float)RealLight.MoonShare(view.Moon.Magnitude, SkyCompass.Height(view.Moon.Way));
+        float sunlight = Mathf.SmoothStep(-1, 4, altitude);
         float direct = night ? .19f * moon * Mathf.SmoothStep(4, 9, -altitude) :
-            Mathf.SmoothStep(-1, 4, altitude) * float.Lerp(1.95f, 2.45f, high);
+            sunlight * float.Lerp(1.95f, 2.45f, high);
         _sun.Basis = Basis.LookingAt(-toward, Math.Abs(toward.Y) > .99f ? Vector3.Forward : Vector3.Up);
         _sun.LightColor = night ? new("b8d5ff") : new Color("ffbc7b").Lerp(new("fff3db"), high);
         float cloud = Cloud;
@@ -245,9 +246,13 @@ internal sealed class ValleySky
             Vector3 eye = camera.GlobalPosition;
             float open = (1 - _shelter) * (1 - .5f * Lanes);
             spray = _day.Rain * _day.Humidity * open;
-            // A thinning shower leaves water in excess of the film being
-            // supplied by current rain. Only that residue steams in the sun.
-            steam = Math.Max(0, _day.Wetness - 1.3f * _day.Rain) * SunShare * day * open;
+            // On a long taper the film tracks the rain down to zero, but
+            // hollows are still draining. Fade their weaker contribution with
+            // the shoreline (PuddleField) and count the two sources only once.
+            float supply = 1.3f * _day.Rain;
+            float film = Math.Max(0, _day.Wetness - supply);
+            float pools = .55f * Math.Max(0, _day.Puddles - supply) * Mathf.SmoothStep(.035f, .45f, _day.Puddles);
+            steam = Math.Max(film, pools) * SunShare * sunlight * open;
             _mist.SetShaderParameter("paving_height", floor(eye));
             _mist.SetShaderParameter("drift", _drift);
         }

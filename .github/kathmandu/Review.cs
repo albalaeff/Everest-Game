@@ -20,7 +20,7 @@ internal sealed partial class StreetLife
     }
 }
 
-// Run after the last view. Advance only the capture scheduler, without
+// Run while the ground is wet. Advance only the capture scheduler, without
 // adding 30 seconds of slow software draws to the measured transition.
 internal sealed partial class StreetWeather
 {
@@ -148,7 +148,7 @@ public partial class City
             GD.Print($"REVIEW VIEW {name} eye={_camera.Position} player={Player} yaw={yaw}");
             // Keep a compact visual sample alongside the measurements even
             // after the one-day full-resolution artifacts have expired.
-            if (name is "squareSun" or "squareFront" or "squareRain" or "squareAfter" or "wetStone"
+            if (name.StartsWith("taper", StringComparison.Ordinal) || name is "squareSun" or "squareFront" or "squareRain" or "squareAfter" or "wetStone"
                 or "poolRain" or "poolAfter" or "wetRings" or "wetStatue" or "afterStatue" or "dripline" or "underAwning" or "runFirst" or "runThird" or "hoodImpact")
             {
                 image.Resize(704, 396, Image.Interpolation.Lanczos);
@@ -349,6 +349,56 @@ public partial class City
                 StartAt(stone, bearingFromCentre);
                 await View("poolAfter", bearingFromCentre, -.49f, 78);
                 _life.ReviewReflection();
+
+                // The ordinary afternoon shower takes 150 s to ease. Sample both
+                // sides of its last drop without skipping across the transition.
+                var mistNode = GetNode<MeshInstance3D>("MorningMist");
+                var mist = (ShaderMaterial)mistNode.MaterialOverride;
+                float Layer(string channel) => mistNode.Visible ? mist.GetShaderParameter(channel).AsSingle() : 0;
+                async Task<float> Clearing(string name, float yaw, float pitch, int ticks = 24)
+                {
+                    await View("taper" + name, yaw, pitch, ticks);
+                    float steam = Layer("steam");
+                    GD.Print($"REVIEW TAPER {name} hour={day.LocalHour:F5} rain={day.Rain:F4} cloud={day.CloudCover:F4} film={day.Wetness:F4} pools={day.Puddles:F4} spray={Layer("spray"):F5} steam={steam:F5}");
+                    return steam;
+                }
+                void Afternoon(float secondsFromEnd) =>
+                    day.Advance((float)((15.5 - day.LocalHour) * 300 + secondsFromEnd));
+
+                StartAt(stone, bearingFromCentre);
+                Afternoon(-135);
+                float grey = await Clearing("Cloud", bearingFromCentre, -.12f, 60);
+                Afternoon(-32);
+                float lastRain = await Clearing("Shower", bearingFromCentre, -.32f);
+                Afternoon(-1.6f);
+                float last = await Clearing("Last", bearingFromCentre, -.32f);
+                float prior = last, jump = 0;
+                for (int i = 0; i < 26; i++)
+                {
+                    await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+                    float current = Layer("steam");
+                    jump = Math.Max(jump, Math.Abs(current - prior));
+                    prior = current;
+                }
+                float near = await Clearing("Near", bearingFromCentre, -.32f, 0);
+                bool sun = day.Rain == 0 && day.Puddles > .35f && Layer("spray") == 0;
+                await Clearing("Far", bearingFromCentre, .09f);
+                float lane = await Clearing("Lane", bearingFromCentre + 1.36f, -.12f);
+                StartAt(underneath, front.Yaw + Mathf.Pi);
+                float covered = await Clearing("Cover", front.Yaw + Mathf.Pi, -.12f, 84);
+                StartAt(stone, bearingFromCentre);
+                float outside = await Clearing("Return", bearingFromCentre, -.32f, 84);
+                Afternoon(50);
+                float fading = await Clearing("Fading", bearingFromCentre, -.32f);
+                Afternoon(110);
+                float dry = await Clearing("Dry", bearingFromCentre, -.32f);
+                await Clearing("LaneDry", bearingFromCentre + 1.36f, -.12f);
+                GD.Print($"REVIEW TAPER peak-step={jump:F6}");
+                if (!sun || grey >= .01f || lastRain <= .01f || last <= .01f || near <= .01f || lane <= .01f ||
+                    Math.Abs(last - near) >= .02f || jump >= .02f)
+                    throw new InvalidOperationException("Missing or abrupt evaporation across the last shower");
+                if (covered >= .005f || outside <= fading || fading <= 0 || dry != 0 || day.Puddles != 0)
+                    throw new InvalidOperationException("Evaporation missed shelter, return or drying");
                 GD.Print("REVIEW WEATHER COMPLETE");
                 GD.Print("REVIEW COMPLETE");
                 GetTree().Quit();
