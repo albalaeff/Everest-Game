@@ -1,4 +1,4 @@
-name: Kathmandu transit • visible dipped lamps at distance
+name: Kathmandu transit • preserve transit dimensions
 on:
   push:
     branches: ['test/654-transit-837a3ed']
@@ -17,6 +17,14 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
+          sparse-checkout: |
+            /godot/vehicles/
+            /godot/shaders/
+            /godot/tools/fleet/
+            /godot/tools/goods/
+            godot/tools/check_fleet.gd
+            godot/project.godot
+          sparse-checkout-cone-mode: false
       - uses: actions/setup-python@v6
         with:
           python-version: '3.13'

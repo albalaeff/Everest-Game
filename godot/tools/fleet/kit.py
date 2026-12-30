@@ -475,11 +475,6 @@ def lower(m, glass, faces, *, proxy=False, panels=False, lamps=False):
         k[:, 0] = STUFF["gloss"]
         c = np.full_like(glass["c"], 0.07)
         c[:, 3] = 1
-        if lamps:
-            # A dark window substitute over the headlights would hide their dipped beams.
-            lens = glass["k"][:, 0] == 1
-            k[lens, 0] = STUFF["bowl"]
-            c[lens, :3] = rgb("aeb3b5")
         base = len(m["p"])
         g = {**glass, "k": k, "c": c}
         m = {q: np.vstack([m[q], g[q] + (base if q == "t" else 0)]) for q in m}
@@ -544,6 +539,13 @@ def lower(m, glass, faces, *, proxy=False, panels=False, lamps=False):
     c = m["c"][src].copy()
     c[:, 3] = m["c"][first][corners][:, 3]
     v = dict(p=q[corners], n=n[corners], uv=np.zeros((len(corners), 2)), k=m["k"][src], c=c)
+    if lamps and glass:
+        # Apply the lamp finish after simplification. Weighting bright lenses like panels
+        # can change the extrema that FleetKind reads as axle-relative vehicle length.
+        covers = np.r_[np.zeros(base, dtype=bool), glass["k"][:, 0] == 1]
+        lens = covers[src]
+        v["k"][lens, 0] = STUFF["bowl"]
+        v["c"][lens, :3] = rgb("aeb3b5")
     # Join the corners that came out alike.
     key = np.c_[corners, np.round(v["k"] * 100), np.round(v["c"][:, :3] * 255)].astype(np.int64)
     _, one, back = np.unique(key, axis=0, return_index=True, return_inverse=True)
