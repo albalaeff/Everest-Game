@@ -213,7 +213,12 @@ def trim(b):
         with b.near():
             parts.signal(b, None, 0.575, 0.680, 0.208, 0.091, black, "rubber", end=1, solid=solid)
         for x, w, c, k in ((0.537, 0.11, "a3121a", "tail"), (0.630, 0.067, "cf6a18", "amber")):
-            parts.signal(b, None, x, 0.680, w, 0.070, c, k, end=1, away=0.010, solid=solid)
+            with b.near():
+                parts.signal(b, None, x, 0.680, w, 0.070, c, k, end=1, away=0.010, solid=solid)
+            # A two-triangle face per lens follows the gentle bow of the rear panel.
+            u, v = np.meshgrid([x - w / 2, x + w / 2], [0.645, 0.715])
+            z = 1.790 - 0.025 * (u / 0.7) ** 2 + 0.017
+            b.grid(np.stack((u, v, z), axis=2), c, k, far_only=True)
         b.at()
         b.tube(
             [[0.475, 0.95, 1.79], [0.475, 0.95, 1.835], [0.475, 1.45, 1.835], [0.475, 1.45, 1.79]],
