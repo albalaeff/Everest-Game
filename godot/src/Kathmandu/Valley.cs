@@ -65,6 +65,12 @@ internal sealed partial class Valley
                 for (int i = 0; i < draws; i++) city.NextSingle();
             }
             else Block(road);
+        foreach (var (index, slot) in _newSigns)
+        {
+            var front = Fronts[index];
+            Fronts[index] = (front.Wall, front.Normal, StreetNames[slot], front.Open);
+        }
+        _newSigns.Clear();
         GD.Print($"Kathmandu: {Stores.Count} neighbourhood shops");
         AirportHall();
         foreach (var shop in Shops) Outfitter(shop);

@@ -221,6 +221,50 @@ func check_bay(room: ROOM, trade: String, layout: int) -> void:
     print("SHOP FOOD " if food else "SHOP MARKET ",label," ",counts," projection=",far,"..",near)
     parent.free()
 
+func check_local(room: ROOM, trade: String, layout: int) -> void:
+    const Kit = preload("res://src/Kathmandu/ShopKit.gd")
+    const Local = preload("res://src/Kathmandu/ShopLocal.gd")
+    var label := "%s #%d" % [trade,layout]
+    var parent := Node3D.new()
+    var frame := Kit.new(parent,105.)
+    var detail := Kit.new(parent,66.)
+    var stock := Local.new()
+    stock.furnish(frame,detail,trade,layout)
+    var all := frame.placed()+detail.placed()
+    var goods: Array[AABB] = []
+    var present := {}
+    for record in all:
+        var name_: String = record[0]
+        if name_.is_empty():
+            continue
+        var item: AABB = record[1]
+        present[name_] = true
+        var foot := item.get_center()
+        foot.y = item.position.y
+        var supported := false
+        for other in all:
+            var below: AABB = other[1]
+            if absf(below.end.y-foot.y)<.002 and below.grow(.002).has_point(foot):
+                supported = true
+                break
+        check(supported, "Floating %s in %s at %s" % [name_,label,item])
+        check(AABB(Vector3(-1.75,0,-.25),Vector3(3.5,2.24,.87)).encloses(item),"Beyond bench "+label)
+        for other in goods:
+            check(not other.intersects(item.grow(-.0005)), "Overlap %s %s at %s with %s" % [label,name_,item,other])
+        goods.append(item)
+    for good in Local.STOCK[trade]:
+        check(present.has(good),"Missing %s in %s" % [good,label])
+        check(Kit._goods[good].mesh.get_faces().size() >= 7500, "Missing close detail "+good)
+    var tray := Kit.new(parent,19.)
+    stock.tray(tray,trade,layout)
+    var sample: Array = tray.placed()[0]
+    check(sample[0] == Local.sample(trade,layout) and room.sample_prompt().ends_with(Local.NAMES[sample[0]]),
+        "Wrong sample "+label)
+    check(AABB(Vector3(-.279,.035,-.21),Vector3(.558,.46,.40)).encloses(sample[1]),"Off tray "+label)
+    check(absf(sample[1].position.y-.036)<.0002,"Floating sample "+label)
+    print("SHOP LOCAL ",label," items=",goods.size()," sample=",sample[0])
+    parent.free()
+
 func check_food_tiers(room: ROOM, label: String) -> void:
     # Walk out through each threshold and back. Keep the different
     # leave / return distances, including an unloaded shell on the way in.
@@ -241,6 +285,11 @@ func _initialize() -> void:
     call_deferred("run")
 
 func run() -> void:
+    var greens = load("res://src/Kathmandu/Produce.cs").new()
+    for crop in 20:
+        var fine: ArrayMesh = greens.Piece(crop,0,0)
+        var middle: ArrayMesh = greens.Piece(crop,1,0)
+        check(fine.get_faces().size() > middle.get_faces().size(), "No finer shop crop %d" % crop)
     var peak := 0
     var samples := 0
     for trade in ROOM.TRADES:
@@ -277,6 +326,8 @@ func run() -> void:
                     if child is MultiMeshInstance3D:
                         work += child.multimesh.instance_count
                 check(work > 35, "%s #%d: missing workstation" % [trade,layout])
+            if trade in ROOM.Local.STOCK:
+                check_local(room,trade,layout)
             if trade in ["craft","books","produce","momo","tea","mithai"]:
                 check_bay(room,trade,layout)
                 if trade in ["momo","tea","mithai"]:

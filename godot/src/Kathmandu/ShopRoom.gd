@@ -11,6 +11,7 @@ const Service := preload("res://src/Kathmandu/ShopService.gd")
 const Counter := preload("res://src/Kathmandu/ShopCounter.gd")
 const Expedition := preload("res://src/Kathmandu/ShopExpedition.gd")
 const Market := preload("res://src/Kathmandu/ShopMarket.gd")
+const Local := preload("res://src/Kathmandu/ShopLocal.gd")
 const TRADES := {
     "trek":["ALPINE WORKSHOP","BOOTS   /   GAITERS","DOWN   /   SHELLS","94362e",32],
     "oxygen":["SUMMIT OXYGEN","REGULATORS","SPARES   /   CASES","27587d",33],
@@ -27,6 +28,11 @@ const TRADES := {
     "produce":["VEGETABLE MARKET","तरकारी","फलफूल","497042",20],
     "mithai":["MITHAI","मिठाई","GIFT BOXES","aa5128",21],
     "books":["BOOKS & MAPS","MAPS","FICTION","73482d",7],
+    "pottery":["BHAKTAPUR POTTERY","THIMI   /   STONEWARE","माटोका भाँडा","973e29",0],
+    "lokta":["NEPAL PAPER","नेपाली कागज","HANDMADE   /   LOKTA","8c3a40",23],
+    "khaja":["DIDI KHAJA GHAR","खाजा","YOMARI   /   SEL ROTI","235848",26],
+    "leaf":["MOUNTAIN TEA","ILAM   /   ORTHODOX","इलाम चिया","215749",4],
+    "utensils":["SHRESTHA STORES","भाँडाकुँडा","COPPER   /   BRONZE","7a4331",27],
     "cafe":["HILL CAFÉ","COFFEE","TEA","664534",22]
 }
 const CREAM := "f3e7c9"
@@ -73,6 +79,8 @@ var _till_sound := AudioStreamPlayer.new()
 static var _glass: StandardMaterial3D
 
 func build(trade: String, layout: int, width: float, anchor: bool) -> void:
+    if trade in Local.STOCK:
+        _stock = Local.new()
     _trade = trade
     _layout = layout
     _half = width * .5
@@ -328,6 +336,10 @@ func _workstation(side: int, x: float) -> void:
     work.bay(centre,yaw)
     var frame: Kit
     match _trade:
+        "pottery","lokta","khaja","leaf","utensils":
+            frame = Kit.new(_shell,105.)
+            frame.bay(centre,yaw)
+            (_stock as Local).furnish(frame,work,_trade,_layout)
         "trek","oxygen","kirana":
             frame = Kit.new(_shell,105.)
             frame.bay(centre,yaw)
@@ -355,6 +367,8 @@ func _workstation(side: int, x: float) -> void:
                 _case_glass(centre,yaw,Vector3(offset,.965,Dining.GLASS_FRONT),Dining.GLASS_SIZE)
     # Align contact to the working edge, including the recessed weigh point.
     var edges: Array = Market.CABINETS if _trade in Dining.LIGHTS else Market.JOINTS.get(_trade,Kit.SECTIONS)
+    if _trade in Local.STOCK:
+        edges = Local.JOINTS
     var depths := work.front_depths(edges)
     if frame:
         var supports := frame.front_depths(edges)
@@ -452,7 +466,11 @@ func _backbar(k: Kit) -> void:
 func _lighting(k: Kit) -> void:
     var white: String = ["ffe3b1","e2f5ff","ffdeb2"][_layout]
     _lamp.position = Vector3(0,2.42,-3.83)
-    if _trade in Market.LIGHTS:
+    if _trade in Local.STOCK:
+        white = Local.LIGHT[_trade]
+        var side := 1. if _work_side(1) else -1.
+        _lamp.position = Vector3(side*(_half-1.66),2.08,-3.37+side*((_layout+1)%3-1)*1.12)
+    elif _trade in Market.LIGHTS:
         white = Market.LIGHTS[_trade]
         var side := 1. if _work_side(1) else -1.
         var z := -3.37
@@ -645,14 +663,21 @@ func _make_sample() -> void:
     var kit := Kit.new(_sample,19.)
     kit.box(Vector3(0,.018,0),Vector3(.589,.036,.436),OAK,"wood")
     kit.box(Vector3(0,.036,.206),Vector3(.589,.046,.023),BRASS,"brass")
-    _stock.shelf(kit,_trade,Vector3(0,.036,0),_layout+2)
+    if _trade in Local.STOCK:
+        (_stock as Local).tray(kit,_trade,_layout)
+    else:
+        _stock.shelf(kit,_trade,Vector3(0,.036,0),_layout+2)
     kit.flush()
 
 func can_inspect(eye: Vector3) -> bool:
     return not _anchor and not closed() and eye.z > -5.21 and eye.z < -3.92 and absf(eye.x-.13)<.88 and eye.y < 2.45
 
 func sample_prompt() -> String:
-    return "E   Return the tray" if _offered else "E   Inspect the sample"
+    if _offered:
+        return "E   Return the tray"
+    if _trade in Local.STOCK:
+        return "E   Inspect " + Local.NAMES[Local.sample(_trade,_layout)]
+    return "E   Inspect the sample"
 
 func inspect_sample(eye: Vector3) -> void:
     if can_inspect(eye):

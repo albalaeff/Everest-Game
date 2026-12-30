@@ -22,6 +22,22 @@ The [shop counters](../godot/src/Kathmandu/ShopCounter.gd) share one checkout he
 
 The joinery and collision persist, small stock opens at 32 m and hides at 38 m, and non-expedition shelf stock releases beyond 55 m. The distant room switches to one 192-triangle batch at 60 m and returns to a full shell at 54 m. The separate window panes, moving shutters, labels and enclosing building are outside that count. The [city day](../godot/src/Core/Kathmandu/CityDay.cs) drives night lighting, rain and outages. Neighbourhood shutters open between 06:00 and 07:10 and close between 18:00 and 22:10, depending on trade and layout. Closing pauses for occupants. The three expedition shops stay accessible. Sellers glance at their work and acknowledge approaches. Detailed hand work, customer visits, breakage and the planned lighting bake remain production targets.
 
+### Five more neighbourhood trades
+
+After the first 39 neighbourhood rooms the city can open another three of each of these trades. It uses the same spacing, road clearance, sill height and site grade checks. The older shops keep their addresses. Walk up to the rear counter and press **E** to see the named sample. Press **E** again or walk away to return it. These are display samples. The three expedition shops still handle all purchases.
+
+| Street sign | Look for | Product references |
+|---|---|---|
+| Bhaktapur Pottery | A ghaito on the banding wheel, stamped clay oil lamps, fluted bowls and glazed cups | [Thimi stoneware](https://kathmandupost.com/69/2026/01/02/a-legacy-in-clay-how-laxmi-kumar-prajapati-is-modernising-his-ancestral-profession), [Bhaktapur oil lamps](https://english.onlinekhabar.com/potters-clay-lamps-tihar.html) |
+| Nepal Paper | Stitched journals, tied gift boxes, rolled sheets and pleated lanterns on cane frames | [Cottage Paper, Kathmandu](https://www.cottagepaper.com.np/), [Nepal Tourism Board](https://ntb.gov.np/en/shopping) |
+| Didi Khaja Ghar | Yomari with pinched tips, rings of sel roti and small earthen bowls of juju dhau | [Newar dumplings](https://kathmandupost.com/art-culture/2019/12/12/the-growing-appetite-for-yomaris), [Valley curd shops](https://kathmandupost.com/food/2019/07/12/how-two-brothers-are-keeping-45-years-of-culture-alive) |
+| Mountain Tea | Ilam tea caddies, bowls of loose leaves, teapots and matching cups | [Nepal's tea growers](https://teacoffee.gov.np/pages/description-of-tea-producers-5/), [Ilam green tea](https://nepalteacollective.com/collections/organic-loose-leaf-tea-collection/products/farmers-green) |
+| Shrestha Stores | Bronze karuwas with narrow spouts, copper lotas and two-handled karahi | [Asan kitchenware](https://ntb.gov.np/en/asan), [Palpa's bronze work](https://kathmandupost.com/money/2023/10/06/palpa-s-iconic-karuwas-becoming-a-memory) |
+
+These sources inform the choice of products. The shop names, sizes, layouts and artwork are game designs. Run `python valley.py ../../goods/ValleyGoods.glb` from [tools/goods](../godot/tools/goods) with the same dependencies as [the original stock](kathmandu-goods.md). This second library contains 17 original models with 4,204 to 16,704 triangles each at full detail. They share the materials, baked shading, generated levels of detail and distant batches of the main library.
+
+[ShopLocal](../godot/src/Kathmandu/ShopLocal.gd) places the samples, window displays and work bays. The lamp follows the working case when the layout changes. The room check covers all 63 layouts and tests the supported goods, clearances and tray contents of the 15 new layouts. The 24-room street check includes all 21 trades. The shop produce batches resolve the curved surfaces, leaves and stems of the 20 crops more finely across the top and front of each heap. Use the middle mesh underneath. The separate outdoor Asan market keeps its own levels of detail.
+
 ### Books, produce and brasswork
 
 Three walk-in trades previously shared the same stepped bank or cloth platform. Each now has a separate [market bay](../godot/src/Kathmandu/ShopMarket.gd) within the existing 3.5 m side wall. Face in from the pavement. The first and third layouts put the bay on the right, the second on the left. Follow the middle aisle to inspect and return the sample.
@@ -224,7 +240,7 @@ The [Windows project](../godot/project.godot) uses Godot 4.8 .NET, Vulkan and th
 
 ## 6. Acceptance checklist
 
-The Godot workflow runs [all 48 dressings](../godot/tools/check-shop-rooms.gd) and the [24-shop street](../godot/tools/check-shop-street.gd) after the build. These check physical clearances, support, lighting, stock counts and streaming. The headless checks count frustum coverage, rays, resident instances and scene visibility flags. Their full-mesh triangle budgets precede renderer culling and mesh LOD selection.
+The Godot workflow runs [all 63 dressings](../godot/tools/check-shop-rooms.gd) and the [24-shop street](../godot/tools/check-shop-street.gd) after the build. These check physical clearances, support, lighting, stock counts and streaming. The headless checks count frustum coverage, rays, resident instances and scene visibility flags. Their full-mesh triangle budgets precede renderer culling and mesh LOD selection.
 
 ### Rendered shop street
 
@@ -235,7 +251,7 @@ $out = (New-Item -ItemType Directory (Join-Path $env:RUNNER_TEMP "shop-views")).
 & $env:GODOT --path . --display-driver windows --rendering-method mobile --rendering-driver d3d12 --audio-driver Dummy --windowed --resolution 960x540 --fixed-fps 60 --script res://tools/profile-shop-street.gd -- "--shop-output=$out"
 ```
 
-This is a staged daytime view of the 24 production rooms from the street check, covering 16 trades and three layouts. The original rows gave 24 clear centre rays but only [14 qualifying openings](https://github.com/albalaeff/Everest-Game/actions/runs/52703500744/job/163108335963) at the player's field of view. The profiling script alone moves the rows to x = ±14.6 m, starting at z = −13.7 m with 7.85 m spacing and ∓81.5° yaw towards the street. Each doorway retains its original width.
+This earlier staged daytime view covered 16 trades and three layouts in 24 production rooms. The current fixture includes 21 trades. The original rows gave 24 clear centre rays but only [14 qualifying openings](https://github.com/albalaeff/Everest-Game/actions/runs/52703500744/job/163108335963) at the player's field of view. The profiling script alone moves the rows to x = ±14.6 m, starting at z = −13.7 m with 7.85 m spacing and ∓81.5° yaw towards the street. Each doorway retains its original width.
 
 - **Camera.** Standing eye at (0, 1.63, 0) facing −Z, zero pitch, no input, vertical FOV 71°, near/far 0.045/18,000 m, seed 655. The 960 × 540 window presents a 1920 × 1080 render target. The script checks the captured dimensions.
 - **Quality.** High viewport settings with native 3D scale, 4× MSAA, no FXAA, mesh LOD threshold 1 px and occlusion culling enabled. One sun at (−44°, −30°, 0°), four blended splits to 160 m, 4096 shadow atlas. Fixed filmic daylight isolates the shops from city scenery, traffic and weather.

@@ -63,7 +63,11 @@ static func _open_library() -> void:
     _far.shader = load("res://shaders/shop_far.gdshader")
     _far.set_shader_parameter("prints", load("res://textures/shop_goods.jpg"))
     _far.set_shader_parameter("walls", load("res://textures/shop_walls.jpg"))
-    var scene: Node = load(LIBRARY).instantiate()
+    for path in [LIBRARY, "res://goods/ValleyGoods.glb"]:
+        _read_goods(path, solid, glass)
+
+static func _read_goods(path: String, solid: ShaderMaterial, glass: ShaderMaterial) -> void:
+    var scene: Node = load(path).instantiate()
     for node in scene.find_children("*", "MeshInstance3D", true, false):
         var mesh: ArrayMesh = node.mesh
         for i in mesh.get_surface_count():
@@ -119,7 +123,11 @@ func heap(piece: int, p: Vector3, area: Vector2, high: float, in_round := false)
                 var turn := Vector3((a-.5)*.3, (b-.5)*.35 + (PI if long and b > .8 else 0.), (a-.5)*.5) if long else Vector3((a-.5)*1.1, b*TAU, (b-.5)*1.1)
                 var tint := Color.WHITE * (.88 + .14*b)
                 tint.a = 1
-                here.get_or_add(Vector2i(piece, n % 3), []).append([_frame * Transform3D(Basis.from_euler(turn), p + at), tint])
+                # Keep the fine fruit on the top and nearest row. Covered layers still
+                # show between their neighbours but do not need the same tessellation.
+                var surface := layer == layers-1 or r == rows-1
+                var variant := n%2 if surface else 2
+                here.get_or_add(Vector2i(piece, variant), []).append([_frame * Transform3D(Basis.from_euler(turn), p + at), tint])
 
 # Goods placed from here on make a batch of their own, so that each part of a room is drawn as
 # finely as its own distance asks for.
@@ -276,7 +284,8 @@ func flush() -> void:
     for here in _heaps.values():
         for key in here:
             for level in HEAP_UNTIL.size():
-                _heap(_greens.Piece(key.x, level, key.y), here[key], 0. if level == 0 else HEAP_UNTIL[level - 1], HEAP_UNTIL[level])
+                var detail := maxi(1,level) if key.y == 2 else level
+                _heap(_greens.Piece(key.x, detail, key.y), here[key], 0. if level == 0 else HEAP_UNTIL[level - 1], HEAP_UNTIL[level])
     _heaps.clear()
 
 func _heap(mesh: Mesh, places: Array, from: float, to: float) -> void:
