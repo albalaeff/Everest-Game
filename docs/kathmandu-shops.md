@@ -36,7 +36,7 @@ After the first 39 neighbourhood rooms the city can open another three of each o
 
 These sources inform the choice of products. The shop names, sizes, layouts and artwork are game designs. Run `python valley.py ../../goods/ValleyGoods.glb` from [tools/goods](../godot/tools/goods) with the same dependencies as [the original stock](kathmandu-goods.md). This second library contains 17 original models with 4,204 to 16,704 triangles each at full detail. They share the materials, baked shading, generated levels of detail and distant batches of the main library.
 
-[ShopLocal](../godot/src/Kathmandu/ShopLocal.gd) places the samples, window displays and work bays. The lamp follows the working case when the layout changes. The room check covers all 63 layouts and tests the supported goods, clearances and tray contents of the 15 new layouts. The 24-room street check includes all 21 trades.
+[ShopLocal](../godot/src/Kathmandu/ShopLocal.gd) places the samples, window displays and work bays. The lamp follows the working case when the layout changes. The room check covers all 63 layouts and tests the supported goods, clearances and tray contents of the 15 new layouts. The 24-room street check includes all 21 trades. The shop produce batches resolve the curved surfaces, leaves and stems of the 20 crops more finely across the top and front of each heap. Use the middle mesh underneath. The separate outdoor Asan market keeps its own levels of detail.
 
 ### Books, produce and brasswork
 
@@ -240,7 +240,7 @@ The [Windows project](../godot/project.godot) uses Godot 4.8 .NET, Vulkan and th
 
 ## 6. Acceptance checklist
 
-The Godot workflow runs [all 48 dressings](../godot/tools/check-shop-rooms.gd) and the [24-shop street](../godot/tools/check-shop-street.gd) after the build. These check physical clearances, support, lighting, stock counts and streaming. The headless checks count frustum coverage, rays, resident instances and scene visibility flags. Their full-mesh triangle budgets precede renderer culling and mesh LOD selection.
+The Godot workflow runs [all 63 dressings](../godot/tools/check-shop-rooms.gd) and the [24-shop street](../godot/tools/check-shop-street.gd) after the build. These check physical clearances, support, lighting, stock counts and streaming. The headless checks count frustum coverage, rays, resident instances and scene visibility flags. Their full-mesh triangle budgets precede renderer culling and mesh LOD selection.
 
 ### Rendered shop street
 
@@ -251,7 +251,7 @@ $out = (New-Item -ItemType Directory (Join-Path $env:RUNNER_TEMP "shop-views")).
 & $env:GODOT --path . --display-driver windows --rendering-method mobile --rendering-driver d3d12 --audio-driver Dummy --windowed --resolution 960x540 --fixed-fps 60 --script res://tools/profile-shop-street.gd -- "--shop-output=$out"
 ```
 
-This is a staged daytime view of the 24 production rooms from the street check, covering 16 trades and three layouts. The original rows gave 24 clear centre rays but only [14 qualifying openings](https://github.com/albalaeff/Everest-Game/actions/runs/52703500744/job/163108335963) at the player's field of view. The profiling script alone moves the rows to x = ±14.6 m, starting at z = −13.7 m with 7.85 m spacing and ∓81.5° yaw towards the street. Each doorway retains its original width.
+This earlier staged daytime view covered 16 trades and three layouts in 24 production rooms. The current fixture includes 21 trades. The original rows gave 24 clear centre rays but only [14 qualifying openings](https://github.com/albalaeff/Everest-Game/actions/runs/52703500744/job/163108335963) at the player's field of view. The profiling script alone moves the rows to x = ±14.6 m, starting at z = −13.7 m with 7.85 m spacing and ∓81.5° yaw towards the street. Each doorway retains its original width.
 
 - **Camera.** Standing eye at (0, 1.63, 0) facing −Z, zero pitch, no input, vertical FOV 71°, near/far 0.045/18,000 m, seed 655. The 960 × 540 window presents a 1920 × 1080 render target. The script checks the captured dimensions.
 - **Quality.** High viewport settings with native 3D scale, 4× MSAA, no FXAA, mesh LOD threshold 1 px and occlusion culling enabled. One sun at (−44°, −30°, 0°), four blended splits to 160 m, 4096 shadow atlas. Fixed filmic daylight isolates the shops from city scenery, traffic and weather.

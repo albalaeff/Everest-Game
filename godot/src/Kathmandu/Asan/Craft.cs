@@ -227,6 +227,14 @@ internal sealed class Craft
     internal void Form(int sides, int rings, Func<float, float, Vector3> at, Vector2 metres, Func<float, float, Color> paint, Stuff stuff = Stuff.Fruit, float aux = 0)
     {
         if (CloseProduce) (sides, rings) = (sides + sides / 5, rings + rings / 5);
+        Rings(sides, rings, at, metres, paint, stuff, aux);
+    }
+
+    // Parametric forms can sample any height. A swept stem has one ring per
+    // recorded cross-section, so only its circumference can be refined.
+    private void Rings(int sides, int rings, Func<float, float, Vector3> at, Vector2 metres,
+        Func<float, float, Color> paint, Stuff stuff, float aux)
+    {
         var points = new Vector3[(rings + 1) * sides];
         var normals = new Vector3[points.Length];
         int Slot(int r, int i) => r * sides + i % sides;
@@ -276,7 +284,7 @@ internal sealed class Craft
             y[i] = way.Cross(x[i]);
             if (i > 0) length += centre[i].DistanceTo(centre[i - 1]);
         }
-        Form(sides, n - 1, (a, t) =>
+        Rings(sides, n - 1, (a, t) =>
         {
             int i = (int)Round(t * (n - 1));
             return centre[i] + (x[i] * Sin(a) - y[i] * Cos(a)) * -size[i];
