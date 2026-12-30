@@ -24,8 +24,8 @@ internal sealed class ValleySky
     internal CloudNoise ReliefNoise { get; }
     internal ImageTexture NoiseTexture { get; }
     private readonly Viewport _view;
-    private float _elapsed, _cirrus, _direct, _ambient, _openExposure, _shelter;
-    private Vector2 _drift;
+    private float _elapsed, _direct, _ambient, _openExposure, _shelter;
+    private double _east, _south, _cirrus;
     internal Func<Vector3, float>? Ground { get; set; }
     private float SunShare => 1 - Mathf.SmoothStep(.12f, 1, Cloud);
     /// <summary>1 between the old town's brick fronts, which throw warm light back into their lanes.</summary>
@@ -53,7 +53,7 @@ internal sealed class ValleySky
     {
         _day = day;
         _view = root.GetViewport();
-        _sky.SetShaderParameter("valley_slices", graphics.ShadowSplits >= 4 ? 6 : graphics.ShadowSplits >= 2 ? 4 : 3);
+        _sky.SetShaderParameter("valley_light_steps", graphics.ShadowSplits >= 4 ? 6 : graphics.ShadowSplits >= 2 ? 4 : 3);
         // The cloud deck and high cirrus use the same noise channels as Everest's weather.
         ReliefNoise = new CloudNoise(256, 738);
         using var image = Image.CreateFromData(256, 256, false, Image.Format.Rgba8, ReliefNoise.Rgba8());
@@ -105,20 +105,28 @@ internal sealed class ValleySky
         root.AddChild(_sun);
         root.AddChild(_peaks);
         root.AddChild(_pool);
+        Drift(0);
         Apply();
         _air.TonemapExposure = _openExposure;
     }
 
+    // The rotated fields in valley_clouds.gdshaderinc meet again at 16
+    // squares. Keep fractions in double precision, including on long walks.
+    // Globals let the clouds move between incremental reflection updates.
+    private void Drift(float dt)
+    {
+        const int repeat = 16, span = 4700;
+        Vector2 wind = new(_day.WindX, _day.WindZ);
+        _east = (_east - wind.X * dt * 1.85 / span) % repeat;
+        _south = (_south - wind.Y * dt * 1.85 / span) % repeat;
+        _cirrus = (_cirrus + dt * (.0011 + wind.Length() * .00014)) % repeat;
+        RenderingServer.GlobalShaderParameterSet("sky_deck", new Vector4(690 - 170 * Cloud, span, (float)_east, (float)_south));
+        RenderingServer.GlobalShaderParameterSet("sky_wisps", new Vector4(3800, 9600, (float)_cirrus, 0));
+    }
+
     internal void Step(float dt)
     {
-        // Physics advances the shared city clock. Drift smoothly between light
-        // updates without forcing the reflection cubemap to rebuild each frame.
-        Vector2 wind = new(_day.WindX, _day.WindZ);
-        _drift -= wind * (dt * 1.85f / 4700);
-        _drift = new(Mathf.PosMod(_drift.X, 1f), Mathf.PosMod(_drift.Y, 1f));
-        _cirrus = (_cirrus + dt * (.0011f + wind.Length() * .00014f)) % 1;
-        RenderingServer.GlobalShaderParameterSet("sky_deck", new Vector4(690 - 170 * Cloud, 4700, _drift.X, _drift.Y));
-        RenderingServer.GlobalShaderParameterSet("sky_wisps", new Vector4(3800, 9600, _cirrus, 0));
+        Drift(dt);
         _elapsed += dt;
         if (_elapsed >= .125f) Apply();
         _sun.LightEnergy = _direct * SunShare;
@@ -228,12 +236,10 @@ internal sealed class ValleySky
         _sky.SetShaderParameter("disc", night ? 0f : Mathf.SmoothStep(-1, 2, altitude));
         _sky.SetShaderParameter("moon_glow", night ? 1f : 0f);
         _sky.SetShaderParameter("cover", cloud);
-        _sky.SetShaderParameter("wisps", .2f * (1 - cloud));
-        _sky.SetShaderParameter("sun_through", 0f);
+        _sky.SetShaderParameter("wisps", 1 - cloud);
         _sky.SetShaderParameter("sun_share", SunShare);
         _sky.SetShaderParameter("valley_humidity", _day.Humidity);
         _sky.SetShaderParameter("deck_light", ambient + new Vector3(.065f, .085f, .12f) * _day.Flash);
-        _sky.SetShaderParameter("dark", .86f * cloud);
         _sky.SetShaderParameter("murk", .00027f * cloud);
         _peaks.Visible = cloud < 1;
         _snow.SetShaderParameter("cloud", cloud);
@@ -254,7 +260,8 @@ internal sealed class ValleySky
             float pools = .55f * Math.Max(0, _day.Puddles - supply) * Mathf.SmoothStep(.035f, .45f, _day.Puddles);
             steam = Math.Max(film, pools) * SunShare * sunlight * open;
             _mist.SetShaderParameter("paving_height", floor(eye));
-            _mist.SetShaderParameter("drift", _drift);
+            // The shallow mist still repeats over one square.
+            _mist.SetShaderParameter("drift", new Vector2((float)(_east - Math.Floor(_east)), (float)(_south - Math.Floor(_south))));
         }
         _pool.Visible = mist + spray + steam > .001f;
         _mist.SetShaderParameter("haze", haze);
