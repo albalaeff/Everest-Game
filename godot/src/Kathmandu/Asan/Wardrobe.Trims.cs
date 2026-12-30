@@ -71,8 +71,15 @@ internal sealed partial class Wardrobe
         {
             var v = _v[i];
             if (!panels.Contains(v.At)) continue;
-            var n = new Vector3(v.At.X, (v.At.Y - _brow) * .5f, v.At.Z - z);
-            _v[i] = v with { Normal = n.Normalized() };
+            // The old hem stands out by up to 10 mm. Bring both UV copies
+            // down to the arc through his sideburn, ear and forehead.
+            var p = v.At;
+            float temple = Mathf.SmoothStep(.05f, .068f, Abs(p.X)) * Mathf.SmoothStep(.005f, .025f, p.Z)
+                * Mathf.SmoothStep(_brow + .04f, _brow - .003f, p.Y);
+            float width = .082f - 5.25f * (p.Z - .017f) * (p.Z - .017f);
+            p.X = Mathf.Lerp(p.X, Sign(p.X) * width, temple);
+            var n = new Vector3(p.X, (p.Y - _brow) * .5f, p.Z - z);
+            _v[i] = v with { At = p, Normal = n.Normalized() };
         }
         upper.Reverse();
         int a = 0, b = 0;
