@@ -49,6 +49,7 @@ public partial class City
             if (DisplayServer.GetName() == "headless")
             {
                 await LongWalk();
+                await Approach(false);
                 GD.Print("LIFE LONG WALK COMPLETE");
                 GetTree().Quit();
                 return;
@@ -198,6 +199,7 @@ public partial class City
                 if (i > 0) await Draw();
                 Capture("thamel", i, (long)Engine.GetPhysicsFrames() - start);
             }
+            await Approach(true);
             GD.Print("LIFE COMPLETE");
             GetTree().Quit();
         }
@@ -206,6 +208,37 @@ public partial class City
             GD.PushError(e.ToString());
             GetTree().Quit(1);
         }
+    }
+
+    // After the timed sequences, follow one identity across both streaming boundaries.
+    private async Task Approach(bool rendered)
+    {
+        await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
+        var at = Lawn();
+        var person = _life.Extra(at, at, Mathf.Pi);
+        object? first = null;
+        foreach (int metres in new[] { 212, 170, 115, 80, 62, 40, 7, 69, 78, 165 })
+        {
+            var point = at + Vector3.Back * metres;
+            _feet.Position = point with { Y = _valley.Grade.Height(point) + .1f };
+            _feet.Velocity = Vector3.Zero;
+            _feet.ResetPhysicsInterpolation();
+            _yaw = metres == 212 ? Mathf.Pi : 0;
+            _pitch = -.08f;
+            for (int tick = 0; tick < 3; tick++) await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
+            if (rendered) await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+            var folk = _life.Sights().SingleOrDefault(f => f.Pass == person);
+            if (folk.Shape is null) throw new InvalidOperationException($"Pedestrian missing at {metres} m");
+            first ??= folk.Shape;
+            bool near = metres < 65 || metres == 69;
+            if (!ReferenceEquals(first, folk.Shape) || folk.Near != near || folk.At.DistanceTo(at) > .2f)
+                throw new InvalidOperationException($"Pedestrian changed at {metres} m");
+            bool submitted = _troupe.Drew(folk.Shape);
+            if (rendered && (submitted != (metres != 212) || submitted && !_camera.IsPositionInFrustum(folk.At + Vector3.Up)))
+                throw new InvalidOperationException($"Unexpected draw at {metres} m");
+            GD.Print($"LIFE approach {metres} m near={folk.Near} submitted={submitted}");
+        }
+        _life.Dismiss();
     }
 
     // The visitors within thirty metres of the player who walk round the stupa just now, and where, from its middle.
