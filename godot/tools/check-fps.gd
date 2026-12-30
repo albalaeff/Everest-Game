@@ -8,14 +8,21 @@ func _initialize():
         push_error("Use the disposable hosted FPS fixture.")
         quit(1)
         return
+    if OS.get_environment("EVEREST_FPS_PHASE") == "fresh":
+        if FileAccess.file_exists(CONFIG) or DirAccess.dir_exists_absolute("user://saves"):
+            quit(1)
+            return
+        # A previous version saved a language but had no FPS preference.
+        var config := ConfigFile.new()
+        config.set_value("interface", "language", "en")
+        if config.save(CONFIG) != OK:
+            quit(1)
+            return
     mode = "keyboard"
     run.call_deferred()
 
 func run():
     var phase := OS.get_environment("EVEREST_FPS_PHASE")
-    if phase == "fresh" and (FileAccess.file_exists(CONFIG) or DirAccess.dir_exists_absolute("user://saves")):
-        quit(1)
-        return
     if change_scene_to_file(ProjectSettings.get_setting("application/run/main_scene")) != OK:
         quit(1)
         return
@@ -44,24 +51,31 @@ func run():
         repeat.echo = true
         root.push_input(repeat, true)
         check(label.is_visible_in_tree(), "key repeat ignored")
-        check(has_text("FPS counter (F3)") or has_text("Счётчик FPS (F3)"), "initial setting")
+        check(has_text("FPS counter (F3)") and has_text("Off") and has_text("On"), "English FPS setting")
         await select("language")
         check(saved(), "changing language preserves FPS")
-        check(has_text("FPS counter (F3)") or has_text("Счётчик FPS (F3)"), "localized setting")
+        check(has_text("Счётчик FPS (F3)") and has_text("Выкл.") and has_text("Вкл."), "Russian FPS setting")
+        var cap := Engine.max_fps
+        Engine.max_fps = 12
+        await settle(2.5)
+        check(label.text.to_int() > 0 and label.text.to_int() <= 14, "reading follows a temporary frame cap " + label.text)
+        Engine.max_fps = cap
         for size in [Vector2i(960, 540), Vector2i(1280, 720)]:
             root.size = size
             await settle(0.3)
-            check(root.get_visible_rect().encloses(label.get_global_rect()) and label.get_line_count() == 1, "reading fits " + str(size))
+            var bounds := label.get_global_rect()
+            check(root.get_visible_rect().encloses(bounds) and label.get_line_count() == 1, "reading fits " + str(size))
+            check(bounds.end.y <= size.y / 30.0, "clear of upper HUD " + str(bounds))
         root.disable_3d = false
         await capture("settings")
         root.disable_3d = true
         await back("settings")
         await select("climb")
         await select("next")
-        root.disable_3d = false
         await select("set-off")
         await settle(1.5)
         check(not paused and label.is_visible_in_tree(), "counter on climb")
+        root.disable_3d = false
         await capture("climb")
         await key_press(KEY_ESCAPE)
         await settle(0.6)
@@ -72,8 +86,9 @@ func run():
         await key_press(KEY_F3)
     elif phase == "restore":
         check(label.is_visible_in_tree() and saved(), "restored after relaunch")
-        root.disable_3d = false
+        check(has_text("Настройки"), "F3 preserved the new language")
         for place in ["kathmandu", "swayambhu"]:
+            root.disable_3d = true
             paused = false
             if change_scene_to_file("res://scenes/" + place + ".tscn") != OK:
                 quit(1)
@@ -81,6 +96,7 @@ func run():
             await scene_changed
             await settle(1.5)
             check(root.get_node("FrameRate") == counter and label.is_visible_in_tree(), "same counter in " + place)
+            root.disable_3d = false
             await capture(place)
             await key_press(KEY_F3)
             check(not label.is_visible_in_tree() and counter.get_node("Refresh").is_stopped(), "off in " + place)
@@ -102,6 +118,7 @@ func saved() -> bool:
     return config.get_value("interface", "show_fps")
 
 func capture(place: String, shown := true):
+    await RenderingServer.frame_post_draw
     await RenderingServer.frame_post_draw
     var label := root.get_node("FrameRate/Reading") as Label
     if shown:

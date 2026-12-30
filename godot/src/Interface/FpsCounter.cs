@@ -16,9 +16,7 @@ public sealed partial class FpsCounter : CanvasLayer
     };
     private readonly Timer _refresh = new() { Name = "Refresh", WaitTime = 0.25, IgnoreTimeScale = true };
     private int _last = -1;
-
-    // The menu and the shortcut must write the same in-memory copy of settings.cfg.
-    internal Settings Preferences { get; } = Settings.Load();
+    private Settings _settings = null!;
 
     public override void _Ready()
     {
@@ -40,7 +38,14 @@ public sealed partial class FpsCounter : CanvasLayer
             SetProcessInput(false);
             return;
         }
-        Display(Preferences.ShowFps);
+        Bind(Settings.Load());
+    }
+
+    // Use the menu's current copy of settings.cfg so changing language or quality also keeps F3.
+    internal void Bind(Settings settings)
+    {
+        _settings = settings;
+        Display(settings.ShowFps);
     }
 
     public override void _ExitTree() => GetViewport().SizeChanged -= Fit;
@@ -51,13 +56,13 @@ public sealed partial class FpsCounter : CanvasLayer
             AltPressed: false, CtrlPressed: false, MetaPressed: false, ShiftPressed: false })
         {
             GetViewport().SetInputAsHandled();
-            SetEnabled(!Preferences.ShowFps);
+            SetEnabled(!_settings.ShowFps);
         }
     }
 
     internal void SetEnabled(bool enabled)
     {
-        Preferences.ShowFps = enabled;
+        _settings.ShowFps = enabled;
         Display(enabled);
     }
 
@@ -89,9 +94,11 @@ public sealed partial class FpsCounter : CanvasLayer
         var scale = InterfaceScale.Of(size.X, size.Y);
         int Px(int value) => (int)Math.Round(value * scale);
         _reading.AddThemeFontSizeOverride("font_size", Math.Max(12, Px(19)));
-        _reading.AddThemeStyleboxOverride("normal", GameTheme.Glass(Palette.Plate, Palette.Hairline, Px(5), Px(9), Px(2), 1));
-        // The coach, driving directions and temple HUD all start below this top margin.
+        // Keep above the driving and temple panels even with the minimum font at 960 × 540.
+        bool compact = scale < 0.65;
+        _reading.AddThemeStyleboxOverride("normal", GameTheme.Glass(Palette.Plate, Palette.Hairline,
+            Px(5), Px(9), compact ? 0 : Px(2), 1));
         _reading.OffsetLeft = _reading.OffsetRight = -Px(16);
-        _reading.OffsetTop = _reading.OffsetBottom = Px(4);
+        _reading.OffsetTop = _reading.OffsetBottom = compact ? 1 : Px(4);
     }
 }
