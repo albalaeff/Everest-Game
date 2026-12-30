@@ -1,6 +1,8 @@
 # Hosted Windows only. The runner provides a fresh APPDATA root and a validated solo save.
 extends "res://tools/check-debrief-action.gd"
 
+var report_captured := false
+
 func _initialize():
     var home := OS.get_environment("APPDATA").replace("\\", "/").trim_suffix("/")
     var source := OS.get_environment("EVEREST_CAMP_SAVE")
@@ -64,6 +66,7 @@ func run():
         quit(1)
         return
     await scene_changed
+    root.disable_3d = true
     root.grab_focus()
     await settle(2.0)
     var climb := current_scene.get_node("Climb")
@@ -74,18 +77,29 @@ func run():
     if not check(paused and climb.Underway and resume != null and replace_save != null, "normal saved-climb entry"):
         quit(1)
         return
-    await select_continue(resume)
-    var resumed := not paused
     var hud := current_scene.get_node("Hud") as CanvasLayer
     if not check(hud != null, "native climb HUD is available"):
         quit(1)
         return
+    # Keep real input and state updates. Enable the world for the actual frozen report frame.
+    hud.visibility_changed.connect(func():
+        if paused and not hud.visible and line("climb") == null:
+            root.disable_3d = false
+            trace_report("native world enabled for terminal hold")
+        elif hud.visible and report_captured:
+            root.disable_3d = true
+    )
+    await select_continue(resume)
+    var resumed := not paused
     for frame_index in range(46):
+        if line("continue") != null and line("start-over") != null:
+            break
         if not paused and not resumed:
             resumed = true
             trace_report("climb unpaused")
         if resumed and paused and not hud.visible and line("climb") == null:
             trace_report("terminal hold reached; before frozen draw")
+            root.disable_3d = false
             RenderingServer.force_draw()
             trace_report("after frozen draw")
             break
@@ -120,6 +134,7 @@ func run():
     var frame := root.get_texture().get_image()
     var target := OS.get_environment("EVEREST_REPORT_FRAME")
     check(target.is_absolute_path() and frame != null and frame.get_width() == 1024 and frame.get_height() == 768 and frame.save_png(target) == OK, "1024x768 rendered report")
+    report_captured = true
     var before := FileAccess.get_file_as_string(SAVE)
     await joy(JOY_BUTTON_B)
     await settle(0.7)
