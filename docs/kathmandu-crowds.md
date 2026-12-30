@@ -91,7 +91,7 @@ A seller keeps a preferred hand, pace, head tilt and response to customers. Each
 
 In a walk-in shop, approach the counter and pause. The keeper acknowledges one arrival, lets the customer browse and releases the pose on departure. At Boudha ask a keeper twice with E. Follow the glance towards the display and the return of the hand. In Asan try a free seller and someone busy with a pan or string. Busy hands finish their task, with the response visible in the face. Mira uses her right hand to quote a price, leaving the fruit and the scale to her left.
 
-The conversation workflow records `shop+inside` and `stall+work` on Windows. It samples the palm normal after live corrections and checks the staged sales frames on each build. In the replay look for a short, readable accent, relaxed fingers on return and room between the forearm and the counter. Check interrupted turns and verify that only the actor who was addressed responds.
+The conversation workflow records `shop+inside`, `stall` and `work` on Windows. It samples the palm normal after live corrections and checks the staged sales frames on each build. In the replay look for a short, readable accent, relaxed fingers on return and room between the forearm and the counter. Check interrupted turns and verify that only the actor who was addressed responds.
 
 ## Who keeps the shops
 

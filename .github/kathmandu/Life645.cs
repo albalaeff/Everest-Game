@@ -160,6 +160,29 @@ public partial class City
             Require(tradeFrame >= 0 && _life.LifeSample().Visits > first.Visits, "No completed trade and visit at Ason");
             Require(_life.MarketSupported(), "Market participants lost ground support");
             Require(_life.MarketComplete(), "Expected a sale, a delivery and departure after service");
+
+            // Exercise the separate full skeleton after the two scheduled
+            // exchanges. Leave before the price reply would normally finish.
+            Stand(stall + side * 2.3f, stall);
+            await Draw();
+            for (int i = 0; i < 65 && !_life.BetweenSamples; i++) await Draw();
+            Require(_life.BetweenSamples, "No pause between samples at Mira's tray");
+            var hand = _life.AskForPrice(_feet.Position);
+            var rest = hand().Origin;
+            float reach = 0, normal = 0;
+            for (int i = 0; i < 10; i++)
+            {
+                await Draw();
+                var wrist = hand();
+                float from = wrist.Origin.DistanceTo(rest);
+                if (from > reach) (reach, normal) = (from, wrist.Basis.Y.Y);
+            }
+            Stand(stall - side * 6.5f, stall);
+            for (int i = 0; i < 7; i++) await Draw();
+            float back = hand().Origin.DistanceTo(rest);
+            GD.Print($"LIFE Mira wrist travel={reach:F3} palm up={normal:F3} departure={back:F3}");
+            Require(reach > .09f && normal < .62f && back < .07f && _life.MarketComplete(),
+                "Mira did not gesture and release cleanly or the quote changed the sale");
             Stand(P(-469, -306), P(-470, -325));
             await Draw();
             start = (long)Engine.GetPhysicsFrames();
@@ -256,6 +279,19 @@ internal sealed partial class StreetLife
 
     internal bool MarketSupported() => _near.Where(p => p.Person.Job is Trade.Vendor or Trade.Buyer or Trade.Supplier)
         .Count(p => p.Body.Position.DistanceTo(Ground(p.Body.Position)) < .002f) == 3;
+
+    internal bool BetweenSamples => _vendor?.Hands?.BetweenSamples == true;
+
+    internal Func<Transform3D> AskForPrice(Vector3 viewer)
+    {
+        if (_vendor is not { Model: { } model } seller || _guest is not null || seller.Chat > 0)
+            throw new InvalidOperationException("Mira still serving another customer");
+        var rig = (Skeleton3D)model.FindChildren("*", "Skeleton3D", true, false)[0];
+        int wrist = rig.FindBone("Bip01 R Hand");
+        if (wrist < 0) throw new InvalidOperationException("No price hand");
+        ((Crowds.IHosts)this).Hear(Tell(seller), viewer);
+        return () => (seller.Body.GlobalTransform.AffineInverse() * rig.GlobalTransform * rig.GetBoneGlobalPose(wrist)).Orthonormalized();
+    }
 
     internal bool MarketComplete() => _trades == 2 && _day.Stock == 8 &&
         _near.Exists(p => p.Person.Job == Trade.Buyer && p.Person.Visits == 1 && p.Body.Position.DistanceTo(Ground(Stall)) > 3);

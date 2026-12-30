@@ -164,6 +164,10 @@ internal sealed partial class StreetLife
             Reach(_left, item + Vector3.Up * .031f, palm, _work, .57f);
         }
 
+        // Leave the sample in its pan until the release finishes. A price
+        // gesture needs a clear beat before the next scheduled lift.
+        public bool BetweenSamples => !_weighing && _work <= .001f && _elapsed % 15 is > 3.25f and < 13;
+
         private SalesBeat _quote;
         private float _sinceQuote, _reply;
         private bool _asked, _released;
@@ -174,8 +178,8 @@ internal sealed partial class StreetLife
         {
             if (asked && !_asked)
             {
-                _released = !free;
-                if (free) _quote = seller.Reply();
+                _released = !free || !BetweenSamples;
+                if (!_released) _quote = seller.Reply();
                 _sinceQuote = 0;
             }
             _asked = asked;
