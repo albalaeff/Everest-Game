@@ -8,6 +8,7 @@ using Everest.Core;
 using Everest.Core.Climbers;
 using Everest.Core.IceTools;
 using Everest.Core.Ropework;
+using Everest.Physics;
 using Everest.Walking;
 using Everest.World;
 using Godot;
@@ -111,6 +112,8 @@ public sealed partial class Climbers : Node3D
     private IceBrace _brace = null!;
     private Level? _level;
     private double _ownTurn;
+    private double _aidShare;
+    private int _aidLeg;
     private Vector3 _eyesOff;
     private (V3 Start, double Seconds)? _carryPickup;
     private Vector3 _cameraLeft = new(float.NaN, float.NaN, float.NaN);
@@ -231,6 +234,8 @@ public sealed partial class Climbers : Node3D
         var holds = false;
         var recover = false;
         var fallen = false;
+        var aid = (double?)null;
+        var resetAid = true;
         var side = 0.0;
         var onLine = false;
         if (_climb is { Running: true, Sherpa: { } sherpa } climb)
@@ -241,6 +246,13 @@ public sealed partial class Climbers : Node3D
             onLine = view.Ladder is not null || view.Falling || view.Hanging || view.OnIce || view.Lowering;
             fallen = ClimberFall.Fallen(view);
             recover = view.Falling || view.Down || view.Hanging || view.Hauled || view.CarriedBy is not null;
+            resetAid = recover || onLine || view.Dead || view.Carrying is not null;
+            if (!resetAid && view.Helping is { Kind: RescueKind.Aid } helping && helping.Whom == climb.Player &&
+                climb.Physics.Climber(climb.Player) is { Down: true, Dead: false, Hanging: false, Hauled: false, OnLine: null, CarriedBy: null } &&
+                climb.Physics.AidDue(climb.Player) is { What: AidKind.Splint, Part: InjuryPart.Leg } splint)
+            {
+                aid = splint.Progress;
+            }
             if (climb.Rules.Sherpa.View is { Doing: SherpaDoing.Holding, Ladder: { } ladder })
             {
                 holds = true;
@@ -322,6 +334,7 @@ public sealed partial class Climbers : Node3D
             var watch = new Gaze(0, _hold.Wall ? -0.75 : -0.3);
             look = new Gaze(look.Yaw + (watch.Yaw - look.Yaw) * share, look.Pitch + (watch.Pitch - look.Pitch) * share);
         }
+        (root, stance, look) = TreatmentPose(root, stance, look, aid, seconds, resetAid);
         look = _pembaMotion.Look(look, seconds, reset);
         _pembaMotion.BeforeFall(pose, fallen, _pembaPath.Jumped || !fallen && !walking);
         pose.PlaceTurned(root.Origin, Quat.FromRotation(root));
@@ -331,6 +344,61 @@ public sealed partial class Climbers : Node3D
         pose.Pose(frame.Stance, seconds, grips: frame.Grips, look: frame.Look ?? look);
         FigureHooks.Posed(_hooks, frame);
         _pemba.Draw();
+    }
+
+    /// <summary>Pemba braces his boots and bends over the casualty's leg while the rescue rules
+    /// apply the splint. Foot placement, aid progress and the lift remain owned by their usual systems.</summary>
+    private (Affine Root, Stance Stance, Gaze Look) TreatmentPose(
+        Affine root, Stance stance, Gaze look, double? progress, double seconds, bool reset)
+    {
+        if (reset || _own is not { } casualty)
+        {
+            _aidShare = 0;
+            return (root, stance, look);
+        }
+
+        var elapsed = seconds / 0.32;
+        var starting = _aidShare <= 0;
+        _aidShare = Math.Clamp(_aidShare + (progress is null ? -elapsed : elapsed), 0, 1);
+        if (_aidShare <= 0)
+        {
+            return (root, stance, look);
+        }
+
+        var pose = casualty.Pose;
+        V3 Knee(int side) => pose.OnBone(side == 0 ? ClimberRig.ShinL : ClimberRig.ShinR, 0, 0, 0);
+        if (starting)
+        {
+            _aidLeg = (Knee(0) - root.Origin).LengthSquared <= (Knee(1) - root.Origin).LengthSquared ? 0 : 1;
+        }
+        var knee = Knee(_aidLeg);
+        var ankle = pose.OnBone(_aidLeg == 0 ? ClimberRig.FootL : ClimberRig.FootR, 0, 0, 0);
+        var share = Smooth(_aidShare);
+        var toward = knee - root.Origin;
+        toward = new V3(toward.X, 0, toward.Z);
+        var forward = -root.Az;
+        var angle = Math.Atan2(forward.Cross(toward).Y, forward.Dot(toward));
+        var turned = Quat.FromAxisAngle(V3.Up, angle * share) * Quat.FromRotation(root);
+        var braced = Affine.Compose(root.Origin, turned, V3.One);
+        var local = braced.Inverse();
+        var leg = local.Point(knee);
+        V3 Boot(V3 foot) => local.Point(root.Point(foot));
+        Hold Hand(int side)
+        {
+            var along = side == 0 ? 0.18 : 0.58 + 0.09 * Math.Sin((progress ?? 1) * Math.PI * 2);
+            var target = local.Point(knee.Lerp(ankle, along) + V3.Up * 0.085);
+            var free = stance.Wrists[side];
+            return free with { At = free.At.Lerp(target, share) };
+        }
+
+        var hips = new V3(Math.Clamp(leg.X * 0.18, -0.11, 0.11), 0.50, Math.Clamp(leg.Z * 0.18, -0.18, 0.08));
+        return (braced, stance with
+        {
+            Hips = stance.Hips.Lerp(hips, share),
+            Lean = stance.Lean + (1.05 - stance.Lean) * share,
+            Ankles = new Pair<V3>(Boot(stance.Ankles.Left), Boot(stance.Ankles.Right)),
+            Wrists = new Pair<Hold>(Hand(0), Hand(1)),
+        }, new Gaze(look.Yaw * (1 - share), look.Pitch + (-0.75 - look.Pitch) * share, look.Roll));
     }
 
     private void ShowPembaVisibility()
