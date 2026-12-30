@@ -14,4 +14,4 @@ grep -Fx 'REPAIR WINDOW COMPLETE' "$repair_profile/window.log"
 grep -Fx 'REPAIR EXIT 0 X11 POINTER RELEASED' "$repair_profile/window.log"
 test "$(grep -c 'REPAIR PASS frame' "$repair_profile/window.log")" -eq 6
 grep -F 'REPAIR PASS camera move' "$repair_profile/window.log"
-! grep -Eq '(^|[[:space:]])(SCRIPT |SHADER )?ERROR:' "$repair_profile/window.log"
+! grep -Eiq '(^|[[:space:]:])((SCRIPT|SHADER)[[:space:]]+)?(FATAL([[:space:]]+ERROR)?|ERROR)[[:space:]]*:' "$repair_profile/window.log"

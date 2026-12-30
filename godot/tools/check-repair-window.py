@@ -4,8 +4,13 @@ import re
 import subprocess
 
 ANSI_CSI = re.compile(r"\x1b\[[0-?]*[ -/]*[@-~]")
+HOST_SEVERITY = re.compile(r"^(?:ERROR|WARNING)\s*:\s*", re.IGNORECASE)
+GAME_ERROR = re.compile(
+    r"(?:^|[\s:])(?:(?:SCRIPT|SHADER)\s+)?(?:FATAL(?:\s+ERROR)?|ERROR)\s*:",
+    re.IGNORECASE,
+)
 V_SYNC_DIAGNOSTIC = (
-    "ERROR: Could not set V-Sync mode, as changing V-Sync mode "
+    "Could not set V-Sync mode, as changing V-Sync mode "
     "is not supported by the graphics driver."
 )
 
@@ -40,6 +45,7 @@ def pointer_is_free():
 if not pointer_is_free():
     raise SystemExit("X11 pointer already grabbed before the game")
 
+game_error = False
 with subprocess.Popen(
     [
         "godot", "--path", ".", "--display-driver", "x11",
@@ -55,9 +61,14 @@ with subprocess.Popen(
     assert child.stdout is not None
     for line in child.stdout:
         event = ANSI_CSI.sub("", line).rstrip("\n")
-        # MSBuild parses ERROR tags. Retain the one known Xvfb diagnostic as host info.
-        if " ".join(event.split()) == V_SYNC_DIAGNOSTIC:
-            event = "REPAIR HOST INFO " + V_SYNC_DIAGNOSTIC.removeprefix("ERROR: ")
+        canonical = " ".join("".join(
+            char for char in event if char.isprintable() or char.isspace()
+        ).split())
+        if HOST_SEVERITY.sub("", canonical, count=1) == V_SYNC_DIAGNOSTIC:
+            print("REPAIR HOST INFO " + V_SYNC_DIAGNOSTIC, flush=True)
+            continue
+        if GAME_ERROR.search(canonical) or V_SYNC_DIAGNOSTIC in canonical:
+            game_error = True
         print(event, flush=True)
     child_exit = child.wait()
 
@@ -65,4 +76,6 @@ if child_exit != 0:
     raise SystemExit(f"Repair cue window exited {child_exit}")
 if not pointer_is_free():
     raise SystemExit("X11 pointer still grabbed after the game exited")
+if game_error:
+    raise SystemExit("Repair cue window emitted an unexpected game diagnostic")
 print("REPAIR EXIT 0 X11 POINTER RELEASED", flush=True)
