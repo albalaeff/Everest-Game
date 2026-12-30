@@ -244,6 +244,10 @@ public sealed class ClimbDebrief(Texts texts, double sunFrom)
         {
             return Said("verdict.late", Tone.Warn);
         }
+        if (unroped.Count > 0)
+        {
+            return new DebriefVerdict("verdict.lucky", texts.Say("verdict.lucky.unroped"), Tone.Warn);
+        }
         if (caught > 0)
         {
             return Said("verdict.saved", Tone.Good, ("count", caught));
