@@ -233,14 +233,30 @@ public partial class City
             KeyDown(Key.W);
             KeyDown(Key.Shift);
             int splashes = 0;
-            int draws = 0;
-            bool recording = false;
+            int draws = 0, plants = 0;
+            bool recording = false, picture = false, seen = false;
+            float error = 0;
+            void ObservePalm(VaultPlan path)
+            {
+                if (_traveller.PalmError < 0) return;
+                seen |= _camera.IsPositionInFrustum(path.Hand);
+                plants++;
+                error = Mathf.Max(error, _traveller.PalmError);
+            }
             void PlantFrame()
             {
                 if (render == null || viewport.Disable3D || _vault is not { } path ||
                     Mathf.Abs(_progress - path.Plant) > .20f) return;
+                // The hand is solved once per draw. Waiting on another picture from
+                // the physics loop can skip the only fully loaded draw at 20 Hz.
+                ObservePalm(path);
                 using var image = viewport.GetTexture().GetImage();
                 render($"traverse-{name}-support-{draws++:D2}", image);
+                if (!picture && _traveller.PalmError >= 0)
+                {
+                    render($"traverse-{name}-plant", image);
+                    picture = true;
+                }
             }
             void Splash(Vector3 at, float power)
             {
@@ -257,12 +273,11 @@ public partial class City
                     GD.Print($"KTM TRAVERSE {name} unavailable edge={edge} player={Player} speed={Speed():F2} passing={_passage.Press.Passing}");
                     return false;
                 }
-                recording = car != null && render != null;
+                recording = route.Height >= .55f && render != null;
                 if (recording) RenderingServer.FramePostDraw += PlantFrame;
                 Tap(Key.Space);
-                bool active = false, picture = false, seen = false;
-                float error = 0, end = 9, last = 0, peak = 0, landingSpeed = 0;
-                int plants = 0;
+                bool active = false;
+                float end = 9, last = 0, peak = 0, landingSpeed = 0;
                 var previous = Player;
                 for (int i = 0; i < 99; i++)
                 {
@@ -279,18 +294,13 @@ public partial class City
                         // without inserting any extra physics ticks into the crossing.
                         if (recording)
                             viewport.Disable3D = Mathf.Abs(_progress - path.Plant) > .20f;
-                        if (!picture && _progress >= path.Plant - .04f)
+                        else if (render != null && !picture && _progress >= path.Plant - .04f)
                         {
                             await Picture(name + "-plant");
                             picture = true;
                         }
                     }
-                    if (_traveller.PalmError >= 0)
-                    {
-                        seen |= _camera.IsPositionInFrustum(route.Hand);
-                        plants++;
-                        error = Mathf.Max(error, _traveller.PalmError);
-                    }
+                    if (!recording) ObservePalm(route);
                     if (active && _feet.IsOnFloor() && _vault == null)
                     {
                         end = Player.DistanceTo(route.End);
@@ -300,13 +310,14 @@ public partial class City
                     if (!active && i > 14) return false;
                 }
                 await Picture(name + "-land");
-                GD.Print($"KTM TRAVERSE {name} body={car?.Name} way={way} size={route.Height:F2}x{route.Width:F2} plant={route.Hand} samples={plants} palm={error * 1000:F2}mm progress={last:F3} landing={end:F3}m speed={landingSpeed:F2} max delta={peak:F3}");
+                GD.Print($"KTM TRAVERSE {name} body={car?.Name} way={way} size={route.Height:F2}x{route.Width:F2} plant={route.Hand} samples={plants} palm={error * 1000:F2}mm progress={last:F3} landing={end:F3}m speed={landingSpeed:F2} max delta={peak:F3} support draws={draws}");
                 verify(active && last > .86f, name + " completed crossing");
                 if (seatTop is { } seat)
                     verify(route.Hand.DistanceTo(seat) < .12f, "linked seat barrier contact on the selected back");
                 if (route.Height >= .55f)
                 {
                     verify(plants > 0 && error < .015f, name + " planted palm through crossing");
+                    if (render != null) verify(picture && draws >= 4, name + " continuous hand support sequence");
                     if (!outside) verify(seen, name + " contact visible from own eyes");
                 }
                 else verify(plants == 0, name + " clears low obstruction without a hand");
@@ -314,7 +325,6 @@ public partial class City
                 if (car != null)
                 {
                     GD.Print($"KTM TRAVERSE {name} wetness={_valley.Day.Wetness:F2} palm splashes={splashes} support draws={draws}");
-                    if (render != null) verify(draws >= 4, name + " continuous hand support sequence");
                     verify(_valley.Day.Wetness > .9f && splashes == 1, name + " one splash at the planted palm");
                 }
                 verify(end < .19f && landingSpeed > 1 && peak < .45f, name + " supported landing with momentum");
