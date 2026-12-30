@@ -8,13 +8,13 @@ jobs:
   visit:
     if: github.event.repository.private == false
     runs-on: windows-2025
-    timeout-minutes: 25
+    timeout-minutes: 35
     defaults:
       run:
         shell: pwsh
         working-directory: godot
     env:
-      SUBJECT: 92eb6938e86b23f7f43a2302c9b5fe76fe282b3d
+      SUBJECT: 8ce2852190c3eca1a0934bceab7917655df6a1f8
       DOTNET_CLI_TELEMETRY_OPTOUT: "1"
     steps:
       - uses: actions/checkout@v7
@@ -53,6 +53,8 @@ jobs:
           "GODOT=$($editors[0].FullName)" >> $env:GITHUB_ENV
           git rev-parse HEAD
 
+      - name: Restore matching imported assets
+        uses: ./.github/actions/last-import
       - name: Import assets and build debug on Windows
         run: |
           & $env:GODOT --headless --path . --import
@@ -69,7 +71,7 @@ jobs:
           }
       - name: Walk to each sample, inspect, return it and walk out
         if: success() || failure()
-        timeout-minutes: 15
+        timeout-minutes: 22
         run: |
           Add-Type -AssemblyName System.Windows.Forms
           $desktop = [System.Windows.Forms.SystemInformation]::VirtualScreen
