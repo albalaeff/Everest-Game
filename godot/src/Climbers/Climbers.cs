@@ -488,6 +488,7 @@ public sealed partial class Climbers : Node3D
             eyes += new V3(-Math.Sin(heading), 0, -Math.Cos(heading)) * (HeadReach * Math.Sin(Math.Clamp(stance.Lean, 0, Math.PI / 2)));
         }
         var eyesAt = new Vector3((float)eyes.X, (float)eyes.Y, (float)eyes.Z);
+        walker.CarriedEye = carriedEyes is not null ? eyesAt : null;
         if (walker.Still)
         {
             // The body under the eyes where they're held, and then what the hooks do to it there.

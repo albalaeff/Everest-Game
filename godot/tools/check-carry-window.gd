@@ -112,12 +112,29 @@ func accept_carry() -> bool:
         saw_down = saw_down or sample.down
     if not check(saw_down and sample.carried, "Pemba treated and lifted the injured player"):
         return false
+    # Turn using the real captured-mouse handler. The production anchor leaves free look intact.
+    var chest: Vector3 = sample.carrier_chest
+    var toward := (chest - camera.global_position).normalized()
+    var forward := -camera.global_basis.z
+    var yaw := wrapf(atan2(-toward.x, -toward.z) - atan2(-forward.x, -forward.z), -PI, PI)
+    var pitch := asin(toward.y) - asin(forward.y)
+    var motion := InputEventMouseMotion.new()
+    motion.position = root.get_visible_rect().get_center()
+    motion.relative = Vector2(-yaw, -pitch) / 0.0022 # FirstPersonLook.Mouse, radians per pixel.
+    root.push_input(motion, true)
+    await settle(0.35)
+    sample = probe.Sample()
+    chest = sample.carrier_chest
+    if not check((-camera.global_basis.z).dot((chest - camera.global_position).normalized()) > 0.80,
+            "captured mouse turns the carried view toward Pemba"):
+        return false
     var at: float = sample.along
     var first_eye: Vector3 = sample.eye
     var last_eye := first_eye
     var frames := 0
     var behind := 0
     var visible := 0
+    var in_view := 0
     var closest := INF
     var greatest := -INF
     var lowest := INF
@@ -134,6 +151,9 @@ func accept_carry() -> bool:
         frames += 1
         behind += int(depth > 0.12)
         visible += int(sample.carrier_visible)
+        chest = sample.carrier_chest
+        if not camera.is_position_behind(chest) and root.get_visible_rect().has_point(camera.unproject_position(chest)):
+            in_view += 1
         closest = minf(closest, depth)
         greatest = maxf(greatest, depth)
         lowest = minf(lowest, height)
@@ -146,11 +166,11 @@ func accept_carry() -> bool:
         await RenderingServer.frame_post_draw
         sample = probe.Sample()
     print("CARRY MOTION samples=", frames, " distance=", distance, " eyes_moved=", first_eye.distance_to(last_eye),
-        " max_camera_step=", max_step, " visible_carrier=", visible, " behind_chest=", behind,
+        " max_camera_step=", max_step, " visible_carrier=", visible, " behind_chest=", behind, " carrier_in_view=", in_view,
         " rearward_depth_range=", closest, ",", greatest, " eye_height_range=", lowest, ",", highest)
     var moved := check(frames >= 12 and distance >= 3.0 and first_eye.distance_to(last_eye) >= 2.0,
         "camera moves during an actual Pemba carry")
-    var support := check(behind * 5 >= frames * 4 and visible * 5 >= frames * 4,
+    var support := check(behind * 5 >= frames * 4 and visible * 5 >= frames * 4 and in_view * 5 >= frames * 4,
         "eyes stay behind a visible Pemba during the carry")
     return moved and support and captured == 3
 
