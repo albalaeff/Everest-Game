@@ -24,6 +24,12 @@ public static class DeviceHold
     /// <summary>The 3D hand's pace, which takes a mitt off first (today's <c>HeldDevices.PACE</c>).</summary>
     public static readonly HoldPace Pace = new(1.15, 0.9, 1.6);
 
+    private const double AllOut = 0.999;
+
+    /// <summary>Whether this device accepts input in the hand.</summary>
+    public static bool CanPress(HandDevice kind, HandDevice? selected, InHand? shown)
+        => selected == kind && shown is { Out: >= AllOut } held && held.Kind == kind;
+
     /// <summary>What the picture shows of <paramref name="hand"/>, or nothing with empty hands.</summary>
     public static InHand? Shown(HandView hand, HoldPace pace)
     {
