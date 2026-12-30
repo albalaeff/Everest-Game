@@ -1,0 +1,149 @@
+name: Check street identity
+on:
+  push:
+    branches: [qa/888-streets]
+permissions:
+  contents: read
+jobs:
+  visit:
+    if: github.event.repository.private == false
+    runs-on: windows-2025
+    timeout-minutes: 27
+    defaults:
+      run:
+        shell: pwsh
+        working-directory: godot
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+      DOTNET_NOLOGO: "1"
+      EVEREST_LOCAL_STOCK: "1"
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          ref: 76df139e3a8beb61d5edd2b641f483bd5de286ab
+          fetch-depth: 1
+      - name: Restore unchanged imports before adding the new library
+        uses: ./.github/actions/last-import
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Verify and install Godot for Windows
+        run: |
+          $release = '4.8-stable'
+          $url = "https://github.com/godotengine/godot/releases/download/$release"
+          $archive = "Godot_v${release}_mono_win64.zip"
+          $zip = Join-Path $env:RUNNER_TEMP $archive
+          $sums = Join-Path $env:RUNNER_TEMP SHA512-SUMS.txt
+          Invoke-WebRequest "$url/SHA512-SUMS.txt" -OutFile $sums -MaximumRetryCount 3
+          Invoke-WebRequest "$url/$archive" -OutFile $zip -MaximumRetryCount 3
+          $hash = (Get-FileHash $zip -Algorithm SHA512).Hash
+          $pattern = '^' + $hash + '\s+\*?' + [regex]::Escape($archive) + '$'
+          if (!(Select-String -Quiet -Path $sums -Pattern $pattern)) { throw 'Editor checksum mismatch' }
+          $dir = Join-Path $env:RUNNER_TEMP editor
+          Expand-Archive -Path $zip -DestinationPath $dir
+          $editors = @(Get-ChildItem $dir -Recurse -Filter '*_console.exe')
+          if ($editors.Count -ne 1) { throw 'Expected one Godot console executable' }
+          "GODOT=$($editors[0].FullName)" >> $env:GITHUB_ENV
+          git rev-parse HEAD
+
+      - name: Stage the same observer for both hosted checkouts
+        run: |
+          @'
+          param($pass)
+          $ErrorActionPreference = 'Stop'
+          $root = 'src/Kathmandu'
+          $front = "$root/Frontage.cs"
+          $city = "$root/City.Check.cs"
+          $life = "$root/StreetLife.cs"
+          $path = Join-Path $env:RUNNER_TEMP $pass
+          New-Item -ItemType Directory $path | Out-Null
+          $env:EVEREST_KTM_CHECK = $path
+          $env:EVEREST_FRONTAGE = '1'
+          $code = Get-Content -Raw $front
+          $code = $code.Replace('int n = old ? 11 : 1;', 'GD.Print($"AWNING {p} {w:R} {angle:R} {stock} {drop:R} {accent} {banner}"); int n = old ? 11 : 1;')
+          $code = $code.Replace('float x = w * .452f;', 'GD.Print($"BLADE {p} {w:R} {angle:R} {bottom:R} {mount} {accent} {banner}"); float x = w * .452f;')
+          $code | Set-Content $front
+          $code = (Get-Content -Raw $life).Replace('_people[^1].Room = room;', '_people[^1].Room = room; GD.Print($"KEEP {room.Name} {pos} {room.Rotation.Y:R} {1 + (i * 13 + 5) % 42}");')
+          $code | Set-Content $life
+          $observe = @"
+          if (OS.GetEnvironment("EVEREST_FRONTAGE") == "1")
+          {
+              foreach (var f in _valley.Fronts)
+                  GD.Print(`$"SHOP {f.Wall} {f.Normal} {f.Open} |{f.Sign}");
+              foreach (var r in _valley.Stores)
+                  GD.Print(`$"SITE {r.Name} {r.Position with { Y = 0 }} |{r.Position} {r.Rotation.Y:R} {r.Call("half_width")} {r.Get("_trade")} {r.Get("_layout")} {r.Call("sign_slot")} {r.Call("store_name")}");
+              GD.Print("CHECKED CITY");
+              GetTree().Quit();
+              return;
+          }
+          "@
+          (Get-Content -Raw $city).Replace('if (!_checking) return;', "if (!_checking) return;`n$observe") | Set-Content $city
+          & $env:GODOT --headless --path . --import *> "$path/import.log"
+          if ($LASTEXITCODE) { Get-Content "$path/import.log" -Tail 14; throw "Import $pass" }
+          dotnet build Everest.csproj -c Debug --nologo -warnaserror
+          if ($LASTEXITCODE) { throw "Build $pass" }
+          & $env:GODOT --headless --path . --audio-driver Dummy res://scenes/kathmandu.tscn -- --quality=medium --windowed *> "$path/scene.log"
+          if ($LASTEXITCODE -or !(Select-String -Quiet -Path "$path/scene.log" -Pattern '^CHECKED CITY') -or (Select-String -Quiet -Path "$path/scene.log" -Pattern '^(SCRIPT |SHADER )?ERROR:')) {
+            Get-Content "$path/scene.log" -Tail 15
+            throw "Game failed $pass"
+          }
+          git restore -- $front $city $life
+          '@ | Set-Content "$env:RUNNER_TEMP/inspect.ps1"
+      - name: Record the original streets
+        run: |
+          if ((git rev-parse HEAD) -ne '76df139e3a8beb61d5edd2b641f483bd5de286ab') { throw "Wrong base" }
+          & "$env:RUNNER_TEMP/inspect.ps1" before
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          clean: false
+          ref: 6d85b91e3e6c65bfc1bba3861ba77479b8595af7
+      - name: Record the candidate streets
+        run: |
+          if ((git rev-parse HEAD) -ne '6d85b91e3e6c65bfc1bba3861ba77479b8595af7') { throw "Wrong branch" }
+          & "$env:RUNNER_TEMP/inspect.ps1" after
+      - name: Compare every street record in original order
+        run: |
+          $old = Get-Content "$env:RUNNER_TEMP/before/scene.log"
+          $new = Get-Content "$env:RUNNER_TEMP/after/scene.log"
+          foreach ($key in 'AWNING','BLADE','SITE','KEEP','SHOP') {
+            $a = @($old -cmatch "^$key ")
+            $b = @($new -cmatch "^$key ")
+            Write-Host "REVIEW $key $($a.Count) -> $($b.Count)"
+            if ($a.Count -lt 39) { throw "Missing $key" }
+            if ($key -eq 'SITE' -or $key -eq 'KEEP') {
+              if ($b.Count -ne $a.Count+15) { throw "Unexpected room count" }
+              $b = @($b -cnotmatch '^\w+ ShopRoom(4[2-9]|5[0-6]) ')
+            }
+            if ($a.Count -ne $b.Count) { throw "Mismatch $key" }
+            if ($key -eq 'SHOP') {
+              $extra = @($new -cmatch '^SITE ShopRoom(4[2-9]|5[0-6]) ')
+              $checked = 0
+            }
+            for ($j=0; $j -lt $a.Count; $j++) {
+              if ($key -eq 'SHOP') {
+                $p = ($b[$j] -split '\) ',2)[0].Substring(5)+')'
+                $match = @($extra | Where-Object { $_.Contains(" $p |") })
+                if ($match.Count -eq 1) {
+                  $sign = ($b[$j] -split '\|',2)[1]
+                  if (!$a[$j].StartsWith(($b[$j] -split '\|',2)[0]) -or !$b[$j].Contains('True |') -or !$sign -or !$match[0].EndsWith($sign.ToUpperInvariant())) { throw "Bad change $($b[$j])" }
+                  $checked++
+                  Write-Host "SIGNED $($b[$j])"
+                  continue
+                }
+              }
+              if ($a[$j] -cne $b[$j]) { throw "Changed $($a[$j]) -> $($b[$j])" }
+            }
+          }
+          if ($checked -ne 15) { throw "Expected 15 additional signs, saw $checked" }
+          Write-Host 'STREETS PASS'
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: streets
+          path: |
+            ${{ runner.temp }}/before/scene.log
+            ${{ runner.temp }}/after/scene.log
+          retention-days: 7
