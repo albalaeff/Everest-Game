@@ -408,7 +408,7 @@ internal sealed class DogMind : Mind
         yield return Some(.3f, .8f);
         if (Body.Stance == Stance.Lie && Might(Lazy)) yield break;
         if (Away < 2 && Might(.5f)) yield return Play(DogActs.Smell(() => Around.Hand, 2.4f));
-        else if (Body.Stance == Stance.Stand) yield return Play(DogActs.Shake);
+        else if (Body.Stance == Stance.Stand) yield return Play(DogActs.LickNose);
         yield return All(Follow());
     }
 

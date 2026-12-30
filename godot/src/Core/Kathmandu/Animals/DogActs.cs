@@ -294,17 +294,21 @@ internal static class DogActs
     internal static readonly Act Petted = new("petted", 0, null, (b, t, h) =>
     {
         ref var p = ref h.P;
-        float k = Ease.Step(0, .5f, t), push = Sin(t * .55f), more = Ease.Step(2.5f, 5, t);
+        // The hand makes a stroke every 1.75 s. Some dogs press up to meet
+        // it, others settle to one side or barely lift their chin.
+        float k = Ease.Step(0, .5f, t), more = Ease.Step(2.5f, 5, t);
+        float lean = b.Dice[0] < .33f ? -1 : b.Dice[0] < .67f ? 0 : 1;
+        float push = Sin(t / 1.75f - .08f * b.Dice[2]) * (.6f + .4f * b.Dice[1]);
         p.EarsBack += .75f * k;
         p.Lids = Math.Max(p.Lids, (.38f + .30f * more + .10f * push) * k);
-        p.Neck += (-.10f + .06f * push) * k;
-        p.Head += (.18f + .09f * push) * k;
-        p.HeadRoll += (.14f * push + .16f * (b.Dice[0] - .5f) * more) * k;
-        p.Wag += (b.Stance == Stance.Stand ? .75f : .45f) * k;
-        p.Aside += .015f * push * k;
-        p.Roll += .03f * push * k;
+        p.Neck += (-.07f + .036f * push) * k;
+        p.Head += (.12f + .045f * push) * k;
+        p.HeadRoll += (.080f * push + .07f * lean * more) * k;
+        p.Wag += (.23f - .12f * more) * k;
+        p.Aside += .006f * push * k;
+        p.Roll += .013f * push * k;
         p.Rump += .010f * k;
-        if (more > .5f && b.Dice[1] < .6f)
+        if (b.Dice[1] < .6f)
         {
             p.Jaw += .22f * more;
             p.Tongue += .7f * more;
