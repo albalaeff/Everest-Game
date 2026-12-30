@@ -34,6 +34,7 @@ public sealed partial class Screens : CanvasLayer
     private Curtain _curtain = null!;
     private MenuView _view = null!;
     private readonly List<Screen> _stack = [];
+    internal FpsCounter Counter { get; private set; } = null!;
     private Settings _settings = null!;
     private Daylight _daylight = null!;
     private Walker _walker = null!;
@@ -96,6 +97,7 @@ public sealed partial class Screens : CanvasLayer
         _veil.Visible = false;
 
         _settings = Settings.Load();
+        Counter = FpsCounter.Attach(GetTree(), _settings);
         Graphics = Options.Parse(OS.GetCmdlineUserArgs(), _settings.Graphics).Graphics;
         _check = ScreensCheck.FromEnvironment();
         Words = Words.In(_check?.Language ?? _settings.Language ?? Language.OfLocale(OS.GetLocale()));
@@ -552,9 +554,10 @@ public sealed partial class Screens : CanvasLayer
         Input.MouseMode = Input.MouseModeEnum.Visible;
         GetTree().Paused = true;
         SetHud(false);
-        // The picture without the walk's words: the next one drawn.
+        Counter.SetCapturing(true);
         await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
         _frozen.Freeze(GetViewport().GetTexture().GetImage(), 0.3);
+        Counter.SetCapturing(false);
         GetViewport().Disable3D = true;
         _veil.Visible = true;
         _veil.Modulate = Colors.White;
