@@ -1,0 +1,102 @@
+name: Shop 655 Windows profile
+on:
+  push:
+    branches: [qa/655-shop-profile]
+permissions:
+  contents: read
+jobs:
+  profile:
+    if: github.event.repository.private == false
+    runs-on: windows-2025
+    timeout-minutes: 19
+    defaults:
+      run:
+        shell: pwsh
+        working-directory: godot
+    env:
+      SUBJECT: 837a3ed50028f8b16b1598be48d22a6c9271c31a
+      DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          ref: ${{ env.SUBJECT }}
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          path: probe
+      - name: Verify the shop source revision
+        run: |
+          if ((git rev-parse HEAD) -ne $env:SUBJECT) { throw 'Wrong subject' }
+          Write-Host "SHOP SOURCE $env:SUBJECT"
+          Copy-Item ../probe/godot/tools/profile-shop-street.gd tools/profile-shop-street.gd
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Verify and install Godot for Windows
+        run: |
+          $release = '4.8-stable'
+          $url = "https://github.com/godotengine/godot/releases/download/$release"
+          $archive = "Godot_v${release}_mono_win64.zip"
+          $zip = Join-Path $env:RUNNER_TEMP $archive
+          $sums = Join-Path $env:RUNNER_TEMP SHA512-SUMS.txt
+          Invoke-WebRequest "$url/SHA512-SUMS.txt" -OutFile $sums -MaximumRetryCount 3
+          Invoke-WebRequest "$url/$archive" -OutFile $zip -MaximumRetryCount 3
+          $hash = (Get-FileHash $zip -Algorithm SHA512).Hash
+          $pattern = '^' + $hash + '\s+\*?' + [regex]::Escape($archive) + '$'
+          if (!(Select-String -Quiet -Path $sums -Pattern $pattern)) { throw 'Editor checksum mismatch' }
+          $dir = Join-Path $env:RUNNER_TEMP editor
+          Expand-Archive -Path $zip -DestinationPath $dir
+          $editors = @(Get-ChildItem $dir -Recurse -Filter '*_console.exe')
+          if ($editors.Count -ne 1) { throw 'Expected one Godot console executable' }
+          "GODOT=$($editors[0].FullName)" >> $env:GITHUB_ENV
+          git rev-parse HEAD
+
+      - name: Restore matching imported assets
+        uses: ./.github/actions/last-import
+      - name: Import assets and build debug on Windows
+        run: |
+          & $env:GODOT --headless --path . --import
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          dotnet build Everest.csproj -c Debug --nologo -warnaserror
+
+      - name: Exercise all rooms and storefronts
+        timeout-minutes: 4
+        run: |
+          foreach ($probe in 'rooms','street') {
+            $log = "$env:RUNNER_TEMP/$probe.log"
+            & $env:GODOT --headless --path . --script "res://tools/check-shop-$probe.gd" 2>&1 | Tee-Object -FilePath $log
+            if ($LASTEXITCODE -or (Select-String -Quiet -Path $log -Pattern '^(SCRIPT |SHADER )?ERROR:') -or !(Select-String -Quiet -Path $log -Pattern '^(ROOM CHECK layouts=48 .*|SHOP STREET visited=24 )failures=0$')) { throw "Failed $probe" }
+          }
+      - name: Draw the shop street on the Windows mobile renderer
+        timeout-minutes: 9
+        run: |
+          $dir = (New-Item -ItemType Directory "$env:RUNNER_TEMP/profile").FullName
+          $log = Join-Path $dir profile.log
+          & $env:GODOT --path . --display-driver windows --rendering-method mobile --rendering-driver d3d12 --audio-driver Dummy --windowed --resolution 1920x1080 --fixed-fps 60 --script res://tools/profile-shop-street.gd -- "--shop-output=$dir" 2>&1 | Tee-Object -FilePath $log
+          $result = $LASTEXITCODE
+          Write-Host "SHOP EXIT $result"
+          if ($result -or (Select-String -Quiet -Path $log -Pattern '^(SCRIPT |SHADER )?ERROR:') -or !(Select-String -Quiet -Path $log -Pattern '^SHOP PROFILE COMPLETE failures=0$')) { throw "Check shop profile" }
+      - name: Preserve the unmarked frames and aperture proof
+        if: always()
+        run: |
+          Add-Type -AssemblyName System.Drawing
+          foreach ($img in Get-ChildItem "$env:RUNNER_TEMP/profile/*.png") {
+            $bmp = [System.Drawing.Bitmap]::new($img.FullName)
+            $buf = [IO.MemoryStream]::new()
+            Write-Host "IMAGE $($img.Name) $($bmp.Width)x$($bmp.Height) $((Get-FileHash $img.FullName).Hash)"
+            $bmp.Save($buf,[System.Drawing.Imaging.ImageFormat]::Jpeg)
+            $data = [Convert]::ToBase64String($buf.ToArray())
+            for ($p=0; $p -lt $data.Length; $p+=8000) {
+              Write-Host "JPEG $($img.BaseName) $($data.Substring($p,[Math]::Min(8000,$data.Length-$p)))"
+            }
+            $bmp.Dispose()
+            $buf.Dispose()
+          }
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: shop-profile-${{ env.SUBJECT }}
+          path: ${{ runner.temp }}/profile
+          retention-days: 7
