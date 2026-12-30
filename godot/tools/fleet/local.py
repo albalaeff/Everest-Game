@@ -218,29 +218,47 @@ def trim(b):
     with b.both():
         b.shape(front, (0, 0.30, -2.42), (0.94, 0.60, -1.68), 0.011, "33363a", "plastic", **fine)
         b.shape(rear, (0, 0.37, 1.72), (0.94, 0.64, 2.46), 0.011, "33363a", "plastic", **fine)
-        parts.lamp(b, 0.575, 0.763, -2.180, 0.106, 0.080, deep=0.08, spin=10)
+        parts.lamp(
+            b, 0.575, 0.763, -2.222, 0.106, 0.080, deep=0.08, spin=-9, ribs=340, backing=True
+        )
         parts.lamp(
             b,
             0.734,
             0.776,
-            -2.106,
+            -2.157,
             0.042,
             0.066,
             deep=0.02,
             bulb=False,
             colour="e2a05a",
             stuff="amber",
-            spin=26,
+            spin=-26,
+            backing=True,
         )
+        # The clear lens wraps around the corner. A divider backs the indicator
+        # when seen from the side, without hiding the reflector from the front.
+        with b.near():
+            b.at(0.690, 0.658, -2.103)
+            b.box(0.006, 0.198, 0.180, "66696b", "plastic", r=0.001)
+            b.at()
         parts.signal(b, CAR, 0.62, 0.445, 0.15, 0.05, "d06a14", "amber", solid=front)
         parts.mirror(b, 0.900, 1.155, -1.860, w=0.15, h=0.23, foot=(0.800, 1.10, -1.86))
         parts.handle(b, CAR.solid, -0.955, 0.945, long=0.14, colour=black)
-        parts.handle(b, CAR.solid, -0.680, 0.945, long=0.14, colour=black)
         parts.flaps(b, CAR, 0.735, 0.20, 0.18)
-        # The sliding door's rail.
-        b.at(0.842, 1.030, 1.25)
-        b.box(0.012, 0.022, 1.55, "8e9294", "steel", r=0.004)
-        b.at()
+        # Two sliding panes and a fixed rear quarter. Follow the glass inwards at the top.
+        for z in (-0.165, 0.915):
+            sash = [(CAR.waist(z) - CAR.tumble(y), y, z) for y in (1.08, 1.27, 1.48, 1.715)]
+            b.tube(sash, 0.017, black, "rubber", sides=8)
+            with b.near():
+                lip = [(x + 0.014, y, z - 0.008) for x, y, z in sash]
+                b.tube(lip, 0.005, "9c9fa2", "alloy", sides=6)
+                b.at(sash[1][0] - 0.013, 1.235, z + 0.024)
+                b.box(0.030, 0.062, 0.042, "292c31", "plastic", r=0.006)
+                b.at()
+        # A drip moulding above the long window openings.
+        gutter = [(CAR.waist(z) - CAR.tumble(1.81), 1.81, z) for z in (-1.42, -0.5, 1.4, 2.1)]
+        b.tube(gutter, 0.012, "a5a7a5", "alloy", sides=8)
+    sliding_door(b)
     parts.bars(b, CAR, (0.715, 0.740, 0.765, 0.790), 0.405, 0.0065, "2b2d30")
     parts.bars(b, CAR, (0.375, 0.410, 0.445), 0.42, 0.007)
     parts.plate(b, 0, 0.440, -2.330, rear=False)
@@ -250,10 +268,43 @@ def trim(b):
     parts.wiper(b, CAR.solid, (0.44, 1.070), (-0.22, 1.16))
     parts.wiper(b, CAR.solid, (-0.24, 1.065), (-0.68, 1.36))
     parts.rack(b, CAR, (-0.5, 0.15, 0.8, 1.45, 2.05), 0.62, 0.085, "b9bcbd", rows=6, r=0.012)
+    # Keep a solid support under the load when the individual rack tubes disappear.
+    b.at(0, 1.925, 1.22)
+    b.box(1.014, 0.150, 1.323, "51555a", "steel", r=0.024, far_only=True)
+    b.at()
     # A blanketed bundle and two sacks tied on the rack.
     parts.bundle(b, 0.14, CAR.lift(1.0) + 0.10, 1.05, 0.62, 0.24, 0.95, "3f5a86")
     parts.bundle(b, -0.34, CAR.lift(1.5) + 0.10, 1.55, 0.36, 0.22, 0.62, "b9a57c", seed=4)
     parts.pipe(b, [[-0.40, 0.27, 1.0], [-0.52, 0.28, 1.9], [-0.53, 0.27, 2.34]], 0.022)
+
+
+def sliding_door(b):
+    # The boarding side faces the left kerb. Its tall latch differs from the cab pulls.
+    b.at(-0.842, 0.814, -0.684)
+    b.box(0.018, 0.209, 0.093, "25272a", "rubber", r=0.008)
+    b.at()
+    b.tube(
+        [
+            (-0.849, 0.84, -0.665),
+            (-0.882, 0.86, -0.665),
+            (-0.882, 0.975, -0.665),
+            (-0.849, 0.995, -0.665),
+        ],
+        0.014,
+        "46484a",
+        "plastic",
+        sides=8,
+    )
+    # Recess and guide follow the narrowing of the rear quarter.
+    rail = [(-CAR.plan(z) + CAR.profile(1.02), 1.02, z) for z in (0.40, 0.8, 1.45, 1.8, 2.02)]
+    b.tube(rail, 0.022, "222529", "dark", sides=8)
+    b.tube([(x - 0.018, y + 0.009, z) for x, y, z in rail], 0.009, "afb4b8", "steel", sides=8)
+    with b.near():
+        b.at(-0.826, 0.263, -0.18)
+        b.box(0.091, 0.052, 1.055, "343638", "rubber", r=0.01)
+        b.at(-0.871, 0.290, -0.18)
+        b.box(0.010, 0.018, 1.015, "adb0b2", "alloy", r=0.004)
+        b.at()
 
 
 def inside(b):
@@ -285,6 +336,22 @@ def inside(b):
                 parts=4 if i == 3 else 3,
                 deep=0.40,
             )
+        # The aisle rail terminates at the sliding door, with a bent boarding stanchion.
+        b.tube(
+            [
+                (-0.645, 0.275, 0.36),
+                (-0.645, 1.46, 0.36),
+                (-0.590, 1.65, 0.36),
+                (-0.42, 1.80, 0.36),
+            ],
+            0.017,
+            "c6c9cb",
+            "chrome",
+            sides=8,
+        )
+        b.tube([(-0.645, 0.98, 0.36), (-0.645, 1.35, 0.36)], 0.021, "db9e32", "plastic")
+        for z in (-0.51, 0.78, 1.74):
+            b.tube([(-0.42, 1.80, z), (-0.42, 1.92, z)], 0.012, "abafb2", "steel", sides=8)
         b.tube([[-0.42, 1.80, -0.6], [-0.42, 1.80, 1.9]], 0.014, "c6c9cb", "chrome", sides=8)
     for i, z in enumerate((-0.28, 0.50, 1.24, 1.94)):
         for x, n in ((0.55, "R"), (0.12, "M"), (-0.52, "L")):
