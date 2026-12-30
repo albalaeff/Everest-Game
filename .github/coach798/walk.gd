@@ -53,7 +53,15 @@ func run():
         if result == "done":
             Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
             await process_frame
-            if Input.mouse_mode != Input.MOUSE_MODE_VISIBLE or DirAccess.dir_exists_absolute("user://saves"):
+            var entries := PackedStringArray()
+            if DirAccess.dir_exists_absolute("user://saves"):
+                entries = DirAccess.get_files_at("user://saves")
+                if not DirAccess.get_directories_at("user://saves").is_empty():
+                    quit(1)
+                    return
+            print("COACH isolated files ", entries)
+            # WalkHud remembers learned hints even in a no-expedition-save climb.
+            if Input.mouse_mode != Input.MOUSE_MODE_VISIBLE or (not entries.is_empty() and entries != PackedStringArray(["coach.json"])):
                 quit(1)
                 return
             print("COACH WALK COMPLETE")

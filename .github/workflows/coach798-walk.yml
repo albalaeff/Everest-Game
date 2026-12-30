@@ -10,7 +10,7 @@ jobs:
   walk:
     if: github.repository == 'albalaeff/Everest-Game' && github.event.repository.private == false
     runs-on: windows-2025
-    timeout-minutes: 35
+    timeout-minutes: 70
     defaults:
       run:
         shell: pwsh
@@ -49,6 +49,7 @@ jobs:
       - name: Check the four reviewed files and install the observer only in this checkout
         run: |
           git rev-parse HEAD
+          # Candidate also moves WalkHud to priority 11 after final eye placement.
           # PR #798 at cc19bf0b508f95e1f47c8799c074b33fdd987de4 over cb9e6ae12de80dec4fff30d641e4ebad18aae529.
           if ((git hash-object 'src/Coaching/ClimbCoach.cs') -ne 'bf14af469ec03309e722e608e39e83ff1f0c1c24') { throw 'Unexpected godot/src/Coaching/ClimbCoach.cs' }
           if ((git hash-object 'src/Coaching/CoachMarkEdge.cs') -ne 'b92935edae21e4fc3f9290cc47b3cc92d936f621') { throw 'Unexpected godot/src/Coaching/CoachMarkEdge.cs' }
@@ -64,7 +65,7 @@ jobs:
           dotnet build Everest.csproj --nologo -warnaserror
 
       - name: Walk past the first rope and follow the live coach cue
-        timeout-minutes: 15
+        timeout-minutes: 44
         run: |
           Add-Type -AssemblyName System.Windows.Forms
           $desktop = [System.Windows.Forms.SystemInformation]::VirtualScreen

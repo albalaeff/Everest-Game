@@ -20,6 +20,13 @@ public partial class CoachWalkProbe : Node
     private float _worst;
     private ulong _time;
 
+    private Vector3 _before;
+    public override void _Ready() => ProcessPriority = 1;
+    public override void _Process(double delta)
+    {
+        if (GetViewport().GetCamera3D() is { } view) _before = view.GlobalPosition;
+    }
+
     public string Observe(int frame)
     {
         try { return Read(frame); }
@@ -59,6 +66,8 @@ public partial class CoachWalkProbe : Node
         }
         if (_phase == 3)
         {
+            if (frame % 3 == 0) GD.Print($"COACH check key second={body.Second} first={body.First} tip={coach.Tip} count={marks.Count} next={(marks.Count > 0 ? marks[0].Key : "-")}");
+            if (frame > 150) throw new InvalidOperationException("R did not change the live cue");
             if (body.Second != "approach") return "";
             if (marks.Count == 0 || marks[0].Key != "E" || body.First != null) return "";
             GD.Print($"COACH PASS R clipped {body.Second}, E next. Rings={_rings} edges={_edges} transitions={_changes} moving={_walk} error={_worst:F4}px start={_from:F3} end={climb.Along:F3}");
@@ -71,6 +80,7 @@ public partial class CoachWalkProbe : Node
         var mark = marks[0];
         var point = climb.Trail.Place(targets[0].At, targets[0].Side);
         var at = new Vector3((float)point.X, (float)point.Y, (float)point.Z);
+        var before = camera.UnprojectPosition(at + (camera.GlobalPosition - _before));
         var screen = GetViewport().GetVisibleRect();
         var centre = screen.GetCenter();
         var raw = camera.UnprojectPosition(at);
@@ -86,7 +96,7 @@ public partial class CoachWalkProbe : Node
         var expected = centre + (raw - centre) / scale;
         float drift = mark.At.DistanceTo(expected);
         _worst = Mathf.Max(_worst, drift);
-        GD.Print($"COACH draw={frame} ms={elapsed:F2} along={climb.Along:F3} view={climb.Look.Yaw:F3},{climb.Look.Pitch:F3} target={raw} mark={mark.At} arrow={edge} error={drift:F4} key={mark.Key}");
+        GD.Print($"COACH draw={frame} ms={elapsed:F2} along={climb.Along:F3} view={climb.Look.Yaw:F3},{climb.Look.Pitch:F3} target={raw} previous={before} mark={mark.At} arrow={edge} error={drift:F4} key={mark.Key}");
         if (camera.IsPositionBehind(at) || !float.IsFinite(drift) || drift > .3f ||
             (mark.Toward is { } arrow && arrow.Dot((raw - centre).Normalized()) < .999f))
             throw new InvalidOperationException("Marker deviated from its target");
