@@ -1,4 +1,4 @@
-name: Kathmandu transit • Locate Local lamp misses
+name: Kathmandu transit • Check the lamp partition
 on:
   push:
     branches: ['test/654-transit-837a3ed']
@@ -64,7 +64,7 @@ jobs:
           extends SceneTree
           
           func _initialize() -> void:
-              for delta in [Vector3.ZERO,Vector3(0,0,.008),Vector3(0,0,.016),Vector3(0,0,.023),Vector3(0,0,.032),Vector3(0,0,.042),Vector3(-.014,0,0),Vector3(-.024,0,0),Vector3(-.020,0,.010),Vector3(-.028,0,.02),Vector3(-.022,0,.027),Vector3(-.026,0,.036)]:
+              for delta in [Vector3(.684,.192,.26),Vector3(.688,.184,.222),Vector3(.68,.202,.24),Vector3(.68,.18,.195),Vector3(.69,.198,.18),Vector3(.67,.204,.215),Vector3(.66,.19,.24)]:
                   check_lamps("Local", delta)
               quit(0)
           
@@ -75,29 +75,16 @@ jobs:
                   var body := root.find_child(behind, true, false) as MeshInstance3D
                   if body == null:
                       continue # The windscreen, a pane on its own.
-                  var ba := body.mesh.surface_get_arrays(0)
-                  var pos: PackedVector3Array = ba[Mesh.ARRAY_VERTEX]
-                  var typ: PackedVector2Array = ba[Mesh.ARRAY_TEX_UV2]
-                  var count := [0,0]
-                  for j in pos.size():
-                      var p := pos[j]
-                      if p.z > -2.09 or p.y > .86 or p.y < .67 or absf(p.x) < .45:
-                          continue
-                      var loc := Vector3(absf(p.x),p.y,p.z)
-                      for idx in 2:
-                          var angle := 9 if idx == 0 else 26
-                          var center := Vector3(.575,.763,-2.222) if idx == 0 else Vector3(.734,.776,-2.157)
-                          var q := (loc - center).rotated(Vector3.UP,deg_to_rad(angle))
-                          var rad := Vector2(q.x/.106,q.y/.08) if idx == 0 else Vector2(q.x/.042,q.y/.066)
-                          if rad.length() > 1.001: continue
-                          var dz := q.z - (.08 if idx == 0 else .02) * (1. - rad.length_squared())
-                          if (dz >= -.0002 and dz < .0032) or (roundi(typ[j].x) == 8 and idx == 0):
-                              count[idx] += 1
-                              pos[j] += Vector3(0,0,delta.z) if idx == 0 else Vector3(delta.x * signf(p.x),0,0)
-                  ba[Mesh.ARRAY_VERTEX] = pos
-                  var m := ArrayMesh.new()
-                  m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,ba)
-                  var solid := m.generate_triangle_mesh()
+                  var geo := body.mesh.get_faces()
+                  var count := 0
+                  for side in [-1.,1.]:
+                      var plate := BoxMesh.new()
+                      plate.size = Vector3(.006,delta.y,delta.z)
+                      var origin := Vector3(delta.x*side,.757,-2.193+delta.z/2.)
+                      for pt in plate.get_faces():
+                          geo.append(pt+origin)
+                  var solid := TriangleMesh.new()
+                  solid.create_from_faces(geo)
                   var lost_by := [0.,0.,0.]
                   var why := [0.,0.,0.]
                   var data := part.mesh.surface_get_arrays(0)
