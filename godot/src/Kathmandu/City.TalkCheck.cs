@@ -196,6 +196,7 @@ public partial class City
         float turned = 9, spin = 0, last = shape.Yaw;
         var clips = new List<Clip>();
         float jaw = 0, rounded = 0, brow = 0, lids = 0, widest = 0, worstStep = 0;
+        int up = 0, longestUp = 0, sampled = 0;
         int near = 0, crossed = 0, spoken = 0, closed = 0, through = 0;
         Vector3 left = default, right = default;
         bool finite = true;
@@ -243,6 +244,18 @@ public partial class City
                 if (l.X < -.075f && r.X > .075f && l.Z > 0 && r.Z > 0) crossed++;
                 if (name == "shop" && (Inside(l) || Inside(r))) through++;
                 static bool Inside(Vector3 hand) => hand.Z > Acting.Edge + .04f && hand.Y < Acting.Counter - .06f;
+                if (name is "shop" or "stall")
+                {
+                    // Script.Grip stores the outward palm normal on Y. Sample after
+                    // counter clearance, cloth correction, and any crowd reaction.
+                    var a = live.Palms[0].Basis.Y;
+                    var b = live.Palms[1].Basis.Y;
+                    finite &= a.IsFinite() && b.IsFinite();
+                    bool raised = l.Y > .97f && a.Y > .62f || r.Y > .97f && b.Y > .62f;
+                    up = raised ? up + 1 : 0;
+                    longestUp = Math.Max(longestUp, up);
+                    sampled++;
+                }
                 brow = Math.Max(brow, Math.Abs(live.Brow));
                 lids = Math.Max(lids, live.Lid);
                 if (who.Pass.Voicing != Meant.None)
@@ -266,6 +279,12 @@ public partial class City
         bool sits = works || shape.Clip is Clip.Sit or Clip.Rest;
         GD.Print($"KTM CROWD {name}: looked up and could be asked after {prompt / 60f:0.0} s, \"{_voices.Last}\", {line / 60f:0.0} s later \"{Notice}\", {Mathf.RadToDeg(turned):0}° off, {string.Join(" ", clips)}, then {doing()} again, {(shape.At - home).Length() * 1000:0} mm and {Mathf.RadToDeg(Mathf.AngleDifference(yaw, shape.Yaw)):0}° off");
         GD.Print($"KTM CROWD face {name} {shape.Look.Rig.Id}{shape.Look.Cut}: near={near} voiced={spoken} jaw={jaw:F3} round={rounded:F3} wide={widest:F3} closed={closed} brow={brow:F3} lid={lids:F3} crossed={crossed} inside={through} max palm step={worstStep * 1000:F1}mm");
+        if (name is "shop" or "stall")
+        {
+            GD.Print($"KTM CROWD seller {name} samples={sampled} longest upturned palm={longestUp} ticks");
+            Must(name, sampled > 180 && longestUp < 15, "missing seller or sustained palm-up pose");
+            Must(name, worstStep < .16f, "seller's hand jumped in conversation or release");
+        }
         Must(name, finite, "non-finite hands or expression");
         Must(name, spoken > 0 && jaw > .03f && closed > 0, "voice did not open and release this person's mouth");
         if (name == "shop") Must(name, crossed == 0, "both wrists crossed the body behind the counter");

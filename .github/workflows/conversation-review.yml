@@ -34,7 +34,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        scene: [stands, shop, company+guide]
+        scene: [stands, shop, stall+work, company+guide]
     timeout-minutes: 32
     defaults:
       run:
@@ -127,7 +127,7 @@ jobs:
           from PIL import Image
 
           root = Path(environ['RUNNER_TEMP']) / 'conversations'
-          for name, minimum in [('stands', 110), ('shop', 110), ('company', 30), ('guide', 25)]:
+          for name, minimum in [('stands', 110), ('shop', 110), ('stall', 110), ('work', 110), ('company', 30), ('guide', 25)]:
               if name not in environ['SCENE'].split('+'):
                   continue
               frames = []
@@ -152,6 +152,8 @@ jobs:
           path: |
             ${{ runner.temp }}/conversations/stands-*.jpg
             ${{ runner.temp }}/conversations/shop-*.jpg
+            ${{ runner.temp }}/conversations/stall-*.jpg
+            ${{ runner.temp }}/conversations/work-*.jpg
             ${{ runner.temp }}/conversations/company-*.jpg
             ${{ runner.temp }}/conversations/guide-*.jpg
             ${{ runner.temp }}/conversations/*.gif
