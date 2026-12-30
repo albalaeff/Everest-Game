@@ -29,7 +29,7 @@ func fits(tag: String, label: Label) -> bool:
     var bounds := label.get_global_rect()
     var minimum := label.get_combined_minimum_size()
     print("REPORT LABEL ", tag, " rect=", bounds, " min=", minimum, " viewport=", root.get_visible_rect(), " text=", label.text)
-    return check(root.get_visible_rect().encloses(bounds) and label.size.y + 1 >= minimum.y, tag + " fits")
+    return check(bounds.size.x > 1 and root.get_visible_rect().encloses(bounds) and bounds.size.y + 1 >= minimum.y, tag + " fits")
 
 func trace_report(phase: String):
     print("REPORT TRACE ", Time.get_ticks_msec(), " ms ", phase)
@@ -123,6 +123,17 @@ func run():
     if not check(paused and focus_key() == "start-over" and line("continue") != null, "terminal report focus"):
         quit(1)
         return
+    check(footer() == ["Enter", local("Select", "Выбрать"), "Esc", close], "localized keyboard action")
+    await joy(JOY_BUTTON_DPAD_UP)
+    check(footer() == ["A", local("Select", "Выбрать"), "B", close], "localized controller action")
+    # Give the queued container layout time to settle before the evidence frame.
+    await process_frame
+    await process_frame
+    print("REPORT DRAW localized panel")
+    RenderingServer.force_draw()
+    await process_frame
+    print("REPORT ADAPTER ", RenderingServer.get_video_adapter_name())
+    var frame := root.get_texture().get_image()
     fits("badge", badge)
     fits("explanation", explanation)
     fits("fall caption", caption)
@@ -132,14 +143,6 @@ func run():
         check(count_labels.any(func(l): return l.is_visible_in_tree() and l.text == "1"), "one unroped fall shown")
     if action != null and explanation != null and badge != null:
         check(not action.get_global_rect().intersects(explanation.get_global_rect()) and not action.get_global_rect().intersects(badge.get_global_rect()), "Close report is unobscured")
-    check(footer() == ["Enter", local("Select", "Выбрать"), "Esc", close], "localized keyboard action")
-    await joy(JOY_BUTTON_DPAD_UP)
-    check(footer() == ["A", local("Select", "Выбрать"), "B", close], "localized controller action")
-    print("REPORT DRAW localized panel")
-    RenderingServer.force_draw()
-    await process_frame
-    print("REPORT ADAPTER ", RenderingServer.get_video_adapter_name())
-    var frame := root.get_texture().get_image()
     var target := OS.get_environment("EVEREST_REPORT_FRAME").replace("\\", "/")
     if frame != null:
         print("REPORT FRAME pixels=", frame.get_size(), " window=", root.size, " viewport=", root.get_visible_rect())
