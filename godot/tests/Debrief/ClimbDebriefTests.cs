@@ -278,6 +278,25 @@ public class ClimbDebriefTests
         Assert.Equal("a sprained ankle", Value(said, "Injuries"));
     }
 
+    [Theory]
+    [InlineData("en", true, "You were carried down with")]
+    [InlineData("ru", true, "Тебя снесли вниз")]
+    [InlineData("en", false, "Injuries from this climb")]
+    [InlineData("ru", false, "Травмы за это восхождение")]
+    public void ItReportsTheRecordedInjuriesWhenThereWasNoUnropedFall(string language, bool evacuated, string words)
+    {
+        var debrief = new ClimbDebrief(Words.In(Language.Of(language)!), 6);
+        var page = evacuated ? Page(arrived: null, evacuated: 5 * Hour) : Page();
+        Fall[] falls = evacuated ? [Held(7) with { Impact = 13 }] : [];
+        var said = debrief.Of(Facts(page, falls: falls, injuries: [Leg]));
+
+        Assert.Equal(evacuated ? "verdict.evacuated" : "verdict.hurt", said.Verdict.Key);
+        Assert.Equal(evacuated ? Tone.Bad : Tone.Warn, said.Verdict.Tone);
+        Assert.Contains(words, said.Verdict.Text);
+        Assert.DoesNotContain("0 m", said.Verdict.Text);
+        Assert.DoesNotContain("0 м", said.Verdict.Text);
+    }
+
     [Fact]
     public void ItListsEachInjuryAndSaysNoneOfAClimberWhoIsWhole()
     {
