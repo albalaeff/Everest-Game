@@ -215,7 +215,9 @@ public sealed class ClimbDebrief(Texts texts, double sunFrom)
             var evacuated = page.Evacuated is not null;
             var fractured = injuries.Any(injury => injury.Kind != InjuryKind.Sprain);
             var arrivedWithFracture = page.Arrived is not null && !evacuated && fractured;
-            if (unroped.Count == 0 || arrivedWithFracture)
+            // A recorded landing with no impact cannot have caused an injury. Older falls may lack an impact value.
+            var worstUnroped = unroped.Where(fall => fall.Impact is not 0).MaxBy(fall => fall.Drop);
+            if (worstUnroped is null || arrivedWithFracture)
             {
                 // Report recorded injuries when fall attribution or inferred evacuation would be misleading.
                 var key = evacuated ? "verdict.evacuated" : "verdict.hurt";
@@ -226,8 +228,7 @@ public sealed class ClimbDebrief(Texts texts, double sunFrom)
             }
 
             // A hard landing: carried down with a bone broken, or on to the camp on a sprain (#241).
-            var worst = unroped.Aggregate(0.0, (most, fall) => Math.Max(most, fall.Drop));
-            var fills = new (string, object)[] { ("drop", Round(worst)), ("injuries", Hurt(injuries)) };
+            var fills = new (string, object)[] { ("drop", Round(Math.Max(0, worstUnroped.Drop))), ("injuries", Hurt(injuries)) };
             return evacuated || fractured
                 ? Said("verdict.evacuated", Tone.Bad, fills)
                 : Said("verdict.hurt", Tone.Warn, fills);
