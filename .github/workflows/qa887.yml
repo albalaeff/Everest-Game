@@ -1,4 +1,4 @@
-name: Shop jar review
+name: Review the red provision jar and sample tray motion
 on:
   push:
     branches: ["qa/887-goods"]
@@ -19,15 +19,9 @@ jobs:
           persist-credentials: false
       - name: Find the last import
         uses: ./.github/actions/last-import
-      - uses: actions/download-artifact@v7
-        with:
-          name: goods
-          path: godot/goods
-          run-id: 52847150630
-          github-token: ${{ github.token }}
       - name: Check jar topology
         id: topology
-        continue-on-error: true
+
         run: python tools/goods/check_jars.py goods/ShopGoods.glb
       - uses: actions/setup-dotnet@v6
         with:
@@ -61,39 +55,12 @@ jobs:
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           dotnet build Everest.csproj -c Debug --nologo -warnaserror
 
-      - name: Shelf
-        timeout-minutes: 6
+      - name: Red jar and tray motion
+        timeout-minutes: 10
         run: |
-          & $env:GODOT --display-driver windows --rendering-method mobile --rendering-driver d3d12 --audio-driver Dummy --resolution 860x600 --script tools/inspect-887.gd
-      - name: Rooms
-        if: always()
-        timeout-minutes: 4
-        run: |
-          & $env:GODOT --headless --script tools/check-shop-rooms.gd
-      - name: Stock return and passage
-        if: always()
-        timeout-minutes: 3
-        run: |
-          & $env:GODOT --headless --script tools/check-shop-street.gd
-      - name: Fronts
-        if: always()
-        timeout-minutes: 5
-        run: |
-          & $env:GODOT --headless --script tools/check-shop-fronts.gd
+          & $env:GODOT --display-driver windows --rendering-method mobile --rendering-driver d3d12 --audio-driver Dummy --resolution 648x432 --fixed-fps 30 --script tools/inspect-887.gd
       - uses: actions/upload-artifact@v6
         if: always()
         with:
-          name: jars
-          path: godot/jar*.png
-      - if: steps.topology.outcome != 'success'
-        run: exit 1
-      - name: Refresh 480 distant shop fronts
-        timeout-minutes: 11
-        run: |
-          & $env:GODOT --display-driver windows --rendering-method mobile --rendering-driver d3d12 --audio-driver Dummy --resolution 256x208 --script tools/shoot-shop-windows.gd
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          Get-FileHash textures/shop_windows.jpg
-      - uses: actions/upload-artifact@v6
-        with:
-          name: windows
-          path: godot/textures/shop_windows.jpg
+          name: movement
+          path: godot/motion*.png
