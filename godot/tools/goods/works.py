@@ -81,11 +81,11 @@ def paint_small():
         ],
         STEEL,
         "steel",
-        seg=28,
+        seg=44,
         bend=50,
     )
     g.lathe(
-        [(0.0526, 0.009), (0.0526, 0.115)], "ffffff", "paper", seg=28, uv="wrap", print_="paint"
+        [(0.0526, 0.009), (0.0526, 0.115)], "ffffff", "paper", seg=44, uv="wrap", print_="paint"
     )
     return g
 
@@ -230,7 +230,7 @@ def tile_stand():
 def tile_box():
     """A carton of tiles with one laid on top."""
     g = Good("tile_box")
-    g.box(0.31, 0.13, 0.31, "b98f5f", "paper", r=0.003)
+    g.box(0.31, 0.13, 0.31, "b98f5f", "paper", r=0.003, seg=2)
     g.at(0, 0.13, 0).box(
         0.3, 0.01, 0.3, "ffffff", "glaze", r=0.001, prints=dict(top=("tile", (0, 0, 1, 1)))
     )
@@ -303,7 +303,7 @@ def pliers():
             [0.007, 0.0085, 0.0085, 0.007],
             "ffffff",
             "rubber",
-            sides=9,
+            sides=14,
             dye=True,
         )
     g.at(0, -0.058, 0, rx=90).lathe(
