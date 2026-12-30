@@ -125,12 +125,14 @@ public sealed class Logbook(
         var exposed = !clipped && Exposed(along, view);
         var underSeracs = hazards.Zones.Any(
             zone => zone.Kind == HazardKind.Serac && along >= zone.From && along <= zone.To);
+        // A passenger follows the carrier's movement and is only stopped when the carrier is.
+        var traveller = underSeracs && view.CarriedBy is { } carrier ? physics.Climber(carrier) : view;
         return page with
         {
             Unclipped = page.Unclipped + (clipped ? 0 : seconds),
             Exposed = page.Exposed + (exposed ? seconds : 0),
             UnderSeracs = page.UnderSeracs + (underSeracs ? seconds : 0),
-            Stopped = page.Stopped + (underSeracs && !view.Moving && !view.Falling ? seconds : 0),
+            Stopped = page.Stopped + (underSeracs && !traveller.Moving && !traveller.Falling ? seconds : 0),
         };
     }
 
