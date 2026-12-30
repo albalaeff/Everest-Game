@@ -43,7 +43,9 @@ func run():
         return
     await click(line("climb"))
     await settle(3.0)
-    await RenderingServer.frame_post_draw
+    print("REPORT DRAW opening frozen climb")
+    RenderingServer.force_draw()
+    await settle(0.7)
     var close := local("Close report", "Закрыть отчёт")
     var badge := visible_label(local("Cause unconfirmed", "Причина не подтверждена"))
     var explanation := visible_label(local("You died during the climb. The log does not confirm the cause.", "Ты погиб во время восхождения. Журнал не подтверждает причину."))
@@ -61,7 +63,9 @@ func run():
     check(footer() == ["Enter", local("Select", "Выбрать"), "Esc", close], "localized keyboard action")
     await joy(JOY_BUTTON_DPAD_UP)
     check(footer() == ["A", local("Select", "Выбрать"), "B", close], "localized controller action")
-    await RenderingServer.frame_post_draw
+    print("REPORT DRAW localized panel")
+    RenderingServer.force_draw()
+    await process_frame
     print("REPORT ADAPTER ", RenderingServer.get_video_adapter_name())
     var frame := root.get_texture().get_image()
     var target := OS.get_environment("EVEREST_REPORT_FRAME")
