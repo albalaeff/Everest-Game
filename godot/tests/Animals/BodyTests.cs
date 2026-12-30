@@ -269,6 +269,23 @@ public class BodyTests
     }
 
     [Fact]
+    public void AHandPassingAboveAndBehindCannotPullTheMuzzleThroughTheChest()
+    {
+        var body = new Body(Kennel.Dog, new Looks(), 2);
+        float crown = body.Breed.Shape[Joint.Head].Z;
+        body.Step(Tick, default, -Vector2.UnitY, 0, _ => 0);
+        var hand = new Vector3(0, .72f, .2f);
+        body.Begin(DogActs.Smell(() => hand, 3));
+        for (int tick = 0; tick < 150; tick++)
+        {
+            body.LookAt = new(.004f * MathF.Sin(tick * .15f), 1.6f, crown);
+            body.Step(Tick, default, -Vector2.UnitY, 0, _ => 0);
+            Assert.InRange(MathF.Abs(body.Shown.HeadTurn + body.Shown.NeckTurn), 0, .14f);
+            Assert.True(body.Nose.Z < crown, $"muzzle at {body.Nose} on frame {tick}");
+        }
+    }
+
+    [Fact]
     public void AHandLiesOnItsHead()
     {
         foreach (bool cow in new[] { true, false })
