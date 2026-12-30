@@ -9,6 +9,9 @@ const INK := "273537"
 const TILE := .006
 # Reposition the existing local light towards the working side. No additional lights.
 const LIGHTS := {"books":"fff3d6", "craft":"ffcb8b", "produce":"e8f7ff"}
+const CABINETS := [-1.75,-.56,.56,1.75]
+const CRATES := [-1.75,-1.108,-.554,0.,.554,1.108,1.75]
+const JOINTS := {"books":CABINETS,"craft":CABINETS,"produce":CRATES}
 var stock := Stock.new()
 
 func build(k, trade: String, layout: int) -> void:
@@ -82,7 +85,7 @@ func _bookshop(f,k,layout: int) -> void:
                     stock.fill(k,good,Vector3(x-.265+.53*col,y,.046),Vector2(.51,.31),
                         {"turn":-90 if cover else 0,"size":size,"i":slot,"deep":1,
                         "loose_turn":0.,"gap":.002,"lack":.0,"loose":.001})
-        f.box(Vector3(x,2.32,.26),Vector3(1.07,.144,.054),"583731","wood")
+        f.box(Vector3(x,2.321,.26),Vector3(1.075,.155,.054),"583731","wood")
         k.label(Vector3(x,2.32,.292),"TREK MAPS" if maps else "NEPAL" if bay == 0 else "FICTION",.078,"ffe2a1")
         f.box(Vector3(x,2.388,.332),Vector3(1.01,.016,.043),LIGHTS.books,"light")
 
@@ -150,15 +153,17 @@ func _greens(f,k,layout: int) -> void:
     var tarp: String = ["316b93","24766c","385978"][layout]
     for lane in 6:
         var x := (lane-2.5)*.554
-        var scale := lane == (5 if layout == 1 else 0)
-        var edge := .487 if scale else 1.048 if (lane+layout)%3 else .929
+        var stand: int = [0,4,2][layout]
+        var scale := lane == stand
+        var weigh := scale or lane == stand+1
+        var edge := .487 if weigh else 1.048 if (lane+layout)%3 else .929
         for row in 2:
-            if scale and row == 1:
+            if weigh and row == 1:
                 continue
             var back := -.198 if row == 0 else .363
-            var lip := (.355 if row == 0 else edge) if not scale else edge
+            var lip := .355 if row == 0 and not weigh else edge
             var depth := lip-back
-            var y := .844 if scale else .664 if row == 0 else .305
+            var y := .844 if weigh else .664 if row == 0 else .305
             var p := Vector3(x,y,(lip+back)*.5)
             f.box(Vector3(x,(y-.014+TILE)*.5,p.z),Vector3(.548,y-.014-TILE,depth),DARK,"wood")
             f.box(p-Vector3.UP*.007,Vector3(.552,.014,depth),tarp,"fabric")
@@ -167,6 +172,9 @@ func _greens(f,k,layout: int) -> void:
                 k.box(Vector3(x+(fold-2)*.107,y-.092,lip+.012),Vector3(.012,.166,.007),"427996","fabric")
             if scale:
                 stock.put(k,"scale",p,0,layout,1.4)
+            elif weigh:
+                stock.put(k,"nanglo",p)
+                k.heap(Stock.ROUND[layout],p+Vector3.UP*.008,Vector2(.43,.43),.144,true)
             elif row == 0:
                 stock.slats(k,p,.526,.146,.53)
                 k.heap(Stock.GREENS[(lane*3+layout)%19],p+Vector3.UP*.012,Vector2(.48,.48),.24)
@@ -175,8 +183,9 @@ func _greens(f,k,layout: int) -> void:
                 k.heap(Stock.ROUND[(layout+lane)%6],p+Vector3.UP*.008,Vector2(.43,.43),.184,true)
     # Bracketed sunshade, rolled hem and lamps suspended below the canvas.
     for x in [-1.59,1.59]:
+        f.box(Vector3(x,2.142,-.32),Vector3(.067,.637,.06),INK,"metal")
         f.rod(Vector3(x,2.42,-.298),Vector3(x,2.196,1.034),.038,INK,"metal")
-        f.rod(Vector3(x,1.81,-.298),Vector3(x,2.234,.81),.03,INK,"metal")
+        f.rod(Vector3(x,1.854,-.298),Vector3(x,2.234,.81),.03,INK,"metal")
     for j in 13:
         var x := (j-6)*.26
         var c := "bb5536" if j%2 else "f0bc5a"
@@ -184,10 +193,10 @@ func _greens(f,k,layout: int) -> void:
         f.box(Vector3(x,2.134,1.036),Vector3(.26,.17,.02),c,"fabric")
     f.rod(Vector3(-1.698,2.05,1.035),Vector3(1.698,2.05,1.035),.037,tarp,"fabric")
     for x in [-.916,.916]:
-        k.rod(Vector3(x,2.3,.398),Vector3(x,2.011,.398),.013,INK,"rubber")
+        k.rod(Vector3(x,2.326,.398),Vector3(x,2.011,.398),.013,INK,"rubber")
         k.tube(Vector3(x,2.018,.398),Vector3(.21,.056,.21),INK,"metal")
         k.oval(Vector3(x,1.947,.398),Vector3(.117,.132,.117),LIGHTS.produce,"light")
-    f.box(Vector3(0,1.68,-.234),Vector3(2.68,.38,.127),"245b49","wood")
+    f.box(Vector3(0,1.68,-.26),Vector3(2.68,.38,.179),"245b49","wood")
     k.label(Vector3(0,1.68,-.163),"ताजा तरकारी",.161,"fff1c2")
 
 func _case(k, trade: String, layout: int) -> void:

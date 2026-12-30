@@ -125,7 +125,7 @@ func check_market(room: ROOM, trade: String, layout: int) -> void:
     var detail := Kit.new(parent,38.)
     Market.new().furnish(frame,detail,trade,layout)
     var supports := frame.placed()
-    var limits := AABB(Vector3(-1.76,0,-.32),Vector3(3.52,2.70,1.44))
+    var limits := AABB(Vector3(-1.76,0,-.351),Vector3(3.52,2.70,1.471))
     var signature: String = {"books":"map_folded","produce":"nanglo","craft":"bowl_sing"}[trade]
     var packed: Array[AABB] = []
     var counts := {}
@@ -158,11 +158,14 @@ func check_market(room: ROOM, trade: String, layout: int) -> void:
     check(actual == counts.get(signature,0) and actual >= 5,"Missing stock " + label)
     if trade == "produce":
         check(counts.get("scale",0) == 1 and not detail._heaps.is_empty(),"Missing weigh station or crops " + label)
-    var fronts := frame.front_depths()
-    var fine := detail.front_depths()
+    var edges: Array = Market.JOINTS[trade]
+    var fronts := frame.front_depths(edges)
+    var fine := detail.front_depths(edges)
     var near := -INF
     var far := INF
-    for i in 7:
+    for i in fronts.size():
+        var span: float = edges[i+1]-edges[i]
+        var z: float = -3.37+side*(edges[i]+span*.5)
         var depth := maxf(fronts[i],fine[i])
         near = maxf(near,depth)
         far = minf(far,depth)
@@ -171,12 +174,21 @@ func check_market(room: ROOM, trade: String, layout: int) -> void:
         var fitted := false
         for shape in room._solid.get_children():
             var size: Vector3 = shape.shape.size
-            if is_equal_approx(size.z,.5) and absf(shape.position.z+3.37-side*(i-3)*.5) < .001:
+            if is_equal_approx(size.z,span) and absf(shape.position.z-z) < .001:
                 fitted = absf(side*shape.position.x-size.x*.5-edge) < .002
                 if fitted:
                     break
         check(fitted,"Incorrect bay contact %s section %d" % [label,i])
     check(near-far > .15,"No approach recess " + label)
+    # A 64 cm corridor accommodates the 59.2 cm player across the approach.
+    # Sweep from the centre aisle to within 4 cm of the inset front.
+    if trade != "books":
+        var offset: float = [ -1.108,1.108,0. ][layout] if trade == "produce" else 0.
+        var reach := room.half_width()-.52-far-.04
+        var lane := AABB(Vector3(minf(0.,side*reach),.10,-3.37+side*offset-.32),Vector3(reach,1.9,.64))
+        for shape in room._solid.get_children():
+            var box: AABB = shape.transform * AABB(-shape.shape.size/2,shape.shape.size)
+            check(not box.intersects(lane),"Blocked inset " + label)
     check(room._lamp.position.x*side > .5 and room._lamp.light_color.is_equal_approx(Color(Market.LIGHTS[trade])), "Task lighting " + label)
     print("SHOP MARKET ",label," ",counts," projection=",far,"..",near)
     parent.free()

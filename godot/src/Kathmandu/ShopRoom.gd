@@ -346,19 +346,20 @@ func _workstation(side: int, x: float) -> void:
         pane.position = centre + Basis(Vector3.UP,yaw)*Vector3((_layout-1)*.205,.59+h*.5,.696)
         pane.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
         _fittings.add_child(pane)
-    # Follow the usable edge of a refrigerated case, bench or chair. Recesses
-    # either side of the main working position stay open to the shopper.
-    var depths := work.front_depths()
+    # Align contact to the working edge, including the recessed weigh point.
+    var edges: Array = Market.JOINTS.get(_trade,Kit.SECTIONS)
+    var depths := work.front_depths(edges)
     if frame:
-        var supports := frame.front_depths()
+        var supports := frame.front_depths(edges)
         for i in depths.size():
             depths[i] = maxf(depths[i],supports[i])
         frame.flush()
     for i in depths.size():
-        var z := -3.37+side*(i-3)*.5
+        var span: float = edges[i+1]-edges[i]
+        var z: float = -3.37+side*(edges[i]+span*.5)
         var d := depths[i]+.30
         if d > .10:
-            _block(Vector3(x+side*(.30-d*.5),.895,z),Vector3(d,1.79,.5))
+            _block(Vector3(x+side*(.30-d*.5),.895,z),Vector3(d,1.79,span))
     work.flush()
 
 func _seating(k: Kit) -> void:
