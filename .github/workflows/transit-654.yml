@@ -1,4 +1,4 @@
-name: Kathmandu transit • Final Local and Tempo
+name: Kathmandu transit • Locate Local lamp misses
 on:
   push:
     branches: ['test/654-transit-837a3ed']
@@ -18,6 +18,13 @@ jobs:
         with:
           persist-credentials: false
           ref: a96059d33fd99ec104ba03b14d9e9e4d4610daea
+          sparse-checkout: |
+            /godot/vehicles/
+            /godot/shaders/
+            /godot/tools/fleet/
+            godot/tools/check_fleet.gd
+            godot/project.godot
+          sparse-checkout-cone-mode: false
       - name: Check official editor and stage only the fleet test resources
         run: |
           $url = 'https://github.com/godotengine/godot/releases/download/4.8-stable'
@@ -50,186 +57,92 @@ jobs:
           git rev-parse HEAD
 
 
-      - name: Check the shipped GLBs, seating, load support and rear opening
+      - name: Inspect the missed lamp rays against each reflector
         run: |
           $bay = "$env:RUNNER_TEMP\bay"
+          @'
+          extends SceneTree
+          
+          func _initialize() -> void:
+              for delta in [Vector3.ZERO,Vector3(0,0,.008),Vector3(0,0,.016),Vector3(0,0,.023),Vector3(0,0,.032),Vector3(0,0,.042),Vector3(-.014,0,0),Vector3(-.024,0,0),Vector3(-.020,0,.010),Vector3(-.028,0,.02),Vector3(-.022,0,.027),Vector3(-.026,0,.036)]:
+                  check_lamps("Local", delta)
+              quit(0)
+          
+          func check_lamps(name: String,delta: Vector3) -> void:
+              var root := (load("res://vehicles/" + name + ".glb") as PackedScene).instantiate()
+              for part: MeshInstance3D in root.find_children("*Glass", "MeshInstance3D", true, false):
+                  var behind := "Body" if part.name == &"Glass" else str(part.name).trim_suffix("Glass")
+                  var body := root.find_child(behind, true, false) as MeshInstance3D
+                  if body == null:
+                      continue # The windscreen, a pane on its own.
+                  var ba := body.mesh.surface_get_arrays(0)
+                  var pos: PackedVector3Array = ba[Mesh.ARRAY_VERTEX]
+                  var typ: PackedVector2Array = ba[Mesh.ARRAY_TEX_UV2]
+                  var count := [0,0]
+                  for j in pos.size():
+                      var p := pos[j]
+                      if p.z > -2.09 or p.y > .86 or p.y < .67 or absf(p.x) < .45:
+                          continue
+                      var loc := Vector3(absf(p.x),p.y,p.z)
+                      for idx in 2:
+                          var angle := 9 if idx == 0 else 26
+                          var center := Vector3(.575,.763,-2.222) if idx == 0 else Vector3(.734,.776,-2.157)
+                          var q := (loc - center).rotated(Vector3.UP,deg_to_rad(angle))
+                          var rad := Vector2(q.x/.106,q.y/.08) if idx == 0 else Vector2(q.x/.042,q.y/.066)
+                          if rad.length() > 1.001: continue
+                          var dz := q.z - (.08 if idx == 0 else .02) * (1. - rad.length_squared())
+                          if (dz >= -.0002 and dz < .0032) or (roundi(typ[j].x) == 8 and idx == 0):
+                              count[idx] += 1
+                              pos[j] += Vector3(0,0,delta.z) if idx == 0 else Vector3(delta.x * signf(p.x),0,0)
+                  ba[Mesh.ARRAY_VERTEX] = pos
+                  var m := ArrayMesh.new()
+                  m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,ba)
+                  var solid := m.generate_triangle_mesh()
+                  var lost_by := [0.,0.,0.]
+                  var why := [0.,0.,0.]
+                  var data := part.mesh.surface_get_arrays(0)
+                  var points: PackedVector3Array = data[Mesh.ARRAY_VERTEX]
+                  var normals: PackedVector3Array = data[Mesh.ARRAY_NORMAL]
+                  var made: PackedVector2Array = data[Mesh.ARRAY_TEX_UV2]
+                  var index: PackedInt32Array = data[Mesh.ARRAY_INDEX]
+                  var seen := 0.0
+                  var lost := 0.0
+                  var worst := 0.0
+                  var where := Vector3.ZERO
+                  for i in range(0, index.size(), 3):
+                      if roundi(made[index[i]].x) != 1:
+                          continue
+                      var a := points[index[i]]
+                      var b := points[index[i + 1]]
+                      var c := points[index[i + 2]]
+                      var area := (b - a).cross(c - a).length()
+                      var way := -(normals[index[i]] + normals[index[i + 1]] + normals[index[i + 2]]).normalized()
+                      var aside := way.cross(Vector3.UP).normalized()
+                      var over := aside.cross(way)
+                      var from := (a + b + c) / 3
+                      var out := 0
+                      for turn: float in [-.9, -.45, 0., .45, .9]:
+                          for tilt: float in [-.7, 0., .4]:
+                              var look := (way + aside * turn + over * tilt).normalized()
+                              var hit := solid.intersect_ray(from, look)
+                              # The back of a panel isn't drawn.
+                              if hit.is_empty() or from.distance_to(hit.position) > .3 or look.dot(hit.normal) > 0:
+                                  out += 1
+                                  lost_by[0 if absf(from.x)<.68 else 1 if absf(from.x)<.735 else 2] += area
+                                  why[0 if hit.is_empty() else 1 if from.distance_to(hit.position)>.3 else 2] += area
+                      seen += area * 15
+                      lost += area * out
+                      if area * out > worst:
+                          worst = area * out
+                          where = from
+                  if seen > 0:
+                      print("SAMPLE ",delta," count ",count," lost ",100*lost/seen," worst ",where," inner+outer+side ",lost_by," empty+long+back ",why)
+              root.free()
+          
+          
+          '@ | Set-Content "$bay\probe.gd"
           & $env:GODOT --headless --path $bay --import
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          & $env:GODOT --headless --path $bay --script res://tools/check_fleet.gd
+          & $env:GODOT --headless --path $bay --script res://probe.gd
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           Write-Host "TRANSIT CHECKED a96059d33fd99ec104ba03b14d9e9e4d4610daea"
-  motion:
-    if: github.event.repository.private == false
-    runs-on: windows-2025
-    timeout-minutes: 31
-    defaults:
-      run:
-        shell: pwsh
-        working-directory: godot
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          ref: a96059d33fd99ec104ba03b14d9e9e4d4610daea
-          persist-credentials: false
-          fetch-depth: 4
-      - uses: actions/setup-dotnet@v6
-        with:
-          dotnet-version: "10.0.x"
-
-      - name: Verify and install Godot for Windows
-        run: |
-          $release = '4.8-stable'
-          $url = "https://github.com/godotengine/godot/releases/download/$release"
-          $archive = "Godot_v${release}_mono_win64.zip"
-          $zip = Join-Path $env:RUNNER_TEMP $archive
-          $sums = Join-Path $env:RUNNER_TEMP SHA512-SUMS.txt
-          Invoke-WebRequest "$url/SHA512-SUMS.txt" -OutFile $sums -MaximumRetryCount 3
-          Invoke-WebRequest "$url/$archive" -OutFile $zip -MaximumRetryCount 3
-          $hash = (Get-FileHash $zip -Algorithm SHA512).Hash
-          $pattern = '^' + $hash + '\s+\*?' + [regex]::Escape($archive) + '$'
-          if (!(Select-String -Quiet -Path $sums -Pattern $pattern)) { throw 'Editor checksum mismatch' }
-          $dir = Join-Path $env:RUNNER_TEMP editor
-          Expand-Archive -Path $zip -DestinationPath $dir
-          $editors = @(Get-ChildItem $dir -Recurse -Filter '*_console.exe')
-          if ($editors.Count -ne 1) { throw 'Expected one Godot console executable' }
-          "GODOT=$($editors[0].FullName)" >> $env:GITHUB_ENV
-          git rev-parse HEAD
-
-
-      - name: Locate the unchanged resources from the parent import
-        shell: bash
-        id: seed
-        run: |
-          sum=$(git ls-tree -r 837a3ed50028f8b16b1598be48d22a6c9271c31a -- . | awk -F '\t' '
-            { split($1, row, " "); sum[$2] = row[1]" "row[3]" 0" }
-            END { for (f in sum) if (f ~ /\.(import|bin)$/ || (f ".import") in sum || f == "project.godot") print sum[f], f }
-          ' | LC_ALL=C sort | sha256sum)
-          echo "key=godot-import-4.8-stable-${sum::16}" >> "$GITHUB_OUTPUT"
-      - uses: actions/cache/restore@v6
-        with:
-          path: godot/.godot/imported
-          key: ${{ steps.seed.outputs.key }}
-          enableCrossOsArchive: true
-      - name: Add the disposable transit lab camera
-        run: |
-          Get-ChildItem .godot/imported -Filter "*.glb-*" -ErrorAction SilentlyContinue | Where-Object { $_.Name -match "^(Local|Tempo)\.glb-" } | Remove-Item
-          & $env:GODOT --headless --path . --import
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          $file = 'tools/FleetLab.cs'
-          $code = Get-Content $file -Raw
-          $marker = 'foreach (var step in OS.GetEnvironment("EVEREST_LAB_DO")'
-          if (!$code.Contains($marker)) { throw 'Lab interface changed' }
-          $code.Replace($marker, "await TransitMotion(grade); $marker") | Set-Content $file
-          @'
-          
-          // Hosted fleet lab only. Script a short left arc and brake on the real Gate-Bridge
-          // grade. The motion, contact, shell, lamps and occupants are the game's own.
-          public partial class FleetLab
-          {
-              private async System.Threading.Tasks.Task TransitMotion(RoadGrade grade)
-              {
-                  await Do(["row", "Local,Tempo", "4"]);
-                  var people = _people ?? throw new InvalidOperationException("No cast");
-                  var sun = GetChildren().OfType<DirectionalLight3D>().Single();
-                  var sky = GetChildren().OfType<WorldEnvironment>().Single().Environment;
-                  var lane = Streets.Gate.DirectionTo(Streets.Bridge);
-                  var right = lane.Cross(Vector3.Up);
-                  var start = Streets.Gate + lane * 30 - right * 2.3f;
-                  const float dt = 1f / 60;
-                  foreach (var car in _cars)
-                  foreach (var (weather, rain, light) in new[] { ("day", 0f, 1f), ("night", 0f, .09f), ("rain", 1f, .51f) })
-                  {
-                      foreach (var other in _cars) {
-                          other.Body.Visible = other == car;
-                          if (other != car) other.Body.Position = Vector3.Up * 60;
-                      }
-                      car.Body.PhysicsInterpolationMode = Node.PhysicsInterpolationModeEnum.Off;
-                      var kind = car.Kind;
-                      // A new TrafficMotion samples the current mounts. Reset the previous pass first.
-                      for (int j = 0; j < car.Wheels.Length; j++)
-                      {
-                          var mount = kind.Hubs[j];
-                          car.Wheels[j].Transform = new(FleetKind.Facing(mount), mount);
-                      }
-                      var run = new TrafficMotion(car);
-                      bool dipped = light < .45f || rain > .32f;
-                      _fleet.Weather(rain, light, dipped);
-                      sun.LightEnergy = 1.7f * light * (1 - .65f * rain);
-                      sky.BackgroundEnergyMultiplier = light;
-                      sky.AmbientLightEnergy = .60f + .20f * light;
-                      RenderingServer.GlobalShaderParameterSet("Wetness", rain);
-                      RenderingServer.GlobalShaderParameterSet("city_weather", new Vector4(rain, rain * .7f, 0, 0));
-                      RenderingServer.GlobalShaderParameterSet("city_rain_eye", new Vector2(start.X, start.Z));
-                      float travel = 0, pitch = 0, roll = 0, steer = 0, contact = 0;
-                      var spin = new float[car.Wheels.Length];
-                      var prior = new Vector3[spin.Length];
-                      bool braked = false;
-                      for (int i = 0; i <= 54; i++)
-                      {
-                          float speed = 4 - Math.Max(0, i - 27) * dt * 5;
-                          if (i > 0) travel += speed * dt;
-                          float yaw = travel / 15;
-                          var rear = start + lane * (15 * MathF.Sin(yaw)) - right * (15 * (1 - MathF.Cos(yaw)));
-                          var front = rear + lane.Rotated(Vector3.Up, yaw) * kind.Wheelbase;
-                          var pose = grade.AxlePose(front, rear, kind.Track).TranslatedLocal(Vector3.Forward * kind.Middle);
-                          car.Body.Transform = pose;
-                          run.Step(pose, speed, i == 0 ? 0 : dt, true, grade);
-                          if (i == 0) continue;
-                          bool back = i > 27;
-                          float d = kind.Name == "Local" ? 4.35f : 3.55f;
-                          _view.Position = pose.Origin - right * d + lane * (back ? -d : d);
-                          _view.Position = _view.Position with { Y = grade.Height(_view.Position) + 1.55f };
-                          _view.LookAt(pose * new Vector3(0, kind.Tall * .51f, kind.Centre));
-                          _view.Fov = 37;
-                          car.Update(_view.Position.DistanceSquaredTo(pose.Origin), run.Braking, run.TurnSignal, dipped, travel);
-                          _fleet.Lights.Add(kind, pose, grade, run.Braking);
-                          _fleet.FlushProxies();
-                          people.Step(dt, _view);
-                          if (people.Seen < 2 || car.Level != 0 || !car.Shell.Visible) throw new InvalidOperationException("Missing riders or shell");
-                          braked |= run.Braking;
-                          pitch = Math.Max(pitch, Math.Abs(car.Shell.Rotation.X));
-                          roll = Math.Max(roll, Math.Abs(car.Shell.Rotation.Z));
-                          steer = Math.Max(steer, Math.Abs(car.Wheels[0].Basis.X.Z));
-                          for (int j = 0; j < spin.Length; j++)
-                          {
-                              var wheel = car.Wheels[j];
-                              if (!wheel.Visible) throw new InvalidOperationException("Missing wheel");
-                              if (i > 1) spin[j] += prior[j].AngleTo(wheel.Basis.Y);
-                              prior[j] = wheel.Basis.Y;
-                              var patch = wheel.GlobalPosition - pose.Basis.Y * kind.Radius;
-                              contact = Math.Max(contact, Math.Abs(patch.Y - grade.Height(patch)));
-                          }
-                          if ((i - 1) % 27 is not (0 or 7 or 12 or 13 or 14 or 26)) continue;
-                          await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
-                          using var shot = GetViewport().GetTexture().GetImage();
-                          string name = $"{kind.Name}-{weather}-{(back ? "rear" : "front")}-{i:D2}";
-                          if (shot.SaveJpg(Path.Combine(_folder, name + ".jpg"), .94f) != Error.Ok) throw new IOException(name);
-                          GD.Print($"TRANSIT {name} pos={pose.Origin:F3} eye={_view.Position:F3} speed={speed:F2} brake={run.Braking} seen={people.Seen}");
-                      }
-                      float moved = (car.Body.Position - start).Dot(lane) - kind.Wheelbase * .5f;
-                      string result = $"{kind.Name} {weather} moved={moved:F3}m minSpin={spin.Min():F3}rad steerSin={steer:F4} pitch={pitch:F5} roll={roll:F5} contact={contact * 1000:F4}mm people={people.Seen} brake={braked}";
-                      if (!(moved > 2.5f && spin.Min() > 7 && steer > .08f && pitch > .001f && roll > .001f && contact < .00025f && braked))
-                          throw new InvalidOperationException(result);
-                      GD.Print("TRANSIT PASS " + result);
-                  }
-              }
-          }
-          '@ | Add-Content $file
-          dotnet build Everest.csproj -c Debug --nologo -warnaserror -p:CheckBazaar=true
-      - name: Ride the grade in three conditions
-        timeout-minutes: 15
-        run: |
-          $env:EVEREST_LAB = (New-Item -ItemType Directory "$env:RUNNER_TEMP\motion").FullName
-          $env:EVEREST_LAB_DO = ''
-          & $env:GODOT --path . --windowed --resolution 1152x648 --rendering-method mobile --rendering-driver d3d12 --audio-driver Dummy --fixed-fps 60 res://tools/fleet-lab.tscn 2>&1 | Tee-Object -FilePath "$env:RUNNER_TEMP\motion.log"
-          $rc = $LASTEXITCODE
-          $lines = Get-Content "$env:RUNNER_TEMP\motion.log"
-          Write-Host "TRANSIT EXIT $rc"
-          if ($rc -or ($lines -match '^((SCRIPT|SHADER) )?ERROR:|^LAB failed') -or ($lines -cnotcontains 'LAB done') -or @($lines -match '^TRANSIT PASS ').Count -ne 6 -or @(Get-ChildItem "$env:EVEREST_LAB\*.jpg").Count -ne 72) { throw 'Incomplete transit pass' }
-      - uses: actions/upload-artifact@v7
-        if: always()
-        with:
-          name: transit-motion
-          path: ${{ runner.temp }}/motion/*.jpg
-          retention-days: 3
-          if-no-files-found: warn
