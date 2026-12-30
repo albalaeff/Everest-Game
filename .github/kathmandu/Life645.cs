@@ -229,6 +229,9 @@ public partial class City
         }
         if (distant == 0) throw new InvalidOperationException("No distant Thamel shops exercised");
         GD.Print($"LIFE stocked {distant} exposed fronts from 50 to 74 m");
+        // A turn on foot is independent of the suitcase's slower towing arc.
+        Trip.Stow();
+        if (rendered) _valley.CheckStreetEdges();
         var at = Lawn();
         var person = _life.Extra(at, at, Mathf.Pi);
         object? first = null;
@@ -318,6 +321,24 @@ public partial class City
             q.Id == p.Id && q.Metres > p.Metres + 4 && q.Visits == 1 && q.Supported));
         GD.Print($"LIFE Thamel repeat walkers={restarted} of {late.Length} after 75 seconds");
         if (restarted < 4) throw new InvalidOperationException("Thamel stopped between appointments");
+    }
+}
+
+internal sealed partial class Valley
+{
+    internal void CheckStreetEdges()
+    {
+        int count = 0;
+        foreach (var node in _root.GetChildren().OfType<MultiMeshInstance3D>())
+        {
+            if (node.MaterialOverride != _m.Surface || !node.Multimesh.UseCustomData || node.VisibilityRangeEnd == 0) continue;
+            float radius = node.Multimesh.GetAabb().Size.Length() * .5f;
+            if (node.VisibilityRangeEnd - radius < 35.99f)
+                throw new InvalidOperationException($"Street detail drops inside 36 m at {node.Name}");
+            count++;
+        }
+        if (count == 0) throw new InvalidOperationException("No street batches exercised");
+        GD.Print($"LIFE street batch edges protected={count}");
     }
 }
 
