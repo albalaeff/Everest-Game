@@ -229,8 +229,9 @@ public partial class City
             await frames(18);
             if (render != null)
             {
-                await InspectTraveller(render);
-                await frames(3);
+                await InspectTraveller(render, Press);
+                ReturnToArrivals();
+                await frames(18);
             }
             float left = 1, right = 0, path = 1, walk = 0, run = 0, motion = 0;
             _traveller.CheckOutfit();
@@ -305,8 +306,8 @@ public partial class City
     }
 
     // The regular follow camera only sees the back. Inspect the same posed
-    // passenger at arrivals without changing their stance or the player's lens.
-    private async Task InspectTraveller(Action<string, Image> render)
+    // passenger at arrivals and on a short separate walk with a closer lens.
+    private async Task InspectTraveller(Action<string, Image> render, Action<Key, bool> press)
     {
         var view = new Camera3D { Far = _camera.Far };
         bool hud = _hud.Visible;
@@ -337,6 +338,20 @@ public partial class City
             _traveller.StartBlinkCheck();
             for (int i = 0; i < 9; i++)
                 await Shot($"traveller-lids-{i}", new(.015f, 1.68f, -.56f), 1.67f, 19);
+
+            // Follow the rear pleats, hem and swinging sleeves through a start
+            // and a stop. Restore the approach mark before the regular walk.
+            try
+            {
+                for (int i = 0; i < 24; i++)
+                {
+                    if (i == 2) press(Key.W, true);
+                    if (i == 14) press(Key.W, false);
+                    floor = _traveller.BodyCentre - Vector3.Up * .97f;
+                    await Shot($"traveller-drape-{i:D2}", new(.42f, 1.32f, 1.38f), 1.15f, 39);
+                }
+            }
+            finally { press(Key.W, false); }
         }
         finally
         {
@@ -407,7 +422,20 @@ internal sealed partial class Traveller
 
     internal void StartBlinkCheck() => _lidTime = -.05f;
 
-    internal float HemTravel => Mathf.Max(_leftPanels.Excursion, _rightPanels.Excursion);
+    internal float CoatInCabin => _canvas.GetShaderParameter("in_cabin").AsSingle();
+
+    internal float HemTravel
+    {
+        get
+        {
+            float Edge(string uniform)
+            {
+                var strip = _canvas.GetShaderParameter(uniform).AsVector4();
+                return new Vector2(strip.Z, strip.W).Length();
+            }
+            return Mathf.Max(Edge("hem_l"), Edge("hem_r"));
+        }
+    }
 
     // The second set of texture coordinates aliases the first two floats of
     // each bind position. Check Godot's actual import, including split seams.

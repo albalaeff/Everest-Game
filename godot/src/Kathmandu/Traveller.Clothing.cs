@@ -22,7 +22,13 @@ internal sealed partial class Traveller
             _hem = _arm = _leg = default;
         }
 
-        internal float Excursion => _hem.Edge.Length();
+        internal void Pin(ShaderMaterial canvas)
+        {
+            Reset();
+            canvas.SetShaderParameter(_waist, Vector4.Zero);
+            canvas.SetShaderParameter(_sleeve, Vector4.Zero);
+            canvas.SetShaderParameter(_trouser, Vector4.Zero);
+        }
 
         internal void Follow(Traveller player, Limb side, float dt, Plan wind, float wet, float room, float grip)
         {
@@ -81,15 +87,15 @@ internal sealed partial class Traveller
             Bend(l.Hip, l.Knee), Bend(r.Hip, r.Knee)));
     }
 
-    // Compress the coat against the seat throughout the door handoff, even
-    // if a save or a cut brought the passenger straight to the wheel.
-    private void SeatClothing()
+    // The door animation samples both ends before playing. Always apply its
+    // current seat weight, including the return to the first outside pose.
+    private void SeatClothing(float sit)
     {
+        _canvas.SetShaderParameter("in_cabin", sit);
         if (_seated) return;
         _seated = true;
-        _canvas.SetShaderParameter("in_cabin", 1f);
-        _leftPanels.Reset();
-        _rightPanels.Reset();
+        _leftPanels.Pin(_canvas);
+        _rightPanels.Pin(_canvas);
         _travelSpeed = default;
     }
 

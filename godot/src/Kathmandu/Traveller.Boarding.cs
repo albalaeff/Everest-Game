@@ -53,7 +53,7 @@ internal sealed partial class Traveller
     /// <summary>One frame of getting in or out. At either end it is what <see cref="Walk"/> and <see cref="Drive"/> show.</summary>
     internal void Board(ExpeditionCar car, Boarding.Pose pose)
     {
-        SeatClothing();
+        SeatClothing(pose.Sit);
         _walking = false;
         _root.Visible = true;
         _run = _blend = 0;

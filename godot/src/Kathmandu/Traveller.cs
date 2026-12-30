@@ -350,7 +350,7 @@ internal sealed partial class Traveller
 
     internal void Drive(ExpeditionCar car)
     {
-        SeatClothing();
+        SeatClothing(1);
         _walking = false;
         _root.Visible = true;
         _run = _blend = 0;
