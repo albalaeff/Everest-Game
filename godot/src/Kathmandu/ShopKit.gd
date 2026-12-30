@@ -184,11 +184,13 @@ func label(p: Vector3, caption: String, size: float, colour: String, yaw := 0.0)
     _parent.add_child(text)
     return text
 
-# Seven half-metre slices of a work bay, measured before its batches are flushed.
-# Ignore shades and beams high enough to pass underneath.
-func front_depths() -> PackedFloat32Array:
+# Default half-metre sections. Where a bay has a recess, use the actual
+# cabinet joints so an adjacent plinth cannot block the approach.
+const SECTIONS := [-1.75,-1.25,-.75,-.25,.25,.75,1.25,1.75]
+
+func front_depths(edges: Array = SECTIONS) -> PackedFloat32Array:
     var result := PackedFloat32Array()
-    result.resize(7)
+    result.resize(edges.size()-1)
     result.fill(-.30)
     var local := _frame.affine_inverse()
     var unit := AABB(Vector3(-.5,-.5,-.5),Vector3.ONE)
@@ -202,9 +204,8 @@ func front_depths() -> PackedFloat32Array:
     for box_ in boxes:
         if box_.position.y > 1.80:
             continue
-        for i in 7:
-            var left := i*.5-1.75
-            if box_.end.x > left and box_.position.x < left+.5:
+        for i in result.size():
+            if box_.end.x > edges[i] and box_.position.x < edges[i+1]:
                 result[i] = maxf(result[i],box_.end.z)
     return result
 
