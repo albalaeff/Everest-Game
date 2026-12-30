@@ -24,12 +24,12 @@ internal sealed partial class StreetLife
         _signals609 >= 2 && _creep609 < .01f && _wait609 < 5.62;
 
     // Detect a real loss of the active target before even the shortest scheduled look can end.
-    private Vector3? _breakAt609;
+    private Vector3? _lastWatch609, _breakAt609;
     private bool _rearmed609;
     internal bool Watching609 => _taxiWindow.HasValue;
     internal bool Interrupted609 => _breakAt609.HasValue && !_rearmed609 && _safe609 && _rank609;
     internal bool WalkedOn609 => _breakAt609 is { } at && _curbWalker is { } p &&
-        p.Body.Visible && p.Body.GlobalPosition.Z < at.Z - .70f && p.Going.Length() > .2f;
+        p.Body.Visible && p.Body.GlobalPosition.Z < at.Z - .70f && p.Going.Z < -.2f;
 
     internal int Samples609 { get; private set; }
     internal int Phase609 => _rankTaxi?.Get("_phase").AsInt32() ?? -1;
@@ -114,12 +114,16 @@ internal sealed partial class StreetLife
             _look609++;
             if (_breakAt609.HasValue) _rearmed609 = true;
         }
-        else if (phase == 2 && _look609 is > 0 and < 60 && !_breakAt609.HasValue &&
-            w.Body.Visible && w.Back && viewer.DistanceTo(w.Body.GlobalPosition) < 2.5f)
+        // advance() sees the walker before Act moves them. A cancellation after
+        // the minimum dwell also starts departure on that same physics tick.
+        else if (_lastWatch609 is { } priorWalker && !Watching609 && phase is 2 or 3 &&
+            _look609 is > 0 and < 60 && look >= 1 && !_breakAt609.HasValue &&
+            w.Body.Visible && w.Back && viewer.DistanceTo(priorWalker) < 2.5f)
         {
-            _breakAt609 = w.Body.GlobalPosition;
-            GD.Print($"KTM609 INTERRUPT gap={viewer.DistanceTo(w.Body.GlobalPosition):F3} lookTicks={_look609} walker={_breakAt609}");
+            _breakAt609 = priorWalker;
+            GD.Print($"KTM609 INTERRUPT phase={phase} gap={viewer.DistanceTo(priorWalker):F3} lookTicks={_look609} walker={priorWalker}");
         }
+        _lastWatch609 = phase == 2 && Watching609 ? w.Body.GlobalPosition : null;
         if (_lastWheels609 is { } prior && (phase is 1 or 3))
             _turn609 += visual.Wheels.Select((wheel, i) => wheel.Basis.Y.AngleTo(prior[i].Y)).Min();
         _lastWheels609 = visual.Wheels.Select(wheel => wheel.Basis).ToArray();
