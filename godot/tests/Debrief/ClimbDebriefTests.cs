@@ -279,10 +279,10 @@ public class ClimbDebriefTests
     }
 
     [Theory]
-    [InlineData("en", true, "You were carried down with")]
-    [InlineData("ru", true, "Тебя снесли вниз")]
-    [InlineData("en", false, "Injuries from this climb")]
-    [InlineData("ru", false, "Травмы за это восхождение")]
+    [InlineData("en", true, "You were carried down with a broken leg. The climb ends here.")]
+    [InlineData("ru", true, "Тебя снесли вниз. Травмы за это восхождение: перелом ноги. Восхождение закончилось.")]
+    [InlineData("en", false, "Injuries from this climb: a broken leg.")]
+    [InlineData("ru", false, "Травмы за это восхождение: перелом ноги.")]
     public void ItReportsTheRecordedInjuriesWhenThereWasNoUnropedFall(string language, bool evacuated, string words)
     {
         var debrief = new ClimbDebrief(Words.In(Language.Of(language)!), 6);
@@ -292,9 +292,7 @@ public class ClimbDebriefTests
 
         Assert.Equal(evacuated ? "verdict.evacuated" : "verdict.hurt", said.Verdict.Key);
         Assert.Equal(evacuated ? Tone.Bad : Tone.Warn, said.Verdict.Tone);
-        Assert.Contains(words, said.Verdict.Text);
-        Assert.DoesNotContain("0 m", said.Verdict.Text);
-        Assert.DoesNotContain("0 м", said.Verdict.Text);
+        Assert.Equal(words, said.Verdict.Text);
     }
 
     [Fact]
