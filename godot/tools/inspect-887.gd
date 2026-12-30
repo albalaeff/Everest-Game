@@ -45,9 +45,9 @@ func run():
         n += 1
     room.free()
     for trade in ["kirana", "craft", "pharmacy", "tea", "mobile", "trek", "butcher"]:
-        var anchor := trade in ["kirana","trek"]
-        var side := 1 if trade == "kirana" else -1
-        var x := 3.98 if anchor else 2.18
+        var anchor: bool = trade in ["kirana","trek"]
+        var side: int = 1 if trade == "kirana" else -1
+        var x: float = 3.98 if anchor else 2.18
         room = Room.new()
         room.build(trade,0,9. if anchor else 5.4,anchor)
         root.add_child(room)
