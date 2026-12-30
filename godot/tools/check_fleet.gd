@@ -122,6 +122,8 @@ func check_transit(name: String) -> void:
     check(seats.size() == (11 if local else 8), name + " seats")
     for level in ["Distance", "Proxy"]:
         var part := root.find_child(level, true, false) as MeshInstance3D
+        if level == "Proxy":
+            check(part.mesh.get_faces().size() <= 900 * 3, name + " transit silhouette budget")
         var mesh := part.mesh.generate_triangle_mesh()
         if local:
             check(part.mesh.get_aabb().end.y > 2.12, level + " lost the roof load")
@@ -178,7 +180,9 @@ func check_lamps(name: String) -> void:
                 where = from
         if seen > 0:
             print("%-8s %-10s %.1f %% of the looks into its lamps go through them" % [name, part.name, 100 * lost / seen])
-            check(lost < .03 * seen, "%s: you can see through a lamp near %s" % [name, where])
+            # Guard the corner divider and the two round lamps on these clear covers.
+            var limit := .001 if name in ["Local", "Tempo"] else .03
+            check(lost < limit * seen, "%s: you can see through a lamp near %s" % [name, where])
     root.free()
 
 func places(name: String, prefix: String) -> Array[Vector3]:

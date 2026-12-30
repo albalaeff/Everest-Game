@@ -26,8 +26,8 @@ The fleet follows what is sold and what is seen there. Looked at in December 202
 | Crest | Hyundai Creta, the compact SUV | 4.2% | 101,103 / 8,090 / 891 |
 | Volt | BYD Atto and Dolphin, electric | 2.6% | 93,852 / 8,106 / 795 |
 | Ridge | Mahindra Scorpio, the jeep | 3.8% | 107,390 / 8,158 / 889 |
-| Local | Toyota HiAce microbus | 4.4% | 122,334 / 8,149 / 899 |
-| Tempo | Safa tempo | 1.8% | 62,546 / 7,995 / 894 |
+| Local | Toyota HiAce microbus | 4.4% | 122,550 / 8,149 / 899 |
+| Tempo | Safa tempo | 1.8% | 62,546 / 7,991 / 898 |
 | Bus | Tata and Ashok Leyland city bus | 2.6%, wide roads only | 119,144 / 12,007 / 820 |
 | Freight | Tata lorry | 2.1%, wide roads only, not in the rush | 96,353 / 12,197 / 739 |
 | Moto | Pulsar and Shine commuters | 34% | 34,834 / 4,333 / 493 |
