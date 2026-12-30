@@ -83,9 +83,17 @@ jobs:
           python3 - <<'PY'
           from pathlib import Path
           source = Path('tools/check-kathmandu-grade.gd').read_text()
-          line = '        await shop_walk(3, "KTM2:13")'
+          line = '            await cross_bridge(GAUSHALA, BRIDGE)'
           assert source.count(line) == 1
           extra = """
+              # Keep the existing traffic and weather timeline independent of the added shopping time.
+              if not failures:
+                  if not await open_grade_city():
+                      quit(1)
+                      return
+                  key(KEY_F8,true)
+                  key(KEY_F8,false)
+                  check_storefronts()
               for door in range(42,57):
                   if failures:
                       break
