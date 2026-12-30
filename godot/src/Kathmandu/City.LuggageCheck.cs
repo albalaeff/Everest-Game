@@ -266,7 +266,7 @@ public partial class City
                 $"knee={pass[0]:F1}/{pass[1]:F1} width={spread:F3} loaded-error={error:F4}");
             for (int leg = 0; leg < 2; leg++)
             {
-                verify(strike[leg] > .009f && roll[leg] > .022f, $"{name} shoe {leg} rolls heel to toe under load");
+                verify(strike[leg] > .018f && roll[leg] > .022f, $"{name} shoe {leg} rolls heel to toe under load");
                 verify(pass[leg] is > 25 and < 85, $"{name} knee {leg} folds during recovery");
             }
             verify(error < .01f && spread < .32f, $"{name} supported walk without a wide split");
