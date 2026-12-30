@@ -86,7 +86,7 @@ internal sealed partial class Valley
         bool open = busy ? _detail.Next(7) != 0 : _detail.Next(4) == 0;
         bool market = old && AsonMarket.TryDraw(_m, w, angle, at);
         if (market) open = false;
-        bool store = open && old && OpenStore(p, w, depth, angle, busy, at);
+        bool store = open && old && OpenStore(p, w, depth, angle, at);
         if (store) slot = Stores[^1].Call("sign_slot").AsInt32();
         else if (market) slot = 37;
         else if (busy) slot = NearbyTrade(at(0, 0, 0) with { Y = 0 }, slot, area);

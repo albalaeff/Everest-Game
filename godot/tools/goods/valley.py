@@ -1,17 +1,22 @@
-"""Kathmandu Valley shop stock. Run python valley.py ../../goods/ValleyGoods.glb in this directory."""
+"""Kathmandu Valley shop stock. Run python valley.py ../../goods/ValleyGoods.glb here."""
 
 import sys
 
 import numpy as np
-from form import Good, fbm, rgb, soften
-
 from bake import model, write
+from form import Good, fbm, rgb, soften
 
 BRONZE = "e4b768"
 CLAY = "b46141"
 IVORY = "f5e6c2"
 JADE = "245c56"
 INK = "34251f"
+
+
+class ValleyGood(Good):
+    """These profiles already specify their final close-up resolution."""
+
+    refine = False
 
 
 def turn(g, points, colour, stuff, **kw):
@@ -28,7 +33,7 @@ def bead(g, radius, height, thick, colour, stuff="brass", waves=0):
 
 
 def ghaito():
-    g = Good("ghaito")
+    g = ValleyGood("ghaito")
     turn(
         g,
         [
@@ -69,7 +74,7 @@ def ghaito():
 
 
 def thimi():
-    g = Good("thimi")
+    g = ValleyGood("thimi")
     turn(
         g,
         [
@@ -101,7 +106,7 @@ def thimi():
 
 
 def diyo():
-    g = Good("diyo")
+    g = ValleyGood("diyo")
 
     def tip(a, y):
         return 1 + 0.42 * np.maximum(0, np.cos(a)) ** 14 * (y / 0.035) ** 1.4
@@ -133,7 +138,7 @@ def diyo():
 
 
 def cup():
-    g = Good("chiya_cup")
+    g = ValleyGood("chiya_cup")
     turn(
         g,
         [
@@ -175,7 +180,7 @@ def cup():
 
 
 def karuwa():
-    g = Good("karuwa")
+    g = ValleyGood("karuwa")
     turn(
         g,
         [
@@ -236,7 +241,7 @@ def karuwa():
 
 
 def lota():
-    g = Good("copper_lota")
+    g = ValleyGood("copper_lota")
     turn(
         g,
         [
@@ -269,7 +274,7 @@ def lota():
 
 
 def karahi():
-    g = Good("karahi")
+    g = ValleyGood("karahi")
     turn(
         g,
         [
@@ -311,7 +316,7 @@ def karahi():
 
 
 def caddy():
-    g = Good("ilam_caddy")
+    g = ValleyGood("ilam_caddy")
     turn(
         g,
         [
@@ -355,7 +360,7 @@ def caddy():
 
 
 def leaves():
-    g = Good("ilam_leaf")
+    g = ValleyGood("ilam_leaf")
     turn(g, [(0, 0), (42, 0), (62, 20), (68, 44), (62, 44), (55, 23), (0, 10)], JADE, "glaze")
     bead(g, 66, 43, 2, IVORY, "glaze")
     turn(
@@ -384,7 +389,7 @@ def leaves():
 
 
 def teapot():
-    g = Good("ilam_pot")
+    g = ValleyGood("ilam_pot")
     turn(
         g,
         [
@@ -448,7 +453,7 @@ def teapot():
 
 
 def lokta_lamp():
-    g = Good("lokta_lamp")
+    g = ValleyGood("lokta_lamp")
     # Accordion-pleated paper with a narrow vertical lap. Open ends, bound to cane hoops.
     profile = [(0.076 if j % 2 else 0.081, 0.017 + j * 0.007) for j in range(35)]
     g.lathe(
@@ -482,7 +487,7 @@ def lokta_lamp():
 
 
 def journal():
-    g = Good("lokta_journal")
+    g = ValleyGood("lokta_journal")
     for j in range(6):
         g.at(0.001 + j * 0.00015, 0.004 + j * 0.004, 0).box(
             0.145, 0.004, 0.207, "eddec6" if j % 2 else "dfcfae", "paper", r=0.0007, seg=2
@@ -517,7 +522,7 @@ def journal():
 
 
 def gift_box():
-    g = Good("lokta_box")
+    g = ValleyGood("lokta_box")
     g.box(0.202, 0.097, 0.155, "ffffff", "paper", seg=4, dye=True)
     g.at(0, 0.095, 0).box(0.209, 0.026, 0.162, "ffffff", "paper", seg=4, dye=True)
     g.at(0, 0.097, 0).box(0.210, 0.004, 0.163, IVORY, "paper", r=0.001, seg=2)
@@ -532,7 +537,7 @@ def gift_box():
 
 
 def lokta():
-    g = Good("lokta_roll")
+    g = ValleyGood("lokta_roll")
     # A loose spiral, so the coloured outside returns into a hollow roll.
     a, t = np.meshgrid(np.linspace(0, np.pi * 5.5, 161), np.linspace(0, 1, 12))
     r = 0.026 + 0.009 * a / (np.pi * 5.5)
@@ -567,7 +572,7 @@ def plate(g):
 
 
 def yomari():
-    g = Good("yomari")
+    g = ValleyGood("yomari")
     plate(g)
 
     def dumpling(a, t):
@@ -585,7 +590,7 @@ def yomari():
 
 
 def sel_roti():
-    g = Good("sel_roti")
+    g = ValleyGood("sel_roti")
     plate(g)
 
     def toasted(p, n, uv):
@@ -603,7 +608,7 @@ def sel_roti():
 
 
 def dhau():
-    g = Good("juju_dhau")
+    g = ValleyGood("juju_dhau")
     turn(
         g,
         [

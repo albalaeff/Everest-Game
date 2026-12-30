@@ -31,12 +31,12 @@ internal sealed partial class Valley
 
     // Only open an existing signed shop where a low sill can bridge the street grade.
     // Use the original foundation. Reject sloping lots, crossings and the bespoke Thamel block.
-    private bool OpenStore(Vector3 p, float w, float depth, float angle, bool signed,
+    private bool OpenStore(Vector3 p, float w, float depth, float angle,
         Func<float, float, float, Vector3> at)
     {
         int id = Stores.Count;
         int extra = id - 3 * LocalTrades.Length;
-        if ((extra >= 0 && !signed) || extra >= 3 * ValleyTrades.Length || depth != 8 || w < 5.4f ||
+        if (extra >= 3 * ValleyTrades.Length || depth != 8 || w < 5.4f ||
             (Math.Abs(p.X + 469) < 20 && p.Z is > -370 and < -244)) return false;
         // At multi-way junctions the neighbouring row can cut across the back
         // of a shop. Reserve the corner for a closed shell, not a walk-in aisle.

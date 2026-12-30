@@ -47,6 +47,10 @@ internal sealed class Craft
     /// <summary>How open to the sky the next pieces are, 0 to 1.</summary>
     internal float Shade = 1;
 
+    // Re-evaluate the original curves and painted ribs at arm's length.
+    // Keep the three lighter market meshes for the open streets and deeper layers.
+    internal bool CloseProduce;
+
     internal int Level
     {
         get => _level;
@@ -199,6 +203,7 @@ internal sealed class Craft
     internal void Sheet(Func<float, float, Vector3> at, int nu, int nv, Vector2 metres, Color tint, Stuff stuff, float aux = 0,
         Func<float, float, float>? shade = null)
     {
+        if (CloseProduce) (nu, nv) = (nu + 1, nv + 1);
         float keep = Shade;
         const float e = .004f;
         for (int j = 0; j <= nv; j++)
@@ -221,6 +226,7 @@ internal sealed class Craft
     /// <paramref name="at"/> takes the angle and 0 to 1 from the bottom up, and so does <paramref name="paint"/>.</summary>
     internal void Form(int sides, int rings, Func<float, float, Vector3> at, Vector2 metres, Func<float, float, Color> paint, Stuff stuff = Stuff.Fruit, float aux = 0)
     {
+        if (CloseProduce) (sides, rings) = (sides + sides / 5, rings + rings / 5);
         var points = new Vector3[(rings + 1) * sides];
         var normals = new Vector3[points.Length];
         int Slot(int r, int i) => r * sides + i % sides;
@@ -255,6 +261,7 @@ internal sealed class Craft
     /// <summary>A tapering limb along a line: roots, pods, bananas, stalks.</summary>
     internal void Horn(ReadOnlySpan<Vector3> line, ReadOnlySpan<float> radii, int sides, Func<float, float, Color> paint, Stuff stuff = Stuff.Fruit, float aux = 0)
     {
+        if (CloseProduce) sides += Math.Max(2, sides / 3);
         int n = line.Length;
         var centre = line.ToArray();
         var size = radii.ToArray();

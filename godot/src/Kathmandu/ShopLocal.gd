@@ -67,10 +67,11 @@ func shelf(k, trade: String, p: Vector3, slot: int) -> void:
         "lokta_box":
             pile = 2
     for col in count:
-        var x := (col-(count-1)*.5)*(.506/count)
+        var x := (col-(count-1)*.5)*(.50/count)
         for layer in pile:
             var top: float = layer*k.bounds(good).size.y
-            _item(k,good,p+Vector3(x,top,.021),slot+col+layer,1.,.05*sin(slot*4.+col))
+            var yaw := 0. if trade=="khaja" else .05*sin(slot*4.+col)
+            _item(k,good,p+Vector3(x,top,.021),slot+col+layer,1.,yaw)
 
 func under(k, trade: String, p: Vector3, i: int) -> void:
     # The food counter keeps its crockery below, with perishables on the raised pass.
@@ -159,7 +160,8 @@ func _work(k, trade: String, x: float, layout: int) -> void:
                 var h := .47+.057*(j%3)
                 k.box(Vector3(x+(j-2)*.186,2.04-h*.5,-.082),Vector3(.177,h,.009),TINT[(j+layout)%6],"paper")
             for j in 3:
-                _item(k,"lokta_lamp",p+Vector3((j-1)*.303,0,.13),j+layout,1.18)
+                _item(k,good if j==1 else "lokta_lamp",p+Vector3((j-1)*.303,0,.13),j+layout,1.18)
+            shelf(k,trade,Vector3(x,.83,.028),2)
             return
         "khaja":
             # Tiled pass with a turned-up lip and a raised serving shelf.
@@ -172,11 +174,11 @@ func _work(k, trade: String, x: float, layout: int) -> void:
         "leaf":
             for j in 5:
                 _item(k,"ilam_leaf",p+Vector3((j-2)*.187,0,.211),j+layout)
-            _item(k,"ilam_pot",p+Vector3(0,0,-.107),layout,1.28)
+            _item(k,good,p+Vector3(0,0,-.107),layout,1.28)
             for s in [-1,1]:
                 _item(k,"chiya_cup",p+Vector3(s*.256,0,-.091),layout)
         "utensils":
-            _item(k,"karahi",p+Vector3(0,0,.077),layout,1.53)
+            _item(k,good,p+Vector3(0,0,.077),layout,1.53)
             for s in [-1,1]:
                 _item(k,"karuwa",p+Vector3(s*.36,0,.032),layout,1.1)
     for row in 2:

@@ -46,7 +46,7 @@ internal static class Wares
     internal const int Levels = 3;
     // Metres from the eye at which each level ends. The heaps' plain cores carry on beyond.
     internal static readonly float[] Until = [6.5f, 13, 58];
-    private static readonly Dictionary<(Good, int, int), ArrayMesh> Made = [];
+    private static readonly Dictionary<(Good, int, int, bool), ArrayMesh> Made = [];
 
     /// <summary>Half the height of a piece as it lies, which is also how far a palm stays off its middle.</summary>
     internal static float Radius(Good good) => good switch
@@ -84,10 +84,15 @@ internal static class Wares
         }
     }
 
-    internal static ArrayMesh Mesh(Good good, int level, int variant = 0)
+    internal static ArrayMesh Mesh(Good good, int level, int variant = 0, bool closeProduce = false)
     {
-        if (!Made.TryGetValue((good, level, variant), out var mesh))
-            Made[(good, level, variant)] = mesh = Craft.Piece(17 + variant * 101 + (int)good * 7, c => Model(c, good, level));
+        var key = (good, level, variant, closeProduce);
+        if (!Made.TryGetValue(key, out var mesh))
+            Made[key] = mesh = Craft.Piece(17 + variant * 101 + (int)good * 7, c =>
+            {
+                c.CloseProduce = closeProduce;
+                Model(c, good, level);
+            });
         return mesh;
     }
 

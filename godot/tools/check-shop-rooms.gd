@@ -285,6 +285,11 @@ func _initialize() -> void:
     call_deferred("run")
 
 func run() -> void:
+    var greens = load("res://src/Kathmandu/Produce.cs").new()
+    for crop in 20:
+        var fine: ArrayMesh = greens.Piece(crop,0,0)
+        var middle: ArrayMesh = greens.Piece(crop,1,0)
+        check(fine.get_faces().size() > middle.get_faces().size(), "No finer shop crop %d" % crop)
     var peak := 0
     var samples := 0
     for trade in ROOM.TRADES:
