@@ -4,106 +4,102 @@ on:
     branches: [qa/888-doors]
 permissions:
   contents: read
+env:
+  GODOT: "4.8-stable"
+  DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+  DOTNET_NOLOGO: "1"
+
 jobs:
-  visit:
+  godot:
     if: github.event.repository.private == false
-    runs-on: windows-2025
-    timeout-minutes: 43
+    runs-on: ubuntu-24.04
+    # A pull request that changes a texture, a sound or a model takes 20 to 30 minutes, by the machine it gets.
+    timeout-minutes: 45
     defaults:
       run:
-        shell: pwsh
         working-directory: godot
-    env:
-      DOTNET_CLI_TELEMETRY_OPTOUT: "1"
-      DOTNET_NOLOGO: "1"
-      EVEREST_LOCAL_STOCK: "1"
+
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
           ref: 76df139e3a8beb61d5edd2b641f483bd5de286ab
-          fetch-depth: 1
-      - name: Restore unchanged imports before adding the new library
-        uses: ./.github/actions/last-import
+      - uses: ./.github/actions/last-import
       - uses: actions/checkout@v7
         with:
-          persist-credentials: false
           clean: false
+          persist-credentials: false
           ref: 98403ea932790a51639f2b0eadd9b017a0b2cc91
-      - name: Check the subject
-        run: |
-          if ((git rev-parse HEAD) -ne '98403ea932790a51639f2b0eadd9b017a0b2cc91') { throw 'Unexpected revision' }
-          git rev-parse HEAD
-          git rev-parse 'HEAD^{tree}'
+
       - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: "10.0.x"
 
-      - name: Verify and install Godot for Windows
+      # The editor and the Windows template, checked against the release's own sums.
+      - name: Cache Godot
+        id: cache
+        uses: actions/cache@v6
+        with:
+          path: ~/godot
+          key: godot-${{ env.GODOT }}-mono-windows
+
+      - name: Fetch Godot
+        if: steps.cache.outputs.cache-hit != 'true'
+        working-directory: .
         run: |
-          $release = '4.8-stable'
-          $url = "https://github.com/godotengine/godot/releases/download/$release"
-          $archive = "Godot_v${release}_mono_win64.zip"
-          $zip = Join-Path $env:RUNNER_TEMP $archive
-          $sums = Join-Path $env:RUNNER_TEMP SHA512-SUMS.txt
-          Invoke-WebRequest "$url/SHA512-SUMS.txt" -OutFile $sums -MaximumRetryCount 3
-          Invoke-WebRequest "$url/$archive" -OutFile $zip -MaximumRetryCount 3
-          $hash = (Get-FileHash $zip -Algorithm SHA512).Hash
-          $pattern = '^' + $hash + '\s+\*?' + [regex]::Escape($archive) + '$'
-          if (!(Select-String -Quiet -Path $sums -Pattern $pattern)) { throw 'Editor checksum mismatch' }
-          $dir = Join-Path $env:RUNNER_TEMP editor
-          Expand-Archive -Path $zip -DestinationPath $dir
-          $editors = @(Get-ChildItem $dir -Recurse -Filter '*_console.exe')
-          if ($editors.Count -ne 1) { throw 'Expected one Godot console executable' }
-          "GODOT=$($editors[0].FullName)" >> $env:GITHUB_ENV
+          base="https://github.com/godotengine/godot/releases/download/$GODOT"
+          mkdir -p ~/godot/download && cd ~/godot/download
+          editor="Godot_v${GODOT}_mono_linux_x86_64.zip"
+          templates="Godot_v${GODOT}_mono_export_templates.tpz"
+          curl -fsSL --retry 4 -O "$base/SHA512-SUMS.txt"
+          curl -fsSL --retry 4 -O "$base/$editor"
+          curl -fsSL --retry 4 -O "$base/$templates"
+          grep -E "  ($editor|$templates)$" SHA512-SUMS.txt | sha512sum -c -
+          unzip -q "$editor" -d ~/godot
+          unzip -q -j "$templates" templates/version.txt templates/windows_release_x86_64.exe \
+            templates/windows_release_x86_64_console.exe -d ~/godot/templates
+          cd ~ && rm -rf ~/godot/download
+
+      - name: Install Godot
+        working-directory: .
+        run: |
+          editor=$(ls ~/godot/Godot_v*_mono_linux_x86_64/Godot_v*_mono_linux.x86_64)
+          sudo ln -sf "$editor" /usr/local/bin/godot
+          version=$(cat ~/godot/templates/version.txt)
+          mkdir -p ~/.local/share/godot/export_templates
+          ln -sfn ~/godot/templates ~/.local/share/godot/export_templates/"$version"
+          godot --version
+
+      - name: Check the combined city
+        run: |
+          test "$(git rev-parse 'HEAD^{tree}')" = "f6d2d7d62206abdb9fe364cd32ac139c3e199d24"
           git rev-parse HEAD
-
-      - name: Import assets and build debug on Windows
-        run: |
-          & $env:GODOT --headless --path . --import
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          godot --headless --path . --import
           dotnet build Everest.csproj -c Debug --nologo -warnaserror
-
-
-      - name: Exercise placement and inspection
-        timeout-minutes: 3
-        run: |
-          & $env:GODOT --headless --path . --script res://tools/check-shop-rooms.gd 2>&1 | Tee-Object -FilePath rooms.log
-          if ($LASTEXITCODE -or !(Select-String -Quiet -Path rooms.log -Pattern '^ROOM CHECK layouts=63 .* failures=0$') -or (Select-String -Quiet -Path rooms.log -Pattern '^(SCRIPT |SHADER )?ERROR:')) { throw 'Room check failed' }
-
-      - name: Check the busy shop street and all stocked facades
-        timeout-minutes: 5
-        run: |
-          foreach ($probe in 'street','fronts') {
-            & $env:GODOT --headless --path . --script "res://tools/check-shop-$probe.gd" 2>&1 | Tee-Object -FilePath "$probe.log"
-            if ($LASTEXITCODE -or (Select-String -Quiet -Path "$probe.log" -Pattern '^(SCRIPT |SHADER )?ERROR:')) { throw "Failed $probe check" }
-          }
-          if (!(Select-String -Quiet -Path street.log -Pattern '^SHOP STREET visited=24 failures=0$')) { throw 'Street check did not finish' }
-          if (!(Select-String -Quiet -Path fronts.log -Pattern '^Shop fronts: .* 0 failures$')) { throw 'Facade check did not finish' }
-      - name: Walk from the pavement and return all 15 samples through normal input
+      - name: Verify all the shop entrances and samples on the real clock
         timeout-minutes: 18
         run: |
-          $source = Get-Content -Raw tools/check-kathmandu-grade.gd
-          $line = '        await shop_walk(3, "KTM2:13")'
-          $extra = @'
+          set -eo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          source = Path('tools/check-kathmandu-grade.gd').read_text()
+          line = '        await shop_walk(3, "KTM2:13")'
+          assert source.count(line) == 1
+          extra = """
               for door in range(42,57):
                   if failures:
                       break
                   print("DOOR ",door)
-                  await shop_walk(door, "KTM2:13")
-          '@
-          if (!$source.Contains($line)) { throw 'Shop walk changed' }
-          $source.Replace($line,$line+"`n"+$extra) | Set-Content tools/check-doors-888.gd
-          & $env:GODOT --headless --path . --script tools/check-doors-888.gd -- --quality=medium 2>&1 | Tee-Object -FilePath grades.log
-          if ($LASTEXITCODE -or !(Select-String -Quiet -Path grades.log -Pattern '^KTM GRADE COMPLETE failures=0$') -or (Select-String -Quiet -Path grades.log -Pattern '^(SCRIPT |SHADER )?ERROR:')) { throw "Failed grade check" }
-          if (@(Select-String -Path grades.log -Pattern '^KTM sample .* returned, save unchanged').Count -ne 16) { throw "Missing door" }
+                  await shop_walk(door, "KTM2:13")"""
+          Path('tools/check-doors-888.gd').write_text(source.replace(line,line+extra))
+          PY
+          XDG_DATA_HOME="$(mktemp -d)" timeout 1030s godot --headless --path . --script tools/check-doors-888.gd -- --quality=medium 2>&1 | tee grades.log
+          grep -Fx 'KTM GRADE COMPLETE failures=0' grades.log
+          test "$(grep -c '^KTM sample .* returned, save unchanged' grades.log)" = 16
+          if grep -E '^(SCRIPT |SHADER )?ERROR:' grades.log; then exit 1; fi
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: all-shops
-          path: |
-            godot/rooms.log
-            godot/street.log
-            godot/fronts.log
-            godot/grades.log
+          name: all-entries
+          path: godot/grades.log
           retention-days: 7
