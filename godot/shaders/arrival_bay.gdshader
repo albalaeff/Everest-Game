@@ -92,10 +92,19 @@ void fragment() {
         rough = .26+.19*cut.w;
         slope = .22*cut.xy;
     } else if (finish == 7.) {
+        // A linked seat is built from curved strips. Carry one warp from
+        // the front edge up the backrest instead of projecting its near-
+        // vertical faces onto the shallow depth of each strip.
+        bool seat = abs(p.z) > 6.8 && p.y < 1.03;
+        if (seat) uv = vec2(p.x, p.y + abs(p.z));
         vec3 upholstery = scanned_fabric(uv, 1);
-        col *= 1.+small*.12+.61*upholstery.z;
-        rough = .84-.08*upholstery.z;
-        slope = .86*upholstery.xy;
+        float yarn = texture(flecks, uv * vec2(.83, .062)).g - .5;
+        float slub = texture(flecks, uv * vec2(.29, .023)).b - .5;
+        float warp = seat ? .32 * yarn + .21 * slub : 0.;
+        col *= 1. + small * (seat ? .28 : .12) + .61 * upholstery.z + warp;
+        rough = clamp(.84 - .08 * upholstery.z - .30 * warp, .58, .98);
+        slope = .86 * upholstery.xy;
+        relief = .00155 * warp;
     } else if (finish == 8.) {
         vec2 t = (uv - vec2(5.44,2.34))/vec2(8.034,2.03) + .5;
         float detail = texture(flecks, vec2(t.x*.23,.5)).b * .036;
