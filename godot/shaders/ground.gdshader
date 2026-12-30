@@ -159,6 +159,16 @@ vec3 triplanar_colour(sampler2D tex, vec2 ax, vec2 ay, vec2 az, vec3 facing, bve
 	return sum;
 }
 
+// Godot specializes each sampler argument for one hint and filter. The
+// linear roughness channel cannot use the source-colour sampler above.
+float triplanar_roughness(sampler2D tex, vec2 ax, vec2 ay, vec2 az, vec3 facing, bvec3 shows) {
+	float sum = 0.0;
+	if (shows.x) sum += texture(tex, ax).r * facing.x;
+	if (shows.y) sum += texture(tex, ay).r * facing.y;
+	if (shows.z) sum += texture(tex, az).r * facing.z;
+	return sum;
+}
+
 // A normal map's normals read off the three planes, each only where it shows, flat elsewhere,
 // made `strength` times as steep, and blended (whiteout triplanar).
 vec3 triplanar_normal(sampler2D tex, vec2 ax, vec2 ay, vec2 az, vec3 n, vec3 facing, bvec3 shows, float strength, bool turned) {
@@ -467,7 +477,7 @@ void fragment() {
 		float crackle = dot(ice_texture, vec3(0.3333));
 		if (fine > 0.0) {
 			if (gloss_detail > 0.0) {
-				float scanned = triplanar_colour(ice_rough, at_x, at_y, at_z, facing, shows).r;
+				float scanned = triplanar_roughness(ice_rough, at_x, at_y, at_z, facing, shows);
 				ice_variation = (scanned - 0.5) * 0.16 * gloss_detail;
 			}
 			vec3 tilt = triplanar_normal(ice_normal, at_x, at_y, at_z, n, facing, shows, ICE_RELIEF, false);
@@ -553,7 +563,7 @@ void fragment() {
 			rock = triplanar_colour(rock_albedo, rx, ry, rz, facing, shows) * (1.0 - rock_far);
 			rock_tilt = triplanar_normal(rock_normal, rx, ry, rz, n, facing, shows, 1.0, false);
 			if (gloss_detail > 0.0) {
-				float scanned = triplanar_colour(rock_rough, rx, ry, rz, facing, shows).r;
+				float scanned = triplanar_roughness(rock_rough, rx, ry, rz, facing, shows);
 				rock_roughness = mix(0.8, scanned, 0.40 * gloss_detail * (1.0 - rock_far));
 			}
 		}

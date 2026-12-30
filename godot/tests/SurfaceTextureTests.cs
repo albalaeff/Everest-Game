@@ -31,6 +31,11 @@ public class SurfaceTextureTests
         Assert.Contains("mipmaps/generate=true", settings);
         Assert.Contains($"sampler2D {set}_rough : hint_roughness_r", program);
         Assert.DoesNotContain($"{set}_rough : source_color", program);
+        // Mixing linear and colour samplers at one argument compiles in
+        // headless builds and fails on the Windows renderer.
+        Assert.DoesNotContain($"triplanar_colour({set}_rough,", program);
+        if (shader == "ground" && set is "ice" or "rock")
+            Assert.Contains($"triplanar_roughness({set}_rough,", program);
     }
 
     [Fact]
