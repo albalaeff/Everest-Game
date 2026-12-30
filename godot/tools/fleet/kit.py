@@ -52,7 +52,20 @@ class Build(Good):
         yield self
         self._far = before
 
-    def add(self, p, n, uv, tris, colour, stuff, value=0.0, glass=False, clear=0.0025, far_only=False, **_):
+    def add(
+        self,
+        p,
+        n,
+        uv,
+        tris,
+        colour,
+        stuff,
+        value=0.0,
+        glass=False,
+        clear=0.0025,
+        far_only=False,
+        **_,
+    ):
         p, n, uv = np.asarray(p, float), unit(np.asarray(n, float)), np.asarray(uv, float)
         c = colour(p, n, uv) if callable(colour) else rgb(colour)
         c = np.clip(np.broadcast_to(c, (len(p), 3)), 0, 1)
@@ -230,7 +243,11 @@ class Build(Good):
         """All opaque or all glass surfaces as one mesh, the left side with them. ``mesh`` picks
         one part that opens, or None for what stays."""
         # A coarse interior can replace the liner that disappears at distance.
-        got = [q for q in self.parts if q["glass"] == glass and (q["far"] if far else not q["far_only"])]
+        got = [
+            q
+            for q in self.parts
+            if q["glass"] == glass and (q["far"] if far else not q["far_only"])
+        ]
         out = []
         for q in got:
             if mesh is ... or q["mesh"] == mesh:
@@ -307,7 +324,8 @@ class Build(Good):
                 own = self.whole(kind, mesh=name)
                 if own:
                     out.mesh(name + ("Glass" if kind else ""), own)
-        level = lower(self.whole(False, True), self.whole(True, True), middle)
+        transit = self.name in ("Local", "Tempo")
+        level = lower(self.whole(False, True), self.whole(True, True), middle, lamps=transit)
         out.mesh("Distance", level)
         size = [len(body["t"]), len(glass["t"]) if glass else 0, len(level["t"])]
         if self.wheels:
@@ -315,7 +333,7 @@ class Build(Good):
         else:
             last = level
         # Keep the seams between paint and windows on these traffic silhouettes.
-        panels = self.name in ("Rank", "Kite", "Crest", "Ridge", "Local", "Tempo")
+        panels = transit or self.name in ("Rank", "Kite", "Crest", "Ridge")
         proxy = lower(last, None, far, proxy=True, panels=panels)
         out.mesh("Proxy", proxy)
         size.append(len(proxy["t"]))
@@ -448,7 +466,7 @@ def finer(p, n, uv, who, t, longest, panel):
     return p, n, uv, who, t
 
 
-def lower(m, glass, faces, *, proxy=False, panels=False):
+def lower(m, glass, faces, *, proxy=False, panels=False, lamps=False):
     """A mesh for further off: glass turned to dark paintwork, small parts gone."""
     meshoptimizer = _simplifier()
 
@@ -457,6 +475,11 @@ def lower(m, glass, faces, *, proxy=False, panels=False):
         k[:, 0] = STUFF["gloss"]
         c = np.full_like(glass["c"], 0.07)
         c[:, 3] = 1
+        if lamps:
+            # A dark window substitute over the headlights would hide their dipped beams.
+            lens = glass["k"][:, 0] == 1
+            k[lens, 0] = STUFF["bowl"]
+            c[lens, :3] = rgb("aeb3b5")
         base = len(m["p"])
         g = {**glass, "k": k, "c": c}
         m = {q: np.vstack([m[q], g[q] + (base if q == "t" else 0)]) for q in m}

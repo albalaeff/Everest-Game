@@ -495,6 +495,8 @@ def lamp(
     if backing:
         # A wraparound lens exposes the back of the reflector from the pavement.
         with b.near():
+            turn = np.radians(spin)
+            b.at(x + 0.003 * np.sin(turn), y, z + 0.003 * np.cos(turn), rx=-90 + tilt, ry=spin)
             b.form(at, 22, n - 1, "343638", "plastic", flip=True)
     if bulb:
         m = min(rx, ry)

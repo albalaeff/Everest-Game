@@ -74,8 +74,7 @@ def build():
     # Small high lights either side of the open rear, above the benches.
     port = Outline(
         "front",
-        [(0.486, 1.25), (0.504, 1.45), (0.560, 1.60), (0.630, 1.46),
-         (0.644, 1.25), (0.566, 1.19)],
+        [(0.486, 1.25), (0.504, 1.45), (0.560, 1.60), (0.630, 1.46), (0.644, 1.25), (0.566, 1.19)],
         0.062,
     )
     rear = lambda m: behind(m) & (m[:, 2] > 1.7)
@@ -155,8 +154,15 @@ def distant_cabin(b):
     # The near liner and glass are one-sided. Keep the road out of the open
     # doorway with an inset floor, benches, side walls, roof and bulkhead.
     section = [
-        (-0.665, 1.79), (-0.665, 0.85), (-0.36, 0.85), (-0.36, 0.44),
-        (0.36, 0.44), (0.36, 0.85), (0.665, 0.85), (0.665, 1.79), (-0.665, 1.79),
+        (-0.665, 1.79),
+        (-0.665, 0.85),
+        (-0.36, 0.85),
+        (-0.36, 0.44),
+        (0.36, 0.44),
+        (0.36, 0.85),
+        (0.665, 0.85),
+        (0.665, 1.79),
+        (-0.665, 1.79),
     ]
     for i, (a, c) in enumerate(zip(section, section[1:], strict=False)):
         colour = "29354b" if i in (1, 5) else "27292a"
@@ -171,8 +177,15 @@ def coachwork(b):
     b.at(0.699, 1.778, 0.619)
     b.box(0.025, 0.035, 2.205, "d0d4ce", "steel", r=0.008)
     b.at(0.719, 0.462, -0.452)
-    b.box(0.023, 1.322, 0.045, "ffffff", "paint", r=0.007,
-          skew=lambda p: p - np.array([1, 0, 0]) * (0.030 * np.maximum(p[..., 1:2] - 0.538, 0) ** 2))
+    b.box(
+        0.023,
+        1.322,
+        0.045,
+        "ffffff",
+        "paint",
+        r=0.007,
+        skew=lambda p: p - np.array([1, 0, 0]) * (0.030 * np.maximum(p[..., 1:2] - 0.538, 0) ** 2),
+    )
     b.at()
     b.tube([(0.725, 0.457, 0.62), (0.725, 1.037, 0.62)], 0.005, "485249", "dark", sides=6)
     # Narrow sliding lights over the two passenger bays.

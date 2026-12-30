@@ -35,6 +35,11 @@ func run():
                 batch.set_instance_shader_parameter("dipped", float(weather != "day"))
                 car.get_node("Body").set_instance_shader_parameter("dipped", float(weather != "day"))
                 car.get_node("Body").set_instance_shader_parameter("brake", float(weather == "night"))
+                if weather == "night":
+                    camera.position = Vector3(0, 1.48, -6.0)
+                    camera.look_at(Vector3(0, .94, 0))
+                    camera.fov = 38
+                    await capture(kind + "-" + level + "-lamps")
                 for rear in [false, true]:
                     var scale_m := 1.0 if kind == "Local" else .81
                     camera.position = Vector3(-3.8 if not rear else 3.15, 1.52 / scale_m, 4.45 if rear else -3.65) * scale_m

@@ -219,7 +219,7 @@ def trim(b):
         b.shape(front, (0, 0.30, -2.42), (0.94, 0.60, -1.68), 0.011, "33363a", "plastic", **fine)
         b.shape(rear, (0, 0.37, 1.72), (0.94, 0.64, 2.46), 0.011, "33363a", "plastic", **fine)
         parts.lamp(
-            b, 0.575, 0.763, -2.210, 0.106, 0.080, deep=0.08, spin=-16, ribs=340, backing=True
+            b, 0.575, 0.763, -2.222, 0.106, 0.080, deep=0.08, spin=-9, ribs=340, backing=True
         )
         parts.lamp(
             b,
