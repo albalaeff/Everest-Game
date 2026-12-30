@@ -325,7 +325,14 @@ class Build(Good):
                 if own:
                     out.mesh(name + ("Glass" if kind else ""), own)
         transit = self.name in ("Local", "Tempo")
-        level = lower(self.whole(False, True), self.whole(True, True), middle, lamps=transit)
+        rear_lenses = self.name == "Tempo"
+        level = lower(
+            self.whole(False, True),
+            self.whole(True, True),
+            middle,
+            lamps=transit,
+            rear_lenses=rear_lenses,
+        )
         out.mesh("Distance", level)
         size = [len(body["t"]), len(glass["t"]) if glass else 0, len(level["t"])]
         if self.wheels:
@@ -334,7 +341,7 @@ class Build(Good):
             last = level
         # Keep the seams between paint and windows on these traffic silhouettes.
         panels = transit or self.name in ("Rank", "Kite", "Crest", "Ridge")
-        proxy = lower(last, None, far, proxy=True, panels=panels)
+        proxy = lower(last, None, far, proxy=True, panels=panels, rear_lenses=rear_lenses)
         out.mesh("Proxy", proxy)
         size.append(len(proxy["t"]))
         for name, wheel in self.wheels.items():
@@ -466,7 +473,7 @@ def finer(p, n, uv, who, t, longest, panel):
     return p, n, uv, who, t
 
 
-def lower(m, glass, faces, *, proxy=False, panels=False, lamps=False):
+def lower(m, glass, faces, *, proxy=False, panels=False, lamps=False, rear_lenses=False):
     """A mesh for further off: glass turned to dark paintwork, small parts gone."""
     meshoptimizer = _simplifier()
 
@@ -480,7 +487,16 @@ def lower(m, glass, faces, *, proxy=False, panels=False, lamps=False):
         m = {q: np.vstack([m[q], g[q] + (base if q == "t" else 0)]) for q in m}
     # Lettering is cheap and would not survive: it goes along as it is.
     print_ = np.isin(m["k"][m["t"][:, 0], 0], (STUFF["print"], STUFF["plate"]))
-    prints, t = m["t"][print_], m["t"][~print_]
+    keep = print_.copy() if not proxy else np.zeros_like(print_)
+    if rear_lenses:
+        # Four flat lenses on Tempo's rear panel. Reserve their eight triangles
+        # before simplification so neither diagonal can take the body colour.
+        first = m["t"][:, 0]
+        rear = (m["p"][first, 2] > 0) & np.isin(m["k"][first, 0], (STUFF["tail"], STUFF["amber"]))
+        keep |= rear
+        faces -= int(rear.sum())
+    fixed, t = m["t"][keep], m["t"][~(keep | print_)]
+    old = t
     p = m["p"]
     # Panels of different stuff share their edges here, so that the edges can be thinned too.
     _, first, back = np.unique(
@@ -515,7 +531,6 @@ def lower(m, glass, faces, *, proxy=False, panels=False, lamps=False):
     # Each triangle takes its stuff and colour from what lay under its middle.
     from scipy.spatial import cKDTree
 
-    old = m["t"][~print_]
     corner = p[old]
     area = np.linalg.norm(
         np.cross(corner[:, 1] - corner[:, 0], corner[:, 2] - corner[:, 0]), axis=1
@@ -550,8 +565,8 @@ def lower(m, glass, faces, *, proxy=False, panels=False, lamps=False):
     key = np.c_[corners, np.round(v["k"] * 100), np.round(v["c"][:, :3] * 255)].astype(np.int64)
     _, one, back = np.unique(key, axis=0, return_index=True, return_inverse=True)
     out = {**{k: x[one] for k, x in v.items()}, "t": back.reshape(-1, 3)}
-    if len(prints) and not proxy:
-        used, back = np.unique(prints, return_inverse=True)
+    if len(fixed):
+        used, back = np.unique(fixed, return_inverse=True)
         own = {**{k: m[k][used] for k in v}, "t": back.reshape(-1, 3) + len(out["p"])}
         out = {k: np.vstack([out[k], own[k]]) for k in out}
     return out
