@@ -91,6 +91,7 @@ def carton():
         WHITE,
         "paper",
         r=0.0012,
+        seg=3,
         prints=dict(
             front="carton",
             back="carton",
@@ -112,7 +113,8 @@ def soap():
         WHITE,
         "paper",
         r=0.004,
-        seg=2,
+        seg=3,
+        crisp=2,
         prints=dict(
             front="soap",
             back="soap",
@@ -140,22 +142,27 @@ def glass_shell(g, profile, seg=28, body=0.05, tint="dfe9e6"):
     return g
 
 
-def screw_lid(g, r, y, h, colour, dye=True, stuff="enamel", seg=36):
-    ribs = lambda a, _y: 1 + 0.012 * np.sign(np.sin(a * 24)) if stuff == "plastic" else 1.0
+def screw_lid(g, r, y, h, colour, dye=True, stuff="enamel", seg=52):
+    # Flutes stop short of the rolled rim. Sample both slopes of each grip.
+    def ribs(a, height):
+        grip = smooth(y + 0.001, y + 0.004, height) * smooth(y + h - 0.0006, y + h - 0.003, height)
+        return 1 + grip * np.cos(a * 24) * (0.015 if stuff == "plastic" else 0.007)
+
     g.lathe(
         [
+            (0, y),
             (r * 0.985, y),
             (r * 1.02, y + 0.0015),
-            (r * 1.0, y + 0.004),
+            (r, y + 0.004),
             (r, y + h - 0.003),
             (r * 0.985, y + h - 0.0006),
             (r * 0.93, y + h),
             (r * 0.86, y + h - 0.0012),
-            (0.0001, y + h - 0.0012),
+            (0, y + h - 0.0012),
         ],
         colour,
         stuff,
-        seg=48 if stuff == "plastic" else seg,
+        seg=seg,
         wide=ribs,
         dye=dye,
     )
@@ -163,52 +170,62 @@ def screw_lid(g, r, y, h, colour, dye=True, stuff="enamel", seg=36):
 
 
 def jar_big():
-    """The sweet jar of every kirana counter: thick glass, a tin lid, filled by the scoop."""
+    """Thick glass, pressed tin closure and one continuous fill up to the neck."""
     g = Good("jar_big")
-    r, h = 0.068, 0.19
-    fill = 0.148
-    top = lambda a: 0.006 * np.sin(a + 1) + 0.003 * np.sin(3 * a)
-    g.lathe(
-        [(r * 0.9, 0.006), (r * 0.945, 0.012), (r * 0.945, fill - 0.004)],
-        "ffffff",
-        "grain",
-        dye=True,
-        value=0.0085,
-    )
-    a = np.linspace(0, 2 * np.pi, 29)
-    k = np.linspace(1, 0.0001, 7)[:, None]
-    dome = np.stack(
-        [
-            np.sin(a) * r * 0.945 * k,
-            fill + top(a) * k + 0.012 * (1 - k**2),
-            np.cos(a) * r * 0.945 * k,
-        ],
-        2,
-    )
-    g.grid(dome, "ffffff", "grain", wrap=True, dye=True, value=0.0085)
+    # Both faces of the shoulder follow the same radii as the fill. The shoulder
+    # narrows to the lid seat, so a low view cannot see daylight below the cap.
+    wall = [
+        (0.068, 0.012),
+        (0.068, 0.147),
+        (0.0674, 0.154),
+        (0.065, 0.161),
+        (0.062, 0.166),
+        (0.055, 0.174),
+        (0.053, 0.178),
+        (0.053, 0.184),
+    ]
+    inside = [(r - 0.0024, y) for r, y in wall]
     glass_shell(
         g,
         [
-            (0.0001, 0.0),
-            (r * 0.9, 0.0),
-            (r * 0.985, 0.004),
-            (r, 0.012),
-            (r, h * 0.78),
-            (r * 0.95, h * 0.86),
-            (r * 0.8, h * 0.93),
-            (r * 0.78, h),
+            (0, 0.001),
+            (0.055, 0.001),
+            (0.06, 0),
+            (0.064, 0.001),
+            (0.067, 0.005),
+            *wall,
+            *reversed(inside),
+            (0.064, 0.008),
+            (0.06, 0.006),
+            (0, 0.006),
         ],
+        seg=40,
+        body=0.09,
     )
-    screw_lid(g, r * 0.84, h - 0.008, 0.02, "f2f2f2")
+    g.lathe(
+        [
+            (0, 0.0065),
+            (0.059, 0.0065),
+            (0.063, 0.008),
+            *((r - 0.0006, y) for r, y in inside),
+            (0, 0.184),
+        ],
+        "ffffff",
+        "grain",
+        seg=40,
+        dye=True,
+        value=0.0085,
+    )
+    screw_lid(g, 0.05712, 0.182, 0.02, "f2f2f2", seg=68)
     return g
 
 
 def jar_label():
     """Pickle, honey or ghee in a printed plastic jar."""
     g = Good("jar_label")
-    r, h = 0.042, 0.108
+    r = 0.042
     g.lathe(
-        [(0.0001, 0), (r * 0.88, 0), (r * 0.97, 0.003), (r * 0.985, 0.01), (r * 0.985, 0.018)],
+        [(0, 0), (r * 0.88, 0), (r * 0.97, 0.003), (r * 0.985, 0.01), (r, 0.018)],
         "ffffff",
         "liquid",
         dye=True,
@@ -216,17 +233,18 @@ def jar_label():
     g.lathe([(r, 0.018), (r, 0.082)], WHITE, "paper", uv="wrap", print_="jar")
     g.lathe(
         [
-            (r * 0.985, 0.082),
+            (r, 0.082),
             (r * 0.985, 0.09),
             (r * 0.93, 0.098),
             (r * 0.84, 0.102),
-            (r * 0.84, h),
+            (r * 0.84, 0.108),
+            (0, 0.108),
         ],
         "ffffff",
         "liquid",
         dye=True,
     )
-    screw_lid(g, r * 0.95, h - 0.006, 0.019, "ffffff", dye=False, stuff="plastic")
+    screw_lid(g, r * 0.95, 0.102, 0.019, "ffffff", dye=False, stuff="plastic")
     return g
 
 
@@ -616,7 +634,7 @@ def scoop():
 
     g.sheet(half(0), 16, 6, STEEL, "steel")
     g.sheet(half(1), 16, 6, STEEL, "steel", flip=True)
-    a = np.linspace(-np.pi * 0.525, np.pi * 0.525, 17)
+    a = np.linspace(-np.pi * 0.525, np.pi * 0.525, 21)
     cap = np.stack(
         [
             np.stack([np.sin(a) * 0.0324, 0.036 - np.cos(a) * 0.0324, 0 * a - 0.06], 1),
@@ -629,7 +647,7 @@ def scoop():
         [0.006, 0.008, 0.009, 0.006],
         "7b4a2a",
         "wood",
-        sides=10,
+        sides=14,
         n=9,
     )
     return g.at()
@@ -648,7 +666,7 @@ def tray(name, w, d, h, colour, stuff, value=0.0):
 
 def inside(g, w, d, h, colour, stuff, value=0.0, dye=False):
     """The tray itself: a rounded rectangle pulled up at the rim and over."""
-    a = np.linspace(0, 2 * np.pi, 45)
+    a = np.linspace(0, 2 * np.pi, 65)
     corner = 9
     sx = np.sign(np.sin(a)) * np.abs(np.sin(a)) ** (2 / corner)
     sz = np.sign(np.cos(a)) * np.abs(np.cos(a)) ** (2 / corner)

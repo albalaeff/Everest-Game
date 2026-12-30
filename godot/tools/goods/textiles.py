@@ -15,7 +15,7 @@ def bolt_roll():
     def ring(a, k):
         return np.sin(a) * r * k, r + np.cos(a) * r * k
 
-    a = np.linspace(0, 2 * np.pi, 41)
+    a = np.linspace(0, 2 * np.pi, 53)
     u = np.linspace(-0.5, 0.5, 9)[:, None]
     z, y = ring(a[None], 1 + 0.012 * np.sin(3 * a + 20 * u) * np.cos(a))
     p = np.stack([np.broadcast_to(u * l, z.shape), np.maximum(y, 0.0008), z], 2)
@@ -80,7 +80,7 @@ def bolt_flat():
     """Cloth wound flat on a board, standing on the shelf like a book."""
     g = Good("bolt_flat")
     w, h, d = 0.062, 0.34, 0.24
-    n = 40
+    n = 56
     a = np.linspace(0, 2 * np.pi, n + 1)
     e = 7
     sx = np.sign(np.sin(a)) * np.abs(np.sin(a)) ** (2 / 2.6)
@@ -355,7 +355,7 @@ def spool(name, h, r, cone):
             )
         else:
             g.lathe(
-                [(0.0001, 0), (r, 0), (r, 0.0025), (r * 0.8, 0.005)], "e9e3d2", "plastic", seg=14
+                [(0.0001, 0), (r, 0), (r, 0.0025), (r * 0.8, 0.005)], "e9e3d2", "plastic", seg=24
             )
             n = 10
             y = np.linspace(0.005, h - 0.005, n)
@@ -363,7 +363,7 @@ def spool(name, h, r, cone):
                 np.c_[r * 0.86 + 0.0004 * (np.arange(n) % 2), y],
                 "ffffff",
                 "cloth",
-                seg=14,
+                seg=24,
                 bend=90,
                 dye=True,
                 value=900,
@@ -379,7 +379,7 @@ def spool(name, h, r, cone):
                 ],
                 "e9e3d2",
                 "plastic",
-                seg=14,
+                seg=24,
             )
         return g
 
@@ -426,7 +426,7 @@ def scissors():
 def tape():
     """A tape measure, half unrolled."""
     g = Good("tape")
-    a = np.linspace(0, 5 * 2 * np.pi, 120)
+    a = np.linspace(0, 5 * 2 * np.pi, 240)
     r = 0.012 + 0.0019 * a / (2 * np.pi) * 1.6
     coil = np.stack([np.sin(a) * r, 0 * a, np.cos(a) * r], 1)
     tail = curve(

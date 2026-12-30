@@ -11,6 +11,7 @@ internal sealed partial class Wardrobe
     /// <summary>A Dhaka topi with a higher front and a slanted, folded crown.</summary>
     internal void Topi()
     {
+        if (_r.Id == "m022") UncapKeeper();
         var fit = Fit(a => .003f - .004f * Cos(a) + .002f * Sin(a));
         Crown(fit, 14, (a, v) =>
         {
@@ -21,6 +22,83 @@ internal sealed partial class Wardrobe
             float y = Mathf.Lerp(Mathf.Lerp(fit.Rim(a), crest, up), fit.Top + .006f, shut);
             return (y - fold, r);
         });
+    }
+
+    // Male_Adult_17 has a baseball cap in the head surface. Its pinstriped
+    // panels are also his only scalp above the ears. Carry his nape hair up
+    // over them and smooth out the downward-facing lip across both temples.
+    private int[]? _scalp;
+    private void UncapKeeper()
+    {
+        var peak = new List<int>();
+        var skull = new HashSet<Vector3>();
+        var panels = new HashSet<Vector3>();
+        float z = _r.Bind[_r.Crown].Origin.Z + .015f;
+        for (int i = _body; i < _head; i++)
+        {
+            var v = _v[i];
+            // The two sides of the visor are separate UV islands in the
+            // upper corners of m022_head. They meet the scalp at split UVs.
+            if (v.Uv.Y < .225f && Abs(v.Uv.X - .5f) > .2f)
+            {
+                peak.Add(i);
+                continue;
+            }
+            skull.Add(v.At);
+            if (v.Uv.Y > .72f && (v.Uv.X > .26f || v.At.Z < 0))
+            {
+                panels.Add(v.At);
+                float u = .02f + .14f * (v.Uv.X - .2f);
+                float y = .32f + .35f * (v.Uv.Y - .72f);
+                _v[i] = v with { Uv = new(u, y) };
+            }
+        }
+
+        // Keep just the two root edges, in left-to-right order. They have
+        // unequal counts. Use the shorter diagonal at each step to close
+        // the forehead without stretching it to the end of the old peak.
+        List<int> lower = [], upper = [], seam = [];
+        peak.Sort((a, b) => _v[a].Uv.X.CompareTo(_v[b].Uv.X));
+        foreach (int i in peak)
+        {
+            var v = _v[i];
+            if (!skull.Contains(v.At)) continue;
+            (v.Uv.X < .5f ? lower : upper).Add(i);
+            panels.Add(v.At);
+            _v[i] = v with { Uv = new(.08f + .6f * v.At.X, .35f + _brow - v.At.Y) };
+        }
+        for (int i = _body; i < _head; i++)
+        {
+            var v = _v[i];
+            if (!panels.Contains(v.At)) continue;
+            var n = new Vector3(v.At.X, (v.At.Y - _brow) * .5f, v.At.Z - z);
+            _v[i] = v with { Normal = n.Normalized() };
+        }
+        upper.Reverse();
+        int a = 0, b = 0;
+        while (a + 1 < lower.Count || b + 1 < upper.Count)
+        {
+            int lo = lower[a], hi = upper[b];
+            bool advance = b + 1 == upper.Count || a + 1 < lower.Count &&
+                _v[hi].At.DistanceSquaredTo(_v[lower[a + 1]].At) < _v[lo].At.DistanceSquaredTo(_v[upper[b + 1]].At);
+            int next = advance ? lower[++a] : upper[++b];
+            if (_v[lo].At != _v[hi].At && _v[lo].At != _v[next].At && _v[hi].At != _v[next].At)
+                seam.AddRange([lo, hi, next]);
+        }
+
+        // Fit and draw the same surface. Reuse the old triangle slots to
+        // keep garment offsets intact. Other looks still use the shared rig.
+        _scalp = (int[])_r.Head.Index.Clone();
+        int slot = 0;
+        for (int t = 0; t < _scalp.Length; t += 3)
+        {
+            if (!peak.Contains(_body + _scalp[t])) continue;
+            for (int k = t; k < t + 3; k++)
+            {
+                _scalp[k] = slot < seam.Count ? seam[slot++] - _body : 0;
+                _i[_r.Body.Index.Length + k] = _body + _scalp[k];
+            }
+        }
     }
 
     /// <summary>The knit stretches over the ears, then rolls up into a ribbed cuff.</summary>
