@@ -147,7 +147,9 @@ jobs:
             & $env:GODOT --headless --path . --script "res://tools/check-shop-$probe.gd" 2>&1 | Tee-Object -FilePath "$probe.log"
             if ($LASTEXITCODE -or (Select-String -Quiet -Path "$probe.log" -Pattern '^(SCRIPT |SHADER )?ERROR:')) { throw "Failed $probe check" }
           }
-          if (!(Select-String -Quiet -Path street.log -Pattern '^SHOP STREET visited=.* failures=0 on the actual streets
+          if (!(Select-String -Quiet -Path street.log -Pattern '^SHOP STREET visited=24 failures=0$')) { throw 'Street check did not finish' }
+          if (!(Select-String -Quiet -Path fronts.log -Pattern '^Shop fronts: .* 0 failures$')) { throw 'Facade check did not finish' }
+      - name: Walk into the new shops on the actual streets
         if: always()
         timeout-minutes: 42
         run: |
@@ -165,40 +167,4 @@ jobs:
             godot/rooms.log
             godot/street.log
             godot/fronts.log
-          retention-days: 7
-)) { throw 'Street check did not finish' }
-          if (!(Select-String -Quiet -Path fronts.log -Pattern '^Shop fronts: .* 0 failures on the actual streets
-        if: always()
-        timeout-minutes: 29
-        run: |
-          $env:EVEREST_KTM_CHECK = (New-Item -ItemType Directory "$env:RUNNER_TEMP\review").FullName
-          $log = Join-Path $env:RUNNER_TEMP review.log
-          & $env:GODOT --path . --display-driver windows --rendering-method mobile --rendering-driver d3d12 --audio-driver Dummy --resolution 960x540 --fixed-fps 10 res://scenes/kathmandu.tscn -- --quality=medium --windowed 2>&1 | Tee-Object -FilePath $log
-          if ($LASTEXITCODE -or !(Select-String -Quiet -Path $log -Pattern '^LOCAL VISITS COMPLETE$') -or (Select-String -Quiet -Path $log -Pattern '^(SCRIPT |SHADER )?ERROR:')) { throw 'Visit failed' }
-      - uses: actions/upload-artifact@v7
-        if: always()
-        with:
-          name: shop-views
-          path: |
-            ${{ runner.temp }}/review/*.png
-            ${{ runner.temp }}/review.log
-            godot/rooms.log
-          retention-days: 7
-)) { throw 'Facade check did not finish' }
-      - name: Walk into the new shops on the actual streets
-        if: always()
-        timeout-minutes: 29
-        run: |
-          $env:EVEREST_KTM_CHECK = (New-Item -ItemType Directory "$env:RUNNER_TEMP\review").FullName
-          $log = Join-Path $env:RUNNER_TEMP review.log
-          & $env:GODOT --path . --display-driver windows --rendering-method mobile --rendering-driver d3d12 --audio-driver Dummy --resolution 960x540 --fixed-fps 10 res://scenes/kathmandu.tscn -- --quality=medium --windowed 2>&1 | Tee-Object -FilePath $log
-          if ($LASTEXITCODE -or !(Select-String -Quiet -Path $log -Pattern '^LOCAL VISITS COMPLETE$') -or (Select-String -Quiet -Path $log -Pattern '^(SCRIPT |SHADER )?ERROR:')) { throw 'Visit failed' }
-      - uses: actions/upload-artifact@v7
-        if: always()
-        with:
-          name: shop-views
-          path: |
-            ${{ runner.temp }}/review/*.png
-            ${{ runner.temp }}/review.log
-            godot/rooms.log
           retention-days: 7
