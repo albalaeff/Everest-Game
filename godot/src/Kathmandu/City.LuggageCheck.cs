@@ -223,6 +223,55 @@ public partial class City
         }
         GD.Print("KTM BAG COMPLETE");
 
+        // Use the normal shoulder camera, with both walking speeds on the same level floor.
+        // Measure the posed shoe after contact correction and the two-bone solve.
+        async Task WalkCycle(bool slow)
+        {
+            ReturnToArrivals();
+            await settle(18);
+            string name = slow ? "calm" : "brisk";
+            float[] roll = new float[2], strike = new float[2], pass = new float[2];
+            float error = 0, spread = 0;
+            Press(Key.Ctrl, slow);
+            Press(Key.W, true);
+            try
+            {
+                for (int i = 0; i < 36; i++)
+                {
+                    if (render == null) await frames(3);
+                    else
+                    {
+                        await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+                        using var image = GetViewport().GetTexture().GetImage();
+                        render($"stride-{name}-{i:D2}", image);
+                    }
+                    if (i < 10) continue;
+                    error = Mathf.Max(error, _traveller.SupportError);
+                    var line = Vector3.Right.Rotated(Vector3.Up, _yaw);
+                    spread = Mathf.Max(spread, Mathf.Abs(line.Dot(_traveller.Legs[5] - _traveller.Legs[2])));
+                    for (int leg = 0; leg < 2; leg++)
+                    {
+                        var (loaded, pitch, bend) = _traveller.WalkSample(leg);
+                        if (!loaded) pass[leg] = Mathf.Max(pass[leg], bend);
+                        else
+                        {
+                            roll[leg] = Mathf.Max(roll[leg], -pitch);
+                            strike[leg] = Mathf.Max(strike[leg], pitch);
+                        }
+                    }
+                }
+            }
+            finally { Press(Key.W, false); Press(Key.Ctrl, false); }
+            GD.Print($"KTM STRIDE {name} toe-up={strike[0]:F3}/{strike[1]:F3} heel-up={roll[0]:F3}/{roll[1]:F3} " +
+                $"knee={pass[0]:F1}/{pass[1]:F1} width={spread:F3} loaded-error={error:F4}");
+            for (int leg = 0; leg < 2; leg++)
+            {
+                verify(strike[leg] > .009f && roll[leg] > .022f, $"{name} shoe {leg} rolls heel to toe under load");
+                verify(pass[leg] is > 25 and < 85, $"{name} knee {leg} folds during recovery");
+            }
+            verify(error < .01f && spread < .32f, $"{name} supported walk without a wide split");
+        }
+
         // The same trip at normal speed and at 20 rendered samples per second.
         // Keep the path clear above the traveller, even as the lens leaves the passport wall.
         async Task FollowOnFoot()
@@ -311,6 +360,8 @@ public partial class City
             GD.Print($"KTM CLOTH peak={motion * 1000:F2}mm");
             verify(motion is > .0002f and <= .0111f, "bounded jacket movement during starts, running and turns");
             verify(_traveller.Still, "back at rest after turning");
+            await WalkCycle(true);
+            await WalkCycle(false);
             await CheckFollowClearance(settle, verify, render);
             Handle(camera);
             verify(!_outsideView, "return to first person");
@@ -469,6 +520,17 @@ internal sealed partial class Traveller
     {
         var face = _skin.GetActiveMaterial(FaceSurface);
         return ReferenceEquals(face, _hiddenFace) ? null : face;
+    }
+
+    internal (bool Loaded, float Pitch, float Bend) WalkSample(int i)
+    {
+        var limb = _sides[i];
+        var foot = Pose(limb.Foot);
+        var knee = Pose(limb.Knee).Origin;
+        var heel = foot * new Vector3(.102f, -.072f, 0);
+        var toe = foot * new Vector3(.097f, .206f, 0);
+        var bend = (knee - Pose(limb.Hip).Origin).AngleTo(foot.Origin - knee);
+        return (limb.Loaded, toe.Y - heel.Y, Mathf.RadToDeg(bend));
     }
 
     // Clearance of the higher shoe above the level arrivals floor, after IK.
