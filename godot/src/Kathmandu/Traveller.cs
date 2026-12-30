@@ -195,10 +195,14 @@ internal sealed partial class Traveller
         _space.Origin += _model.Position;
         // The clip turns the collarbones and leaves them where they are, which is not where a turn of the shoulders had them.
         foreach (var limb in _sides) _rig.SetBonePose(limb.Collar, _standing[limb.Collar]);
+        // Luggage has its own planted turn. The temple resolves its treads without MoveAndSlide.
+        bool loose = !InFlight && !laden && (Underfoot is not null || feet.IsOnFloor());
+        var travel = _root.Basis.Transposed() * _direction;
+        float weight = Mathf.SmoothStep(0, 1, _blend), swinging = weight * Mathf.SmoothStep(.35f, .9f, Short);
+        SampleStride(feet, travel, weight, loose);
         // Frames 1..33 loop. Frame 34 is the separate stop used at lane 03.
         const double frame = 1d / 30;
-        _motion.Seek(frame + (_end - 2 * frame) * (_phase / Mathf.Tau), true);
-        float weight = Mathf.SmoothStep(0, 1, _blend), swinging = weight * Mathf.SmoothStep(.35f, .9f, Short);
+        _motion.Seek(frame + (_end - 2 * frame) * (_posePhase / Mathf.Tau), true);
         for (int i = 0; i < _standing.Length; i++)
             _rig.SetBonePose(i, _standing[i].InterpolateWith(_rig.GetBonePose(i), _arms[i] ? swinging : weight));
 
@@ -210,7 +214,7 @@ internal sealed partial class Traveller
         {
             // The walk rises over the support leg. A runner compresses there
             // and rises between contacts. Keep shoe targets in floor space.
-            var drop = Vector3.Down * (free * _run * (.031f + .047f * Mathf.Cos(2 * _phase)));
+            var drop = Vector3.Down * (free * _run * (.031f + .047f * Mathf.Cos(2 * _posePhase)));
             _model.Position += drop;
             _space.Origin += drop;
         }
@@ -221,8 +225,7 @@ internal sealed partial class Traveller
         if (free > 0)
         {
             // Lead with the chest, keep the gaze level and bank into turns.
-            var local = _root.Basis.Transposed() * _direction;
-            float lean = local.Z * free * Mathf.Lerp(.035f, .20f, _run);
+            float lean = travel.Z * free * Mathf.Lerp(.035f, .20f, _run);
             float bank = free * _bank * Mathf.Lerp(.10f, .32f, _run);
             var tip = new Basis(Vector3.Back, bank) * new Basis(Vector3.Right, lean);
             var head = Pose(_head).Basis;
@@ -238,10 +241,7 @@ internal sealed partial class Traveller
         }
         Pivot(dt, !cue.Free && cue.Right.Weight > .99f && cue.Squat == 0 && _blend < .08f);
         Sidle(dt);
-        var travel = _root.Basis.Transposed() * _direction;
         Span<Transform3D> ankles = stackalloc Transform3D[2];
-        // Luggage has its own planted turn. The temple resolves its treads without MoveAndSlide.
-        bool loose = !InFlight && !laden && (Underfoot is not null || feet.IsOnFloor());
         if (!loose) _shoes.Reset();
         for (int i = 0; i < 2; i++)
         {
@@ -253,8 +253,8 @@ internal sealed partial class Traveller
             {
                 // The elbow trails each change of direction at the shoulder.
                 float drive = free * _run * limb.Side;
-                float upper = -.25f * tuck + drive * .23f * Mathf.Sin(_phase);
-                float elbow = .92f * tuck + drive * .12f * Mathf.Sin(_phase - .42f);
+                float upper = -.25f * tuck + drive * .23f * Mathf.Sin(_posePhase);
+                float elbow = .92f * tuck + drive * .12f * Mathf.Sin(_posePhase - .42f);
                 Orient(limb.Arm, new Basis(Vector3.Right, upper) * Pose(limb.Arm).Basis);
                 Orient(limb.Elbow, new Basis(Vector3.Right, elbow) * Pose(limb.Elbow).Basis);
             }
@@ -304,6 +304,10 @@ internal sealed partial class Traveller
             var foot = ankles[i];
             // Knees go where the walk goes rather than where the hips point.
             var pole = new Basis(Vector3.Up, -_hips * .75f) * (Vector3.Forward + Vector3.Right * limb.Side * (.12f + cue.Squat * 1.05f));
+            // Follow the shoe's toe line on the open street. Retain the crowd
+            // solver's clearance pole through sidles, squats and crossings.
+            var forward = foot.Basis.Y with { Y = 0 };
+            pole = pole.Lerp(forward.Normalized(), _walkRoll);
             Reach(limb.Hip, limb.Knee, limb.Foot, foot.Origin, Close(limb, foot.Origin, pole));
             Orient(limb.Foot, foot.Basis);
             if (limb.Loaded)

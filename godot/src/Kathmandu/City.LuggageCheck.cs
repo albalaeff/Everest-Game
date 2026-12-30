@@ -220,8 +220,77 @@ public partial class City
             // Run the same traversal after the case is stowed on both clocks.
             // The desktop visit keeps its consecutive draws in the bag artifact folder.
             await CheckTraversal(frames, render, verify);
+            // Keep the additional walking time out of the live traffic and vault visits.
+            await WalkCycle(true);
+            await WalkCycle(false);
         }
         GD.Print("KTM BAG COMPLETE");
+
+        // Use the normal shoulder camera, with both walking speeds on the same level floor.
+        // Measure the posed shoe after contact correction and the two-bone solve.
+        async Task WalkCycle(bool slow)
+        {
+            ResetOnFootCamera();
+            _outsideView = true;
+            ReturnToArrivals();
+            await settle(18);
+            string name = slow ? "calm" : "brisk";
+            float[] roll = new float[2], strike = new float[2], pass = new float[2];
+            float error = 0, spread = 0, slip = 0;
+            var previous = new (bool Loaded, Vector3 Heel, Vector3 Toe)[2];
+            var start = Player;
+            Press(Key.Ctrl, slow);
+            Press(Key.W, true);
+            try
+            {
+                for (int i = 0; i < 36; i++)
+                {
+                    if (render == null) await frames(3);
+                    else
+                    {
+                        await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+                        using var image = GetViewport().GetTexture().GetImage();
+                        render($"stride-{name}-{i:D2}", image);
+                    }
+                    if (i < 10) continue;
+                    error = Mathf.Max(error, _traveller.SupportError);
+                    var line = Vector3.Right.Rotated(Vector3.Up, _yaw);
+                    spread = Mathf.Max(spread, Mathf.Abs(line.Dot(_traveller.Legs[5] - _traveller.Legs[2])));
+                    for (int leg = 0; leg < 2; leg++)
+                    {
+                        var (loaded, heel, toe, bend) = _traveller.WalkSample(leg);
+                        var last = previous[leg];
+                        previous[leg] = (loaded, heel, toe);
+                        if (loaded && last.Loaded)
+                        {
+                            // Across two supported draws either the heel or toe can move, never both.
+                            float drift = Mathf.Min(heel.DistanceTo(last.Heel), toe.DistanceTo(last.Toe));
+                            slip = Mathf.Max(slip, drift);
+                        }
+                        float pitch = toe.Y - heel.Y;
+                        if (!loaded) pass[leg] = Mathf.Max(pass[leg], bend);
+                        else
+                        {
+                            roll[leg] = Mathf.Max(roll[leg], -pitch);
+                            strike[leg] = Mathf.Max(strike[leg], pitch);
+                        }
+                    }
+                }
+            }
+            finally { Press(Key.W, false); Press(Key.Ctrl, false); }
+            float distance = start.X - Player.X;
+            GD.Print($"KTM STRIDE {name} travel={distance:F2} slip={slip * 1000:F2}mm toe-up={strike[0]:F3}/{strike[1]:F3} heel-up={roll[0]:F3}/{roll[1]:F3} " +
+                $"knee={pass[0]:F1}/{pass[1]:F1} width={spread:F3} loaded-error={error:F4}");
+            for (int leg = 0; leg < 2; leg++)
+            {
+                verify(strike[leg] > .018f && roll[leg] > .022f, $"{name} shoe {leg} rolls heel to toe under load");
+                verify(pass[leg] is > 25 and < 85, $"{name} knee {leg} folds during recovery");
+            }
+            verify(_outsideView && (slow ? distance is > 2 and < 3 : distance is > 3.5f and < 5),
+                $"{name} walk at the requested speed in shoulder view");
+            verify(slip < .01f, $"{name} contact holds through the roll");
+            verify(error < .01f && spread < .32f, $"{name} supported walk without a wide split");
+        }
 
         // The same trip at normal speed and at 20 rendered samples per second.
         // Keep the path clear above the traveller, even as the lens leaves the passport wall.
@@ -469,6 +538,16 @@ internal sealed partial class Traveller
     {
         var face = _skin.GetActiveMaterial(FaceSurface);
         return ReferenceEquals(face, _hiddenFace) ? null : face;
+    }
+
+    internal (bool Loaded, Vector3 Heel, Vector3 Toe, float Bend) WalkSample(int i)
+    {
+        var limb = _sides[i];
+        var foot = Pose(limb.Foot);
+        var knee = Pose(limb.Knee).Origin;
+        var world = _root.GlobalTransform * foot;
+        var bend = (knee - Pose(limb.Hip).Origin).AngleTo(foot.Origin - knee);
+        return (limb.Loaded, world * Heel, world * Toe, Mathf.RadToDeg(bend));
     }
 
     // Clearance of the higher shoe above the level arrivals floor, after IK.

@@ -91,7 +91,7 @@ internal sealed partial class Traveller
             Hold(limb, new Contact(world * (wrist + palm * Socket), world.Basis * palm, Mathf.Min(.985f, weight), curl));
             _elbowTo = null;
         }
-        float bob = .008f * Mathf.Sin(2 * _phase), tuck = Mathf.SmoothStep(.4f, 1, press.Tuck(side)) * (1 - .8f * press.Brace * (side == press.Arm ? 1 : 0)) * .94f;
+        float bob = .008f * Mathf.Sin(2 * _posePhase), tuck = Mathf.SmoothStep(.4f, 1, press.Tuck(side)) * (1 - .8f * press.Brace * (side == press.Arm ? 1 : 0)) * .94f;
         // Where the walk goes, seen from the chest.
         var way = new Vector3(side * Mathf.Sin(Mathf.Abs(press.Turn)), 0, -Mathf.Cos(press.Turn));
         Vector3 ahead = At(side * .225f, .985f + bob, .02f) + chest * way * .17f, belly = At(side * Mathf.Lerp(.14f, .035f, sideways), 1.045f + bob, -.15f);
@@ -188,8 +188,8 @@ internal sealed partial class Traveller
         Footing.Shoe Shoe(int i, Transform3D ankle)
         {
             var toe = ankle.Basis.Y;
-            float cycle = Mathf.Abs(Mathf.Wrap(_phase / Mathf.Tau + (_sides[i].Side > 0 ? .5f : 0), 0f, 1f) - .5f);
-            return new(Mark(ankle * Ball), Mathf.Atan2(-toe.X, -toe.Z), weight < .5f || cycle < Mathf.Lerp(.27f, .15f, _run));
+            float cycle = Mathf.Abs(Phase(_sides[i].Side));
+            return new(Mark(ankle * Ball), Mathf.Atan2(-toe.X, -toe.Z), weight < .5f || cycle < SupportHalf);
         }
         _toes.Clear();
         foreach (var q in Beside) if (q.Feet is { } theirs) foreach (var foot in theirs.Feet) _toes.Add(foot.Sole);
