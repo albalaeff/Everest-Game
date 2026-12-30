@@ -112,6 +112,8 @@ jobs:
                       _v[i] = v with { At = p, Normal = n.Normalized() };
           '@
           $original = (Get-Content $wardrobe) -join "`n"
+          $baseline = $baseline.ReplaceLineEndings("`n")
+          $trial = $trial.ReplaceLineEndings("`n")
           if (!$original.Contains($baseline)) { throw 'Missing wardrobe fixture' }
           $changed = $original.Replace($baseline,$trial)
           $changed | Set-Content $wardrobe
