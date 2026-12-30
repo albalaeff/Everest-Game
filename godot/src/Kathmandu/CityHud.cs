@@ -164,7 +164,7 @@ public partial class CityHud : Node2D
                 Game.Loading ? "E   Continue     C   Camera     Backspace   Cancel loading     Esc   Pause" :
                 Game.GreetingRudi ? "G   Release     W A S D   Walk away     C   Camera     Esc   Pause" :
                 !trip.Stowed ? "W A S D   Walk     Mouse   Look     C   Suitcase view     Shift   Run     G   Reach out to Rudi     I   Supplies     Esc   Locations" :
-                "W A S D   Walk     Mouse   Look     C   Camera     Shift   Run     G   Reach out to Rudi     I   Supplies     J   Journal     Esc   Locations";
+                "WASD   Move    Ctrl   Walk    Shift   Run    Space   Jump / Vault    C   View    G   Rudi    I   Supplies    J   Journal    Esc   Locations";
             if (Game.Delivery == 1 && !Game.Driving)
             {
                 Rect(_width - 348, 25, 322, 58, _dark);
