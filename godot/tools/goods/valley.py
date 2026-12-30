@@ -108,11 +108,12 @@ def karahi():
              (94, 45), (71, 22), (40, 5), (0, 5)], "62625e", "steel")
     bead(g, 110, 74, 3.6, "b8aba0", "steel")
     for side in (-1, 1):
+        g.at()
         x = .103 * side
-        g.tube([(x, .053, -.033), (x*1.19, .095, -.035), (x*1.25, .116, 0),
-                (x*1.19, .095, .035), (x, .053, .033)], .005, BRONZE, "brass", n=32, sides=12)
+        g.tube([(x*.94, .053, -.033), (x*1.19, .095, -.035), (x*1.25, .116, 0),
+                (x*1.19, .095, .035), (x*.94, .053, .033)], .005, BRONZE, "brass", n=32, sides=12)
         for z in (-.033, .033):
-            g.at(x, .048, z).ball(.007, .007, .007, BRONZE, "brass")
+            g.at(x*.94, .046, z).ball(.007, .007, .007, BRONZE, "brass")
     return g
 
 
@@ -286,6 +287,8 @@ def main():
         count = sum(len(s[-1]) for s in surfaces)
         print(name, count, np.round(points.min(0), 4), np.round(points.max(0), 4), flush=True)
         assert np.isfinite(points).all() and abs(points[:, 1].min()) < .001
+        if name == "karahi":
+            assert abs(points[:, 0].min() + points[:, 0].max()) < .0001
         assert 2500 <= count <= 18000
         library[name] = surfaces
     write(sys.argv[1], library)
