@@ -16,6 +16,7 @@ func run() -> void:
         return
     seed(SEED)
     build_street()
+    stage_fronts()
     setup_view()
     await physics_frame
     await physics_frame
@@ -39,6 +40,18 @@ func run() -> void:
     await apertures()
     print("SHOP PROFILE COMPLETE failures=", failures)
     quit(1 if failures else 0)
+
+# The stock fixture's last few doors narrow to one pixel or less behind the jambs.
+# Spread the same unscaled rooms across a wider street for this measurement only.
+func stage_fronts() -> void:
+    for i in rooms.size():
+        var side := 1 if i%2 else -1
+        var room := rooms[i]
+        room.position = Vector3(side*14.6, 0, -13.7-7.85*floorf(i*.5))
+        room.rotation.y = -side*deg_to_rad(81.5)
+        if i >= 2:
+            var prev := rooms[i-2]
+            check(absf(prev.to_local(room.position).x) > prev.half_width()+room.half_width(), "Overlapping shops")
 
 func setup_view() -> void:
     # City.OwnEye at rest and the High viewport and sun settings, without the rest of the city.
@@ -95,6 +108,7 @@ func measure(stage: String) -> Array:
     var detail := {"fittings":0, "shell_only":0, "proxy":0}
     var order: Array[String] = []
     for room in rooms:
+        check(room._shell.visible != room._proxy.visible, "Expected a single exterior tier")
         var tier := "proxy" if room._proxy.visible else ("fittings" if room._fittings.visible else "shell_only")
         detail[tier] += 1
         order.append(tier)
