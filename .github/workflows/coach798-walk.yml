@@ -1,0 +1,91 @@
+name: Coach 798 Windows walk
+on:
+  push:
+    branches: ["qa/798-coach-walk"]
+
+permissions:
+  contents: read
+
+jobs:
+  walk:
+    if: github.repository == 'albalaeff/Everest-Game' && github.event.repository.private == false
+    runs-on: windows-2025
+    timeout-minutes: 35
+    defaults:
+      run:
+        shell: pwsh
+        working-directory: godot
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+      DOTNET_NOLOGO: "1"
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Verify and install Godot for Windows
+        run: |
+          $release = '4.8-stable'
+          $url = "https://github.com/godotengine/godot/releases/download/$release"
+          $archive = "Godot_v${release}_mono_win64.zip"
+          $zip = Join-Path $env:RUNNER_TEMP $archive
+          $sums = Join-Path $env:RUNNER_TEMP SHA512-SUMS.txt
+          Invoke-WebRequest "$url/SHA512-SUMS.txt" -OutFile $sums -MaximumRetryCount 3
+          Invoke-WebRequest "$url/$archive" -OutFile $zip -MaximumRetryCount 3
+          $hash = (Get-FileHash $zip -Algorithm SHA512).Hash
+          $pattern = '^' + $hash + '\s+\*?' + [regex]::Escape($archive) + '$'
+          if (!(Select-String -Quiet -Path $sums -Pattern $pattern)) { throw 'Editor checksum mismatch' }
+          $dir = Join-Path $env:RUNNER_TEMP editor
+          Expand-Archive -Path $zip -DestinationPath $dir
+          $editors = @(Get-ChildItem $dir -Recurse -Filter '*_console.exe')
+          if ($editors.Count -ne 1) { throw 'Expected one Godot console executable' }
+          "GODOT=$($editors[0].FullName)" >> $env:GITHUB_ENV
+          git rev-parse HEAD
+
+      - name: Check the four reviewed files and install the observer only in this checkout
+        run: |
+          git rev-parse HEAD
+          # PR #798 at cc19bf0b508f95e1f47c8799c074b33fdd987de4 over cb9e6ae12de80dec4fff30d641e4ebad18aae529.
+          if ((git hash-object 'src/Coaching/ClimbCoach.cs') -ne 'bf14af469ec03309e722e608e39e83ff1f0c1c24') { throw 'Unexpected godot/src/Coaching/ClimbCoach.cs' }
+          if ((git hash-object 'src/Coaching/CoachMarkEdge.cs') -ne 'b92935edae21e4fc3f9290cc47b3cc92d936f621') { throw 'Unexpected godot/src/Coaching/CoachMarkEdge.cs' }
+          if ((git hash-object 'tests/Coach/CoachMarkEdgeTests.cs') -ne '3818eec8f798633c936d51678127f4676cf5ded0') { throw 'Unexpected godot/tests/Coach/CoachMarkEdgeTests.cs' }
+          if ((git hash-object 'tests/Everest.Tests.csproj') -ne 'a7766ce8dc211632769922e6b3e508802b4a3022') { throw 'Unexpected godot/tests/Everest.Tests.csproj' }
+          Copy-Item ../.github/coach798/CoachWalkProbe.cs .
+          Copy-Item ../.github/coach798/walk.gd .
+          $profileDir = "Everest798-$env:GITHUB_RUN_ID-$env:GITHUB_RUN_ATTEMPT"
+          $app = "[application]`nconfig/use_custom_user_dir=true`nconfig/custom_user_dir_name=`"$profileDir`""
+          (Get-Content project.godot -Raw).Replace('[application]', $app) | Set-Content project.godot -Encoding utf8
+          & $env:GODOT --headless --path . --import
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          dotnet build Everest.csproj --nologo -warnaserror
+
+      - name: Walk past the first rope and follow the live coach cue
+        timeout-minutes: 15
+        run: |
+          Add-Type -AssemblyName System.Windows.Forms
+          $desktop = [System.Windows.Forms.SystemInformation]::VirtualScreen
+          if ([System.Windows.Forms.Cursor]::Clip -ne $desktop) { throw 'Unexpected cursor limits' }
+          $env:APPDATA = (New-Item -ItemType Directory "$env:RUNNER_TEMP\coach-profile").FullName
+          $env:COACH_OUTPUT = (New-Item -ItemType Directory "$env:RUNNER_TEMP\coach-frames").FullName
+          $log = Join-Path $env:COACH_OUTPUT walk.log
+          & $env:GODOT --path . --display-driver windows --rendering-method mobile --rendering-driver d3d12 --audio-driver Dummy --resolution 960x540 --script res://walk.gd -- --climb-through --manual --seed=1 --along=17 --hour=7:10 --windowed --quality=medium --pictures=0 2>&1 | Tee-Object -FilePath $log
+          $code = $LASTEXITCODE
+          $after = [System.Windows.Forms.Cursor]::Clip
+          Write-Host "COACH EXIT $code cursor $after desktop $desktop"
+          if ($code -or $after -ne $desktop -or (Get-Process 'Godot_v*' -ErrorAction SilentlyContinue)) { throw 'Window or shutdown failed' }
+          $lines = Get-Content $log
+          if ($lines -cnotcontains 'COACH WALK COMPLETE' -or !($lines -match '^COACH PASS R clipped approach') -or ($lines -match '^(SCRIPT |SHADER )?ERROR:')) { throw 'Incomplete or invalid walk' }
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: coach-798-walk
+          path: |
+            ${{ runner.temp }}/coach-frames/walk-*.jpg
+            ${{ runner.temp }}/coach-frames/walk.log
+          retention-days: 3
+          if-no-files-found: warn

@@ -137,16 +137,16 @@ internal sealed class ClimbCoach(ClimbHud hud, string? saves)
                 var spot = climb.Trail.Place(mark.At, mark.Side);
                 var at = new Vector3((float)spot.X, (float)spot.Y, (float)spot.Z);
                 var on = camera.UnprojectPosition(at);
-                if (!camera.IsPositionBehind(at) && inside.HasPoint(on))
+                bool behind = camera.IsPositionBehind(at);
+                if (!behind && float.IsFinite(on.X) && float.IsFinite(on.Y) && inside.HasPoint(on))
                 {
                     marks.Add(new MarkView(on, mark.Words, mark.Key));
                     continue;
                 }
                 // The way to it on the screen, from the eyes: right and up as the eyes are turned.
                 var seen = camera.GlobalTransform.AffineInverse() * at;
-                var toward = new Vector2(seen.X, -seen.Y);
-                toward = toward.LengthSquared() < 1e-6f ? Vector2.Down : toward.Normalized();
-                marks.Add(new MarkView(Edge(inside, toward), mark.Words, mark.Key, toward));
+                var (edge, toward) = CoachMarkEdge.Place(screen, inside, on, behind, new Vector2(seen.X, -seen.Y));
+                marks.Add(new MarkView(edge, mark.Words, mark.Key, toward));
             }
         }
         if (marks.Count == 0 && _marked.Count == 0)
@@ -155,18 +155,6 @@ internal sealed class ClimbCoach(ClimbHud hud, string? saves)
         }
         _marked = marks;
         hud.Mark(marks);
-    }
-
-    /// <summary>Where on the screen a thing off it is marked: from the middle of <paramref name="inside"/>
-    /// out <paramref name="toward"/> it, to the edge.</summary>
-    private static Vector2 Edge(Rect2 inside, Vector2 toward)
-    {
-        var centre = inside.GetCenter();
-        var half = inside.Size / 2;
-        var reach = Mathf.Min(
-            Mathf.Abs(toward.X) < 1e-6f ? float.MaxValue : half.X / Mathf.Abs(toward.X),
-            Mathf.Abs(toward.Y) < 1e-6f ? float.MaxValue : half.Y / Mathf.Abs(toward.Y));
-        return centre + toward * reach;
     }
 
     /// <summary>What's been learnt, kept in the saves' folder.</summary>
