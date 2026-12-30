@@ -495,6 +495,7 @@ def lamp(
     if backing:
         # A wraparound lens exposes the back of the reflector from the pavement.
         with b.near():
+
             def rim(a, s):
                 return np.sin(a) * rx, (s - 1) * 0.003, np.cos(a) * ry
 

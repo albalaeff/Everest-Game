@@ -235,6 +235,12 @@ def trim(b):
             spin=-26,
             backing=True,
         )
+        # The clear lens wraps around the corner. A divider backs the indicator
+        # when seen from the side, without hiding the reflector from the front.
+        with b.near():
+            b.at(0.690, 0.658, -2.103)
+            b.box(0.006, 0.198, 0.180, "66696b", "plastic", r=0.001)
+            b.at()
         parts.signal(b, CAR, 0.62, 0.445, 0.15, 0.05, "d06a14", "amber", solid=front)
         parts.mirror(b, 0.900, 1.155, -1.860, w=0.15, h=0.23, foot=(0.800, 1.10, -1.86))
         parts.handle(b, CAR.solid, -0.955, 0.945, long=0.14, colour=black)

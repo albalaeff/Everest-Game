@@ -209,7 +209,9 @@ def trim(b):
         parts.mirror(b, 0.700, 1.225, -1.140, w=0.12, h=0.16, foot=(0.545, 1.13, -1.10))
         parts.handle(b, solid, -0.670, 0.965, long=0.10, colour=black)
         # Tail lamps, a grab rail by the door, and the flaps.
-        parts.signal(b, None, 0.575, 0.680, 0.208, 0.091, black, "rubber", end=1, solid=solid)
+        # At distance the thin black surround can collapse across the red lens.
+        with b.near():
+            parts.signal(b, None, 0.575, 0.680, 0.208, 0.091, black, "rubber", end=1, solid=solid)
         for x, w, c, k in ((0.537, 0.11, "a3121a", "tail"), (0.630, 0.067, "cf6a18", "amber")):
             parts.signal(b, None, x, 0.680, w, 0.070, c, k, end=1, away=0.010, solid=solid)
         b.at()
