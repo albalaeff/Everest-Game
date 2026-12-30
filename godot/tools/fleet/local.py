@@ -218,7 +218,9 @@ def trim(b):
     with b.both():
         b.shape(front, (0, 0.30, -2.42), (0.94, 0.60, -1.68), 0.011, "33363a", "plastic", **fine)
         b.shape(rear, (0, 0.37, 1.72), (0.94, 0.64, 2.46), 0.011, "33363a", "plastic", **fine)
-        parts.lamp(b, 0.575, 0.763, -2.210, 0.106, 0.080, deep=0.08, spin=-16, ribs=340)
+        parts.lamp(
+            b, 0.575, 0.763, -2.210, 0.106, 0.080, deep=0.08, spin=-16, ribs=340, backing=True
+        )
         parts.lamp(
             b,
             0.734,
@@ -231,6 +233,7 @@ def trim(b):
             colour="e2a05a",
             stuff="amber",
             spin=-26,
+            backing=True,
         )
         parts.signal(b, CAR, 0.62, 0.445, 0.15, 0.05, "d06a14", "amber", solid=front)
         parts.mirror(b, 0.900, 1.155, -1.860, w=0.15, h=0.23, foot=(0.800, 1.10, -1.86))
@@ -275,9 +278,16 @@ def sliding_door(b):
     b.box(0.018, 0.209, 0.093, "25272a", "rubber", r=0.008)
     b.at()
     b.tube(
-        [(-0.849, 0.84, -0.665), (-0.882, 0.86, -0.665),
-         (-0.882, 0.975, -0.665), (-0.849, 0.995, -0.665)],
-        0.014, "46484a", "plastic", sides=8,
+        [
+            (-0.849, 0.84, -0.665),
+            (-0.882, 0.86, -0.665),
+            (-0.882, 0.975, -0.665),
+            (-0.849, 0.995, -0.665),
+        ],
+        0.014,
+        "46484a",
+        "plastic",
+        sides=8,
     )
     # Recess and guide follow the narrowing of the rear quarter.
     rail = [(-CAR.plan(z) + CAR.profile(1.02), 1.02, z) for z in (0.40, 0.8, 1.45, 1.8, 2.02)]
@@ -322,9 +332,16 @@ def inside(b):
             )
         # The aisle rail terminates at the sliding door, with a bent boarding stanchion.
         b.tube(
-            [(-0.645, 0.275, 0.36), (-0.645, 1.46, 0.36),
-             (-0.590, 1.65, 0.36), (-0.42, 1.80, 0.36)],
-            0.017, "c6c9cb", "chrome", sides=8,
+            [
+                (-0.645, 0.275, 0.36),
+                (-0.645, 1.46, 0.36),
+                (-0.590, 1.65, 0.36),
+                (-0.42, 1.80, 0.36),
+            ],
+            0.017,
+            "c6c9cb",
+            "chrome",
+            sides=8,
         )
         b.tube([(-0.645, 0.98, 0.36), (-0.645, 1.35, 0.36)], 0.021, "db9e32", "plastic")
         for z in (-0.51, 0.78, 1.74):
