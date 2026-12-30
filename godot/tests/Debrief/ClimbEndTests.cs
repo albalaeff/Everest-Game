@@ -15,13 +15,24 @@ public class ClimbEndTests
         Assert.Null(end.Frame(0.1, false, false, 600, false));
         Assert.Null(end.Frame(0.1, false, false, 660, false));
         Assert.Null(end.Frame(2.4, false, false, 662, false));
-        Assert.Equal(Ending.Arrived, end.Frame(0.2, false, false, 662, false));
+        Assert.Equal(Ending.Arrived, end.Frame(0.21, false, false, 662, false));
         Assert.Equal(Ending.Arrived, end.Frame(0.1, false, false, 662, false));
         end.Presented();
         Assert.Null(end.Frame(0.1, false, false, 662, false));
         Assert.Null(end.Frame(0.1, false, false, 650, false));
         Assert.Null(end.Frame(0.1, false, false, 660, false));
-        Assert.Equal(Ending.Arrived, end.Frame(2.51, false, false, 660, false));
+        Assert.Equal(Ending.Arrived, end.Frame(2.61, false, false, 660, false));
+    }
+
+    [Fact]
+    public void TheFrameThatFirstShowsTheCampBannerDoesNotSpendItsReadingTime()
+    {
+        var end = new ClimbEnd(Camp);
+        Assert.Null(end.Frame(0.1, false, false, 659, false));
+
+        Assert.Null(end.Frame(3.2, false, false, 660, false));
+        Assert.Null(end.Frame(2.5, false, false, 660, false));
+        Assert.Equal(Ending.Arrived, end.Frame(0.11, false, false, 660, false));
     }
 
     [Theory]
@@ -38,7 +49,7 @@ public class ClimbEndTests
         Assert.Null(end.Frame(2.6, false, false, 659, false));
         Assert.Null(end.Frame(0.1, false, false, 660, false));
         Assert.Null(end.Frame(2.4, false, false, 660, false));
-        Assert.Equal(Ending.Arrived, end.Frame(0.2, false, false, 660, false));
+        Assert.Equal(Ending.Arrived, end.Frame(0.21, false, false, 660, false));
     }
 
     [Fact]
