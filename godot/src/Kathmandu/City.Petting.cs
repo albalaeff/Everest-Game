@@ -24,7 +24,7 @@ public partial class City
         if (_pets != null) { LeaveBe(); return true; }
         if (!HandsFree || _life.Animals.Within(Player, _yaw) is not { } near || !near.Mind.Pet()) return false;
         // Stop behind the ears. Reaching down the neck puts the cuff through the crown.
-        (_pets, _petFor, _strokes, _span, _near) = (near, 0, 0, near.Self.Cow ? .74f : .42f, .62f);
+        (_pets, _petFor, _strokes, _span, _near) = (near, 0, 0, near.Self.Cow ? .74f : .25f, .62f);
         _beforePet = near.Self.Cow ? null : _pitch;
         _petPitch = _pitch;
         return true;
@@ -64,10 +64,12 @@ public partial class City
             _onFur = Mathf.MoveToward(_onFur, ready ? 1 : 0, dt * 2.2f);
             _strokes = ready ? (_strokes + dt / Strokes) % 1 : 0;
             // As far as the arm goes, and a step nearer if that is not far.
-            if (_onFur > .9f && _traveller.GripError > .008f) (_span, _near) = (Math.Max(.3f, _span - .5f * dt), Math.Max(.46f, _near - .12f * dt));
+            if (_onFur > .9f && _traveller.GripError > .008f)
+                (_span, _near) = (Math.Max(it.Self.Cow ? .3f : .16f, _span - .5f * dt), Math.Max(.46f, _near - .12f * dt));
             // Along the lie of the hair, then up and back.
             float back = _strokes < Lies ? 0 : (_strokes - Lies) / (1 - Lies);
-            float u = _strokes < Lies ? Mathf.Lerp(.08f, _span, Mathf.SmoothStep(0, 1, _strokes / Lies)) : Mathf.Lerp(_span, .08f, Mathf.SmoothStep(0, 1, back));
+            float first = it.Self.Cow ? .08f : 0;
+            float u = _strokes < Lies ? Mathf.Lerp(first, _span, Mathf.SmoothStep(0, 1, _strokes / Lies)) : Mathf.Lerp(_span, first, Mathf.SmoothStep(0, 1, back));
             (at, out_, on) = it.Body.Nap(u);
             var hand = new Vector3(at.X, at.Y, at.Z) - Player;
             (_out, _along) = (new(out_.X, out_.Y, out_.Z), new(on.X, on.Y, on.Z));
