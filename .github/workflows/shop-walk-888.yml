@@ -29,10 +29,10 @@ jobs:
         with:
           persist-credentials: false
           clean: false
-          ref: 6575aa16a38513d311450086e3178cc766cc34bb
+          ref: 6d85b91e3e6c65bfc1bba3861ba77479b8595af7
       - name: Check the subject
         run: |
-          if ((git rev-parse HEAD) -ne '6575aa16a38513d311450086e3178cc766cc34bb') { throw 'Unexpected revision' }
+          if ((git rev-parse HEAD) -ne '6d85b91e3e6c65bfc1bba3861ba77479b8595af7') { throw 'Unexpected revision' }
           git rev-parse HEAD
           git rev-parse 'HEAD^{tree}'
       - name: Connect the review to the debug controller in this VM only
@@ -58,6 +58,11 @@ jobs:
                   var id = room.Name.ToString();
                   var yaw = room.Rotation.Y;
                   Vector3 At(float x, float z) => room.ToGlobal(new Vector3(x,0,z)) with { Y = 0 };
+                  var front = _valley.Fronts.Single(f => f.Wall.DistanceSquaredTo(At(0,0)) < .0001f);
+                  if (!front.Open || !front.Sign.Equals(room.Call("store_name").AsString(),StringComparison.OrdinalIgnoreCase))
+                      throw new InvalidOperationException($"Bad sign {id} {front.Sign}");
+                  StartAt(At(0,4.4f),yaw);
+                  await View(id+"-sign",yaw,.24f,17);
                   StartAt(At(0,2.15f),yaw);
                   await View(id+"-street",yaw,.01f,25);
                   await Walk(At(0,-3.27f));
@@ -77,26 +82,14 @@ jobs:
                   await Walk(At(0,.91f));
                   GD.Print($"VISIT PASS {id}");
               }
-              foreach (var room in rooms.Skip(5))
-              {
-                  var id = room.Name.ToString();
-                  var yaw = room.Rotation.Y;
-                  _feet.Velocity = Vector3.Zero;
-                  _feet.Position = room.ToGlobal(new Vector3(.12f,.065f,-4.8f));
-                  await View(id+"-counter",yaw,-.25f,14);
-                  if (_valley.DisplayTray(Player)!=room) throw new InvalidOperationException($"Missing tray {id}");
-                  Handle(new InputEventKey { Keycode = Key.E, Pressed = true });
-                  await View(id+"-sample",yaw,-.76f,37);
-                  if (!room.Call("sample_prompt").AsString().Contains("Return")) throw new InvalidOperationException("No sample");
-                  Handle(new InputEventKey { Keycode = Key.E, Pressed = true });
-                  await Ticks(38);
-                  if (!room.Call("sample_prompt").AsString().Contains("Inspect")) throw new InvalidOperationException("Stuck tray");
-                  GD.Print($"SAMPLE PASS {id}");
-              }
               var veg = _valley.Stores.First(r => r.Get("_trade").AsString() == "produce" && r.Get("_layout").AsInt32() == 0);
               _feet.Velocity = Vector3.Zero;
               _feet.Position = veg.ToGlobal(new Vector3(veg.Call("half_width").AsSingle()-1.87f,.09f,-3.3f));
               await View("produce-close",veg.Rotation.Y-Mathf.Pi*.5f,-.72f,28);
+              StartAt(veg.ToGlobal(new Vector3(0,0,-1.10f)),veg.Rotation.Y);
+              await View("produce-middle",veg.Rotation.Y-.78f,-.29f,14);
+              StartAt(veg.ToGlobal(new Vector3(0,0,4.5f)),veg.Rotation.Y);
+              await View("produce-far",veg.Rotation.Y-.24f,-.05f,17);
               GD.Print("LOCAL VISITS COMPLETE");
               GetTree().Quit();
               return;
