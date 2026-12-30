@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using System.Reflection;
 using Everest.Climbing;
 using Everest.Climbers;
 using Everest.Core;
@@ -20,6 +21,11 @@ public partial class OwnCatchWindowProbe : Node, IFigureHook
     private const string Line = "first-crevasse";
     // The historical manual catch crossed this part of the intact ladder (#557/#558).
     private const double SlipAt = 36.82;
+
+    private static readonly FieldInfo? SolverField = typeof(RopeGear).GetField("_fall", BindingFlags.Instance | BindingFlags.NonPublic);
+    private static readonly FieldInfo? GroundField = typeof(RopeGear).GetField("_ground", BindingFlags.Instance | BindingFlags.NonPublic);
+    private static readonly string[] LimbNames =
+        ["left elbow", "right elbow", "left wrist", "right wrist", "left knee", "right knee", "left ankle", "right ankle"];
 
     private Climb _climb = null!;
     private Walker _walker = null!;
@@ -101,16 +107,31 @@ public partial class OwnCatchWindowProbe : Node, IFigureHook
         var gear = GetNodeOrNull<RopeGear>("../Ropework/Own");
         var both = gear?.Ropes.Anchors() is [not null, not null];
         double mismatch = -1, ice = -1, limbs = -1;
+        string contact = "";
         if (frame?.Eyes is { } eyes && camera.Current && camera.GlobalTransform.IsFinite())
         {
             mismatch = at.DistanceTo(new Vector3((float)eyes.X, (float)eyes.Y, (float)eyes.Z));
             _terrain.Around(frame.Pose.OnBone(ClimberRig.Pelvis, 0, 0, 0));
             ice = _terrain.Depth(new V3(at.X, at.Y, at.Z), out _);
             limbs = double.PositiveInfinity;
-            foreach (var point in FallingBody.Points.AsSpan(10, 8))
+            var firstLimb = FallingBody.At.Elbows.Left;
+            var nearest = 0;
+            V3 nearestJoint = default;
+            for (var index = firstLimb; index < FallingBody.Points.Length; index++)
             {
+                var point = FallingBody.Points[index];
                 var joint = frame.Pose.OnBone(point.Bone, point.At.X, point.At.Y, point.At.Z);
-                limbs = Math.Min(limbs, _terrain.Depth(joint, out _) - point.Radius);
+                var clearance = _terrain.Depth(joint, out _) - point.Radius;
+                if (clearance < limbs)
+                {
+                    limbs = clearance;
+                    nearest = index;
+                    nearestJoint = joint;
+                }
+            }
+            if (body.Falling && gear is not null && limbs < -0.035 && nearest >= firstLimb)
+            {
+                contact = Contact(gear, nearest, LimbNames[nearest - firstLimb], nearestJoint, limbs);
             }
         }
         var ropes = gear?.Ropes.Ropes;
@@ -133,10 +154,30 @@ public partial class OwnCatchWindowProbe : Node, IFigureHook
             ["mismatch"] = mismatch,
             ["ice"] = double.IsFinite(ice) ? ice : -1,
             ["limbs"] = double.IsFinite(limbs) ? limbs : -1,
+            ["contact"] = contact,
             ["first_chord"] = ropes is { Count: 2 } ? Chord(ropes[0]) : 0,
             ["second_chord"] = ropes is { Count: 2 } ? Chord(ropes[1]) : 0,
             ["yaw"] = _climb.Look.Yaw,
         };
+    }
+
+    private string Contact(RopeGear gear, int index, string name, V3 joint, double clearance)
+    {
+        if (SolverField?.GetValue(gear) is not ClimberFall fall ||
+            GroundField?.GetValue(gear) is not IFallGround ground)
+        {
+            return "Visual solver unavailable";
+        }
+        // Read the same collision surface the live visual solver last used without resetting its lift.
+        var particle = fall.Body.Point(index);
+        var radius = FallingBody.Points[index].Radius;
+        var posed = ground.Depth(joint, out _) - radius;
+        var solved = ground.Depth(particle, out _) - radius;
+        var drawn = _level.Icefall.Ground.Drawn.HeightAt(joint.X, joint.Z);
+        var jointAt = new Vector3((float)joint.X, (float)joint.Y, (float)joint.Z);
+        var cameraLocal = _walker.Camera.ToLocal(jointAt);
+        return FormattableString.Invariant(
+            $"joint={name} posed=({joint.X:F4},{joint.Y:F4},{joint.Z:F4}) solver=({particle.X:F4},{particle.Y:F4},{particle.Z:F4}) radius={radius:F4} probe={clearance:F4} live_pose={posed:F4} live_particle={solved:F4} drawn_vertical={joint.Y - drawn - radius:F4} camera=({cameraLocal.X:F4},{cameraLocal.Y:F4},{cameraLocal.Z:F4}) near={_walker.Camera.Near:F4}");
     }
 
     public bool Airborne()

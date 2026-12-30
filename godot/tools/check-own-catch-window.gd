@@ -133,6 +133,8 @@ func accept_catch() -> bool:
     var last_step: int = sample.step
     var minimum_ice := INF
     var minimum_limb := INF
+    var worst_contact: Image
+    var contact_fact := ""
     var maximum_mismatch := 0.0
     var linked := true
     var settled := false
@@ -150,7 +152,11 @@ func accept_catch() -> bool:
         var y: float = sample.y
         minimum_y = minf(minimum_y, y)
         minimum_ice = minf(minimum_ice, float(sample.ice))
-        minimum_limb = minf(minimum_limb, float(sample.limbs))
+        if float(sample.limbs) < minimum_limb:
+            minimum_limb = float(sample.limbs)
+            if not String(sample.contact).is_empty():
+                worst_contact = root.get_texture().get_image()
+                contact_fact = "draw=%s step=%s %s" % [samples, sample.step, sample.contact]
         maximum_mismatch = maxf(maximum_mismatch, float(sample.mismatch))
         linked = linked and bool(sample.both) and bool(sample.drawn) and not bool(sample.injured) and float(sample.mismatch) >= 0.0
         var advanced: bool = int(sample.step) > last_step
@@ -180,6 +186,9 @@ func accept_catch() -> bool:
             aim.relative = Vector2(70, 28)
             aim.screen_relative = aim.relative
             Input.parse_input_event(aim)
+    if worst_contact != null:
+        print("CATCH CONTACT ", contact_fact)
+        record_image(99, worst_contact)
     var caught := check(settled and looking >= 6 and linked and probe.Airborne(),
         "both actual devices hold an unhauled airborne catch and settled hang")
     var clear := check(minimum_ice > 0.06 and minimum_limb >= -0.035 and maximum_mismatch <= 0.0001,
@@ -190,9 +199,11 @@ func accept_catch() -> bool:
         " limb=", minimum_limb, " eye_delta=", maximum_mismatch, " yaw_delta=", float(sample.yaw) - yaw_before)
     return caught and clear and aim_ok
 
-func record_image(number: int):
-    var frame := root.get_texture().get_image()
-    frame.resize(320, 180, Image.INTERPOLATE_LANCZOS)
+func record_image(number: int, frame: Image = null):
+    if frame == null:
+        frame = root.get_texture().get_image()
+    if number != 99:
+        frame.resize(320, 180, Image.INTERPOLATE_LANCZOS)
     var encoded := Marshalls.raw_to_base64(frame.save_png_to_buffer())
     const CHUNK := 3000
     var chunks := ceili(float(encoded.length()) / CHUNK)
