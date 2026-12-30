@@ -24,7 +24,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-          ref: 5dca54f07750bf7d398f3e6fc0d130571f4cc6bb
+          ref: 72bf48a8abc7c51a0fe82474144e0660a591bfe3
 
       - uses: actions/setup-dotnet@v6
         with:
