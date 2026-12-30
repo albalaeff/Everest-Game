@@ -81,6 +81,12 @@ jobs:
                               }
                               continue;
                           }
+                          foreach (int angle in new[] {0,45,90,180})
+                          {
+                              Frame(f, angle, .79f);
+                              await Capture($"keeper-portrait-{angle:000}", 384);
+                          }
+                          var centre = heads[f];
                           Frame(f, 18, .79f);
                           sun.Visible = false;
                           await Capture("keeper-shade", 448);
@@ -88,6 +94,7 @@ jobs:
                           eye.Fov = 60;
                           foreach (int metres in new[] {2, 8, 9, 23, 25})
                           {
+                              heads[f] = centre;
                               Frame(f, 22, metres);
                               Pose();
                               await Capture($"keeper-range-{metres}", 540);
@@ -158,6 +165,39 @@ jobs:
                   if (moved == 0 || flips > 0 || flat > 0 || checkedRoot != seam.Count/3 || checkedRoot == 0)
                       throw new InvalidOperationException("Uncovered or degenerate temple mesh");
           '@
+          $baseline = @'
+                      // The old hem stands out by up to 10 mm. Bring both UV copies
+                      // down to the arc through his sideburn, ear and forehead.
+                      var p = v.At;
+                      float temple = Mathf.SmoothStep(.05f, .068f, Abs(p.X)) * Mathf.SmoothStep(.005f, .025f, p.Z)
+                          * Mathf.SmoothStep(_brow + .04f, _brow - .003f, p.Y);
+                      float width = .082f - 5.25f * (p.Z - .017f) * (p.Z - .017f);
+                      p.X = Mathf.Lerp(p.X, Sign(p.X) * width, temple);
+                      var n = new Vector3(p.X, (p.Y - _brow) * .5f, p.Z - z);
+                      _v[i] = v with { At = p, Normal = n.Normalized() };
+          '@
+          $trial = @'
+                      // Draw the rolled edge into the hair along the normal of an
+                      // oval through the temples. Keep the angle round the skull.
+                      var p = v.At;
+                      float temple = Mathf.SmoothStep(.05f, .068f, Abs(p.X)) * Mathf.SmoothStep(.005f, .025f, p.Z)
+                          * Mathf.SmoothStep(_brow + .04f, _brow - .003f, p.Y);
+                      if (temple > 0)
+                      {
+                          float radius = new Vector2(p.X / .082f, (p.Z - .017f) / .09f).Length();
+                          float scale = Mathf.Lerp(1, 1 / radius, temple);
+                          p.X *= scale;
+                          p.Z = .017f + (p.Z - .017f) * scale;
+                      }
+                      var n = new Vector3(p.X, (p.Y - _brow) * .5f, p.Z - z);
+                      _v[i] = v with { At = p, Normal = n.Normalized() };
+          '@
+          $baseline = $baseline.ReplaceLineEndings()
+          $source = $source.ReplaceLineEndings()
+          if (!$source.Contains($baseline)) { throw 'Missing shape' }
+          $source = $source.Replace($baseline, $trial)
+          $source = $source.Replace('        var fit = Fit(a => .008f - .108f', '        if (_r.Id == "m022") UncapKeeper();' + "`n" + '        var fit = Fit(a => .008f - .108f')
+
           $src = $source.Replace('var peak = new List<int>();', 'var original = _v.ToArray(); var peak = new List<int>();')
           $end = $src.LastIndexOf('    }', $src.IndexOf('    /// <summary>The knit stretches'))
           $src = $src.Insert($end, $probe + "`n")
@@ -186,7 +226,7 @@ jobs:
           Write-Host "Exit $exit at $(git rev-parse HEAD)"
           if ($exit -or $lines -cnotcontains 'KTM CROWD PASS' -or $lines -match '^((SCRIPT|SHADER) )?ERROR:') { throw 'Portrait failure' }
           if ((Get-ChildItem $out -Filter 'control-*.jpg').Count -ne 4) { throw 'Missing rider control' }
-          if ((Get-ChildItem $out -Filter 'keeper-*.jpg').Count -ne 6) { throw 'Missing range and shade' }
+          if ((Get-ChildItem $out -Filter 'keeper-*.jpg').Count -ne 10) { throw 'Missing range and shade' }
           if (!($lines -match '^PROBE keeper ')) { throw 'Missing keeper diagnostics' }
           if (Get-Process 'Godot_v*' -ErrorAction SilentlyContinue) { throw 'Game still running' }
       - uses: actions/upload-artifact@v7
