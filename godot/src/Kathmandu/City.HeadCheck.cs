@@ -157,6 +157,22 @@ public partial class City
                 sun.Visible = false;
                 await Capture(id + "-shade", 448);
                 sun.Visible = lit;
+                // Isolate the camera from the performance. Neither the gaze
+                // nor the lighting should jump when the viewer changes sides.
+                if (id == "m008d")
+                {
+                    foreach (int angle in new[] { -22, -11, 0, 11, 22 })
+                    {
+                        Frame(f, angle, .53f);
+                        await Capture($"eye-turn-{angle}", 512);
+                    }
+                    foreach (int cm in new[] { 150, 350, 700 })
+                    {
+                        Frame(f, 0, cm * .01f);
+                        await Capture($"eye-range-{cm}", 512);
+                    }
+                    Frame(f, 0, .79f);
+                }
                 f.Speaking = true;
                 f.Line = "Can I help you?";
                 var pass = f.Passer!;
@@ -170,6 +186,11 @@ public partial class City
                     var face = f.Live!;
                     bool open = face.Jaw > .52f && jaw <= .52f, shut = face.Lid > .96f && blink <= .96f;
                     (jaw, blink, brow) = (Math.Max(jaw, face.Jaw), Math.Max(blink, face.Lid), Math.Max(brow, face.Brow));
+                    if (id == "f003k" && blink < .96f && face.Lid > .35f && !shut)
+                    {
+                        Frame(f, 3, .76f);
+                        await Capture($"eye-closing-{i}", 416);
+                    }
                     if (open || shut || i == 155)
                     {
                         Frame(f, 3, .76f);
