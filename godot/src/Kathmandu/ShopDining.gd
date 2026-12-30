@@ -34,7 +34,7 @@ func furnish(frame, k, trade: String, layout: int) -> void:
             _pass(frame,k,c,layout)
         "tea":
             _reading_bench(frame,a)
-            frame.box(Vector3(a,1.98,-.293),Vector3(.96,.72,.098),OAK,"wood")
+            frame.box(Vector3(a,1.98,-.2965),Vector3(.96,.72,.105),OAK,"wood")
             _board(k,a,"दूध चिया\nकालो चिया\nअदुवा चिया")
             _brew(frame,k,b)
             _snacks(frame,k,c,layout)
@@ -107,7 +107,7 @@ func _kitchen(f, k, x: float) -> void:
     f.tube(pot-Vector3.UP*.0055,Vector3(.404,.011,.404),STEEL,"metal")
     goods.put(k,"steamer",pot,0,0,1.24)
     goods.put(k,"wok",Vector3(x+.26,1.044,.19),-12)
-    f.box(Vector3(x,1.405,-.272),Vector3(1.1,.99,.054),"847c6f","plaster")
+    f.box(Vector3(x,1.405,-.2965),Vector3(1.1,.99,.103),"847c6f","plaster")
     for i in 6:
         for j in 5:
             k.box(Vector3(x+(i-2.5)*.182,1.008+j*.197,-.237),Vector3(.178,.193,.016),
@@ -119,6 +119,7 @@ func _kitchen(f, k, x: float) -> void:
     f.box(Vector3(x,1.976,.154),Vector3(1.086,.164,.888),STEEL,"metal")
     f.box(Vector3(x,2.125,.068),Vector3(.78,.134,.624),"818d8b","metal")
     f.box(Vector3(x,2.419,-.04),Vector3(.424,.454,.439),STEEL,"metal")
+    f.box(Vector3(x,2.562,-.298),Vector3(.399,.153,.102),IRON,"metal")
     for i in 5:
         k.box(Vector3(x,1.887,-.14+i*.126),Vector3(.9,.014,.067),IRON,"metal")
     k.box(Vector3(x,1.88,.521),Vector3(.86,.028,.05),LIGHTS.momo,"light")
@@ -127,7 +128,7 @@ func _kitchen(f, k, x: float) -> void:
 
 func _pass(f, k, x: float, layout: int) -> void:
     _cabinet(f,x,"774134",STEEL)
-    f.box(Vector3(x,1.98,-.293),Vector3(.96,.72,.098),OAK,"wood")
+    f.box(Vector3(x,1.98,-.2965),Vector3(.96,.72,.105),OAK,"wood")
     _board(k,x,"VEG MOMO\nDAL BHAT\nEXTRA ACHAR")
     # Raised pickup ledge, a row of achar pots and the order rail below the board.
     var depth := .59 + layout*.065
@@ -139,15 +140,18 @@ func _pass(f, k, x: float, layout: int) -> void:
     k.tube(Vector3(x-.247,1.109,depth),Vector3(.332,.014,.332),"bd8549","fabric")
     goods.put(k,"thali",Vector3(x-.247,1.116,depth))
     goods.put(k,"momo_plate",Vector3(x+.238,1.102,depth))
-    goods.put(k,"plates",Vector3(x-.335,.91,.079))
-    goods.put(k,"bowls",Vector3(x-.067,.91,.094))
-    goods.put(k,"cutlery",Vector3(x+.418,.91,.04))
+    _shelf(f,x,1.186)
+    goods.put(k,"plates",Vector3(x-.335,1.186,-.092))
+    goods.put(k,"bowls",Vector3(x-.067,1.186,-.045))
+    goods.put(k,"cutlery",Vector3(x+.418,1.186,-.026))
+    for i in 3:
+        goods.put(k,"bottle_oil",Vector3(x-.14+i*.135,.91,.17),0,i)
     for j in 3:
-        var cup := Vector3(x+.067+j*.108,.969,.196)
+        var cup := Vector3(x+.067+j*.108,1.245,.014)
         k.tube(cup,Vector3(.1,.118,.1),STEEL,"metal")
         k.tube(cup+Vector3.UP*.06,Vector3(.089,.003,.089),["b84423","888936","d18431"][j],"ceramic")
         k.rod(cup+Vector3.UP*.06,cup+Vector3(.018,.171,-.023),.009,STEEL,"metal")
-    k.box(Vector3(x,1.504,-.261),Vector3(1.03,.042,.163),STEEL,"metal")
+    k.box(Vector3(x,1.504,-.264),Vector3(1.03,.042,.17),STEEL,"metal")
     for i in 3+layout:
         k.box(Vector3(x-.41+i*.145,1.427,-.177),Vector3(.109,.156,.012),CREAM,"paper",Vector3(0,0,.08*(i%3-1)))
         k.box(Vector3(x-.41+i*.145,1.50,-.165),Vector3(.033,.04,.013),IRON,"metal")
@@ -172,9 +176,9 @@ func _reading_bench(k, x: float) -> void:
             k.box(p+Vector3(-.075,.009,-.102+i*.026),Vector3(.13,.003,.006),"736655","paper")
 
 func _shelf(f, x: float, y: float) -> void:
-    f.box(Vector3(x,y-.019,-.116),Vector3(1.078,.038,.44),OAK,"wood")
+    f.box(Vector3(x,y-.019,-.1225),Vector3(1.078,.038,.453),OAK,"wood")
     for s in [-1,1]:
-        var back := Vector3(x+s*.432,y-.227,-.314)
+        var back := Vector3(x+s*.432,y-.227,-.333)
         f.rod(back,back+Vector3(0,.19,0),.032,IRON,"metal")
         f.rod(back,back+Vector3(0,.19,.36),.022,IRON,"metal")
 
@@ -195,7 +199,8 @@ func _brew(f, k, x: float) -> void:
         k.thing("jar_big",Vector3(x+(i-2.5)*.17,1.79,-.069),Vector3.ZERO,0,["653822","ede0c4","a26d33"][i%3])
     # A single bulb hangs forward of the tins on a gooseneck wall arm.
     var socket := Vector3(x,2.13,.45)
-    f.rod(Vector3(x,2.496,-.343),Vector3(x,2.496,.45),.029,IRON,"metal")
+    f.box(Vector3(x,2.496,-.332),Vector3(.099,.127,.034),IRON,"metal")
+    f.rod(Vector3(x,2.496,-.349),Vector3(x,2.496,.45),.029,IRON,"metal")
     f.rod(Vector3(x,2.496,.45),socket,.019,IRON,"rubber")
     k.tube(socket,Vector3(.064,.094,.064),BRASS,"brass")
     k.tube(socket-Vector3.UP*.046,Vector3(.247,.024,.247),"29695e","metal")
@@ -227,13 +232,14 @@ func _snacks(f, k, x: float, layout: int) -> void:
         _shelf(f,x,top)
         goods.fill(k,"biscuits",Vector3(x,top,-.064),Vector2(1.014,.31),
             {"i":j+layout,"deep":2,"gap":.014,"lack":.06})
-    k.box(Vector3(x,2.289,-.215),Vector3(1.078,.193,.266),"305b52","wood")
+    k.box(Vector3(x,2.289,-.2155),Vector3(1.078,.193,.267),"305b52","wood")
     k.label(Vector3(x,2.289,-.077),"CHIYA PASAL",.096,CREAM)
 
 # Glazed counters flank the packing recess or run together at one end.
 # Step the trays back on each rise so the names and lower rows stay in view.
 const TRAYS := ["laddu","barfi","jalebi","rasgulla","peda","samosa"]
-const GLASS_FRONT := .847
+const GLASS_FRONT := .838
+const GLASS_SIZE := Vector2(1.02,.946)
 
 func _sweets(f, k, x: float, offset: int) -> void:
     f.box(Vector3(x,.238,.232),Vector3(1.098,.464,.937),"7a2620","wood")
@@ -248,7 +254,11 @@ func _sweets(f, k, x: float, offset: int) -> void:
     for row in 3:
         var y := .537+.316*row
         var z := .592-.078*row
-        f.box(Vector3(x,y-.0225,.287-.039*row),Vector3(1.018,.045,1.056-.078*row),STEEL,"metal")
+        f.box(Vector3(x,y-.0225,.287-.039*row),Vector3(1.021,.045,1.056-.078*row),STEEL,"metal")
+        if row > 0:
+            # Side channels carry the shallower shelves back to both uprights.
+            for s in [-1,1]:
+                f.box(Vector3(x+s*.522,y-.026,.309),Vector3(.024,.031,1.03),BRASS,"brass")
         k.box(Vector3(x,y-.014,z+.226),Vector3(1.017,.024,.008),BRASS,"brass")
         k.box(Vector3(x,y+.256,z+.119),Vector3(.967,.026,.045),"ffebbd","light")
         for i in 3:
@@ -256,14 +266,14 @@ func _sweets(f, k, x: float, offset: int) -> void:
             var p := Vector3(x+(i-1)*.333,y,z)
             goods.put(k,"tray_"+TRAYS[index],p)
             goods.price(k,p+Vector3(.109,0,.192),index)
-            k.box(p+Vector3(-.027,.031,.177),Vector3(.166,.062,.01),CREAM,"paper")
-            k.label(p+Vector3(-.027,.032,.184),TRAYS[index].to_upper(),.024,"7b2021")
+            k.box(p+Vector3(-.027,.031,.177),Vector3(.178,.062,.01),CREAM,"paper")
+            k.label(p+Vector3(-.027,.032,.184),TRAYS[index].to_upper(),.029,"7b2021")
     f.box(Vector3(x,1.485,.292),Vector3(1.107,.094,1.127),"6d231e","wood")
     k.box(Vector3(x,1.489,.861),Vector3(1.107,.036,.014),BRASS,"brass")
     _shelf(f,x,1.842)
     for i in 4:
         goods.put(k,"sweet_box",Vector3(x+(i-1.5)*.247,1.842,-.024),0,i+offset,1.12)
-    f.box(Vector3(x,2.141,-.279),Vector3(1.063,.226,.129),"762a26","wood")
+    f.box(Vector3(x,2.141,-.2815),Vector3(1.063,.226,.135),"762a26","wood")
     k.label(Vector3(x,2.141,-.208),"LADDU  •  PEDA" if offset < 3 else "BARFI  •  JALEBI",.093,"ffe2a1")
 
 func _packing(f, k, x: float, layout: int) -> void:
@@ -286,7 +296,7 @@ func _packing(f, k, x: float, layout: int) -> void:
         _shelf(f,x,y)
         for i in 4:
             goods.put(k,"sweet_box",Vector3(x+(i-1.5)*.252,y,-.017),0,i+j+layout,1.12)
-    f.box(Vector3(x,2.157,-.223),Vector3(1.068,.261,.246),"264b44","wood")
+    f.box(Vector3(x,2.157,-.2245),Vector3(1.068,.261,.249),"264b44","wood")
     k.label(Vector3(x,2.157,-.094),"GIFT BOXES",.103,CREAM)
     k.box(Vector3(x,2.006,-.167),Vector3(.973,.041,.084),LIGHTS.mithai,"light")
 

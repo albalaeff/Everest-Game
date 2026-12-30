@@ -345,7 +345,7 @@ func _workstation(side: int, x: float) -> void:
         for i in 3:
             var offset := (i-1)*1.12
             if not is_equal_approx(offset,Dining.station(_layout)):
-                _case_glass(centre,yaw,Vector3(offset,.965,Dining.GLASS_FRONT),Vector2(1.03,.946))
+                _case_glass(centre,yaw,Vector3(offset,.965,Dining.GLASS_FRONT),Dining.GLASS_SIZE)
     # Align contact to the working edge, including the recessed weigh point.
     var edges: Array = Market.CABINETS if _trade in Dining.LIGHTS else Market.JOINTS.get(_trade,Kit.SECTIONS)
     var depths := work.front_depths(edges)
