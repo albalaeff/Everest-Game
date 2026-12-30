@@ -210,7 +210,40 @@ The [Windows project](../godot/project.godot) uses Godot 4.8 .NET, Vulkan and th
 
 ## 6. Acceptance checklist
 
-The Godot workflow runs [all 48 dressings](../godot/tools/check-shop-rooms.gd) and the [24-shop street](../godot/tools/check-shop-street.gd) after the build. These check physical clearances, support, lighting, stock counts and streaming. The street fixture measures visibility and residency. Hardware frame times require a separate run.
+The Godot workflow runs [all 48 dressings](../godot/tools/check-shop-rooms.gd) and the [24-shop street](../godot/tools/check-shop-street.gd) after the build. These check physical clearances, support, lighting, stock counts and streaming. The headless checks count frustum coverage, rays, resident instances and scene visibility flags. Their full-mesh triangle budgets precede renderer culling and mesh LOD selection.
+
+### Rendered shop street
+
+Use [profile-shop-street.gd](../godot/tools/profile-shop-street.gd) on a hosted Windows desktop with the imported Godot 4.8 .NET debug build. From `godot/`, supply the console executable in `GODOT` and a new output directory. A headless run cannot supply these counters.
+
+```powershell
+$out = (New-Item -ItemType Directory (Join-Path $env:RUNNER_TEMP "shop-views")).FullName
+& $env:GODOT --path . --display-driver windows --rendering-method mobile --rendering-driver d3d12 --audio-driver Dummy --windowed --resolution 960x540 --fixed-fps 60 --script res://tools/profile-shop-street.gd -- "--shop-output=$out"
+```
+
+This is a staged daytime view of the 24 production rooms from the street check, covering 16 trades and three layouts. The original rows gave 24 clear centre rays but only [14 qualifying openings](https://github.com/albalaeff/Everest-Game/actions/runs/52703500744/job/163108335963) at the player's field of view. The profiling script alone moves the rows to x = ±14.6 m, starting at z = −13.7 m with 7.85 m spacing and ∓81.5° yaw towards the street. Each doorway retains its original width.
+
+- **Camera.** Standing eye at (0, 1.63, 0) facing −Z, zero pitch, no input, vertical FOV 71°, near/far 0.045/18,000 m, seed 655. The 960 × 540 window presents a 1920 × 1080 render target. The script checks the captured dimensions.
+- **Quality.** High viewport settings with native 3D scale, 4× MSAA, no FXAA, mesh LOD threshold 1 px and occlusion culling enabled. One sun at (−44°, −30°, 0°), four blended splits to 160 m, 4096 shadow atlas. Fixed filmic daylight isolates the shops from city scenery, traffic and weather.
+- **Matched views.** Enter from z = 100 m, call the existing room visitor once at the eye, wait eight drawn frames and read three consecutive frames after drawing. Unload at z = 100 m and repeat. Compare each room's active tier, resident stock and both render passes. The fixed 60 Hz step controls the clock. The room visitor advances only on the staged position changes.
+- **Aperture test.** After saving the clean frames, switch unshaded, depth-tested cards 13 cm behind the doors from red to green. Their projected spans must be disjoint. An opening counts only if both channels change in the expected directions by at least 0.55 over a continuous 2 × 6 pixel patch at eye height. The cards cast no shadows and appear only in the diagnostic frames. A visible opening does not imply a fully furnished interior at that distance.
+
+#### Windows baseline
+
+[Source `837a3ed5`](https://github.com/albalaeff/Everest-Game/tree/837a3ed50028f8b16b1598be48d22a6c9271c31a) · [Profiling script used for the run](https://github.com/albalaeff/Everest-Game/blob/a84fd3879331169b37e52bda6e706535437f13cd/godot/tools/profile-shop-street.gd) · [Windows log and frames](https://github.com/albalaeff/Everest-Game/actions/runs/52704028139/job/163110022880)
+
+Godot 4.8 .NET (`6b1d9928d`), Mobile, D3D12, Microsoft Basic Render Driver. **24 of 24 openings** passed. The four most distant openings each passed with a two-pixel strip. The three clean readings on approach and the three on return matched.
+
+| Viewport pass | Objects | Primitives | Draws reported |
+|---|---:|---:|---:|
+| Visible | 148 | 202,036 | 148 |
+| Shadow | 52 | 136,084 | 52 |
+
+Four rooms had fittings active, six had the full shell only and fourteen used the distant exterior. Two local lights were active. The [room visitor](../godot/src/Kathmandu/ShopRoom.gd) measures distance to the room centre at local (0, 1.5, −3.8). On approach the proxy yields to the shell at 54 m or less, fittings activate inside 32 m and lights inside 24 m. On departure the corresponding shell and fitting limits are 60 and 38 m. Non-expedition stock unloads beyond 55 m. The fitting instance count before renderer culling was 4,429, with 15,858 resident. Leaving returned residency to 12,811. The two exterior tiers were mutually exclusive at both observations. No duplicate batch was established, so the rendering policy stays unchanged.
+
+Interpret these as **Godot Mobile viewport counters**. In [the Windows build's renderer](https://github.com/godotengine/godot/blob/6b1d9928daae3867beddb1110a99468b4b09cf34/servers/rendering/renderer_rd/forward_mobile/render_forward_mobile.cpp#L982-L985), visible objects and draws both use the culled geometry list size. [Each shadow pass writes its own list size](https://github.com/godotengine/godot/blob/6b1d9928daae3867beddb1110a99468b4b09cf34/servers/rendering/renderer_rd/forward_mobile/render_forward_mobile.cpp#L1641-L1647), so only the last pass's draw value survives. It does not give a four-cascade draw total. The [primitive counter](https://github.com/godotengine/godot/blob/6b1d9928daae3867beddb1110a99468b4b09cf34/servers/rendering/renderer_rd/forward_mobile/render_forward_mobile.cpp#L2339-L2359) accumulates surface primitives, but the mesh LOD path does not multiply the selected count by the instance count. These fields cannot establish exact D3D12 calls, expanded triangle totals, visible fragments, or hardware frame times.
+
+### Remaining acceptance checks
 
 On a pull request the [grade check](../godot/tools/check-kathmandu-grade.gd) sweeps the player capsule through each new side aisle and uses normal input for entry, payment and exit. In the Windows scene artifact each seller sheet shows the doorway view, the seller and then the side bay at eye height. Compare the full sheets with their corresponding exterior views.
 
