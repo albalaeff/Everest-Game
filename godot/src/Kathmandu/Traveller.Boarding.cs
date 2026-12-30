@@ -53,6 +53,7 @@ internal sealed partial class Traveller
     /// <summary>One frame of getting in or out. At either end it is what <see cref="Walk"/> and <see cref="Drive"/> show.</summary>
     internal void Board(ExpeditionCar car, Boarding.Pose pose)
     {
+        SeatClothing();
         _walking = false;
         _root.Visible = true;
         _run = _blend = 0;
@@ -93,6 +94,7 @@ internal sealed partial class Traveller
             }
             Grip(limb, car.WheelPose, side < 0 ? pose.LeftWheel : pose.RightWheel);
         }
+        Flex();
     }
 
     private static Basis Level(Basis basis) => new(Vector3.Up, basis.GetEuler().Y);

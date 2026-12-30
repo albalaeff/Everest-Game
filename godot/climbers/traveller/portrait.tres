@@ -1,0 +1,10 @@
+[gd_resource type="ShaderMaterial" load_steps=4 format=3]
+
+[ext_resource type="Shader" path="res://shaders/traveller_face.gdshader" id="1_face"]
+[ext_resource type="Texture2D" path="res://climbers/traveller/beard.jpg" id="2_pigment"]
+[ext_resource type="Texture2D" path="res://climbers/city/m001_head_normal.jpg" id="3_relief"]
+
+[resource]
+shader = ExtResource("1_face")
+shader_parameter/pigment = ExtResource("2_pigment")
+shader_parameter/relief = ExtResource("3_relief")
