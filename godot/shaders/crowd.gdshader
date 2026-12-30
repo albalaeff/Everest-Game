@@ -265,7 +265,7 @@ vec3 iris_colour(vec2 p, float seed, float pixel) {
 	float r = length(p);
 	float band = clamp(.64 * pixel, .14, 1.85);
 	float pigment = fract(seed * 19.27);
-	vec3 iris = mix(vec3(.038, .016, .008), vec3(.115, .053, .021), pigment);
+	vec3 iris = mix(vec3(.031, .013, .007), vec3(.093, .041, .017), pigment);
 	if (seed > 1.5 && pigment > .62) iris = vec3(.063, .108, .098);
 
 	// A warm collarette around the pupil, a darker limbus and a crescent
@@ -291,15 +291,15 @@ vec3 iris_colour(vec2 p, float seed, float pixel) {
 // direction lights both eyes, regardless of the mirrored iris coordinates.
 // Widen the lobe by the pixel footprint and reduce its peak accordingly.
 float cornea(vec3 ray, float pixel) {
-	vec3 opening = normalize(vec3(sun_direction.x, .48, sun_direction.z));
+	vec3 opening = normalize(vec3(sun_direction.x, .25, sun_direction.z));
 	vec3 delta = ray - opening;
-	float spread = 1. + .26 * pixel * pixel;
-	float key = exp2(-35. * dot(delta, delta) / spread) / spread;
+	float spread = 1. + .42 * pixel * pixel;
+	float key = exp2(-20. * dot(delta, delta) / spread) / spread;
 	// Indirect skylight is less concentrated on the opposite side of the street.
 	vec3 bounce = ray + vec3(opening.x, -opening.y, opening.z);
-	float fill = exp2(-22. * dot(bounce, bounce) / spread) / spread;
+	float fill = exp2(-15. * dot(bounce, bounce) / spread) / spread;
 	float sky = smoothstep(.08, .55, ray.y);
-	return .83 * key + .34 * fill + .037 * sky;
+	return .95 * key + .46 * fill + .025 * sky;
 }
 
 void fragment() {
@@ -350,10 +350,20 @@ void fragment() {
 			float cover = smoothstep(-1.8, 4.8, p.y + .017 * p.x * p.x + 7. * v_fold.y);
 			cavity *= 1. - .58 * cover;
 			if (dist < 11.) {
-				float pixel = max(length(dFdx(p)), length(dFdy(p)));
+				vec2 px = dFdx(p), py = dFdy(p);
+				float pixel = max(length(px), length(py));
 				vec3 eye = iris_colour(p, seed, pixel);
 				if (detail > 0.) {
-					vec3 ray = mat3(INV_VIEW_MATRIX) * reflect(-VIEW, NORMAL);
+					// The mesh smooths the small corneal dome into the sclera.
+					// Restore its curvature for the reflection. The gradient of
+					// r² in the surface plane also handles the mirrored eye.
+					vec3 dx = dFdx(VERTEX), dy = dFdy(VERTEX);
+					vec3 across = cross(dy, NORMAL), along = cross(NORMAL, dx);
+					float area = dot(dx, across);
+					vec3 slope = across * dot(p, px) + along * dot(p, py);
+					float scale = sign(area) / max(abs(area), 1e-12);
+					vec3 dome = normalize(NORMAL + slope * (.000058 * scale));
+					vec3 ray = mat3(INV_VIEW_MATRIX) * reflect(-VIEW, dome);
 					float lens = (1. - smoothstep(4.9, 7.4, length(p))) * smoothstep(-5., -1.8, (v_tint.b - .5) * 42.);
 					float visible = lens * detail * (1. - smoothstep(.15, .82, v_fold.y));
 					// Use the lit surface so the reflection dims under a roof
