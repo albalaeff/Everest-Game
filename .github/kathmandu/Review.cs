@@ -20,7 +20,7 @@ internal sealed partial class StreetLife
     }
 }
 
-// Run after the last view. Advance only the capture scheduler, without
+// Run while the ground is wet. Advance only the capture scheduler, without
 // adding 30 seconds of slow software draws to the measured transition.
 internal sealed partial class StreetWeather
 {
@@ -348,6 +348,8 @@ public partial class City
                 await View("afterStatue", angle, -.23f, 16);
                 StartAt(stone, bearingFromCentre);
                 await View("poolAfter", bearingFromCentre, -.49f, 78);
+                _life.ReviewReflection();
+
                 // The ordinary afternoon shower takes 150 s to ease. Sample both
                 // sides of its last drop without skipping across the transition.
                 var mistNode = GetNode<MeshInstance3D>("MorningMist");
@@ -379,7 +381,9 @@ public partial class City
                     prior = current;
                 }
                 float near = await Clearing("Near", bearingFromCentre, -.32f, 0);
+                bool sun = day.Rain == 0 && day.Puddles > .35f && Layer("spray") == 0;
                 await Clearing("Far", bearingFromCentre, .09f);
+                await Clearing("Lane", bearingFromCentre + 1.36f, -.12f);
                 StartAt(underneath, front.Yaw + Mathf.Pi);
                 float covered = await Clearing("Cover", front.Yaw + Mathf.Pi, -.12f, 84);
                 StartAt(stone, bearingFromCentre);
@@ -388,10 +392,10 @@ public partial class City
                 float fading = await Clearing("Fading", bearingFromCentre, -.32f);
                 Afternoon(110);
                 float dry = await Clearing("Dry", bearingFromCentre, -.32f);
-                bool recovery = grey < .01f && lastRain > .01f && near > .01f && jump < .02f &&
+                await Clearing("LaneDry", bearingFromCentre + 1.36f, -.12f);
+                bool recovery = sun && grey < .01f && lastRain > .01f && near > .01f && jump < .02f &&
                     covered < .005f && outside > fading && fading > 0 && dry == 0 && day.Puddles == 0;
                 GD.Print($"REVIEW TAPER recovery={recovery} peak-step={jump:F6}");
-                _life.ReviewReflection();
                 GD.Print("REVIEW WEATHER COMPLETE");
                 GD.Print("REVIEW COMPLETE");
                 GetTree().Quit();
