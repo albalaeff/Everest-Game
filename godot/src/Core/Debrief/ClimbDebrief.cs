@@ -185,8 +185,9 @@ public sealed class ClimbDebrief(Texts texts, double sunFrom)
                 return Said("died.cold", Tone.Bad);
             }
             // The final recorded impact identifies a fatal landing independently of the drop.
+            var latest = facts.Falls.LastOrDefault();
             var lethalFall = facts.LethalLanding is { } lethal
-                && facts.Falls.LastOrDefault() is { Impact: { } impact } latest
+                && latest is { Impact: { } impact }
                 && impact >= lethal
                     ? latest
                     : null;
@@ -195,7 +196,11 @@ public sealed class ClimbDebrief(Texts texts, double sunFrom)
                 return Said("died.fall-held", Tone.Bad, ("drop", Round(lethalFall.Drop)));
             }
             var causeFall = lethalFall is { Held: false } ? lethalFall : unroped.MaxBy(fall => fall.Drop);
-            if (causeFall is null)
+            // A later survived clipped landing does not establish an earlier nonlethal fall as the cause.
+            var survivedBoth = facts.LethalLanding is { } limit
+                && latest is { Held: true, Impact: { } lastImpact } && lastImpact < limit
+                && causeFall?.Impact is { } earlierImpact && earlierImpact < limit;
+            if (causeFall is null || survivedBoth)
             {
                 return Said("died.unknown", Tone.Bad);
             }

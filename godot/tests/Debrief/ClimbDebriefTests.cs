@@ -183,6 +183,30 @@ public class ClimbDebriefTests
         Assert.Equal(badge, screens.Say($"debrief.{said.Verdict.Key}"));
     }
 
+    [Theory]
+    [InlineData("en", "You died during the climb. The log does not confirm the cause.", "Cause unconfirmed")]
+    [InlineData("ru", "Ты погиб во время восхождения. Журнал не подтверждает причину.", "Причина не подтверждена")]
+    public void ItDoesNotBlameAHistoricalUnropedFallAfterALaterSurvivedClippedLanding(
+        string language, string words, string badge)
+    {
+        var earlier = Unheld(12, 9);
+        var later = Held(7) with { Impact = 5 };
+        var locale = Language.Of(language)!;
+        var debrief = new ClimbDebrief(Words.In(locale), 6);
+        var facts = Facts(Page(arrived: null, died: 5 * Hour), falls: [earlier, later]) with { LethalLanding = 22 };
+
+        var said = debrief.Of(facts);
+
+        Assert.True(said.Dead);
+        Assert.Equal("died.unknown", said.Verdict.Key);
+        Assert.Equal(Tone.Bad, said.Verdict.Tone);
+        Assert.Equal(words, said.Verdict.Text);
+
+        var screens = TextFile.Parse(Repository.Text("content/screens.json")).In(locale);
+        Assert.Equal(badge, screens.Say($"debrief.{said.Verdict.Key}"));
+        Assert.Equal("1", Assert.Single(said.Lines, line => line.Key == "unroped-falls").Value);
+    }
+
     [Fact]
     public void ItNamesTheColdAsWhatKilledAClimberWhoFroze()
     {
