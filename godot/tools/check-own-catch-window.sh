@@ -4,7 +4,10 @@ set -euo pipefail
 [[ "${GITHUB_ACTIONS:-}" == true && "${RUNNER_ENVIRONMENT:-}" == github-hosted && "${RUNNER_OS:-}" == Linux ]]
 command -v xvfb-run
 command -v godot
+printf 'CATCH CHECKOUT '
 git rev-parse HEAD
+printf 'CATCH PARENT '
+git cat-file -p HEAD | sed -n '/^$/q; s/^parent //p'
 
 catch_profile=$(mktemp -d)
 trap 'rm -rf -- "$catch_profile"' EXIT

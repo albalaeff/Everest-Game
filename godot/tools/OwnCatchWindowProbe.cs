@@ -2,6 +2,7 @@ using System;
 using System.Linq;
 using System.Reflection;
 using Everest.Climbing;
+using Everest.Core.Climb;
 using Everest.Climbers;
 using Everest.Core;
 using Everest.Core.Climbers;
@@ -18,6 +19,8 @@ namespace Everest;
 
 public partial class OwnCatchWindowProbe : Node, IFigureHook
 {
+    private const double Seed = 3840161319;
+    private static readonly MethodInfo? Restart = typeof(Climb).GetMethod("Restart", BindingFlags.Instance | BindingFlags.NonPublic);
     private const string Line = "first-crevasse";
     // The historical manual catch crossed this part of the intact ladder (#557/#558).
     private const double SlipAt = 36.82;
@@ -57,6 +60,8 @@ public partial class OwnCatchWindowProbe : Node, IFigureHook
         }
     }
 
+    public bool ReadyForReplay() => _frame is not null && GetNodeOrNull<RopeGear>("../Ropework/Own") is not null;
+
     public bool Stage()
     {
         if (!_climb.Underway || _climb.Assisted || _climb.Immortal ||
@@ -64,6 +69,18 @@ public partial class OwnCatchWindowProbe : Node, IFigureHook
         {
             return false;
         }
+        if (Restart is null || ClimbChoices.Load(Main.Saves) is not { } choices)
+        {
+            return false;
+        }
+        Restart.Invoke(_climb, [choices.Make(_climb.Mountain, Seed)]);
+        if (_climb.Expedition.Scenario.Seed != Seed)
+        {
+            return false;
+        }
+        var icefall = _level.Icefall;
+        _terrain = new FallTerrain(_climb.Physics.Terrain, _climb.Trail, icefall.Ground.Drawn.HeightAt,
+            _climb.Physics.Ice, icefall.Shape.Rubble);
         _climb.God.Calm();
         _climb.God.Hour("08:00");
         var ladder = _climb.Mountain.Route.Layout.Ladders.Single(item => item.Id == Line);
@@ -78,12 +95,32 @@ public partial class OwnCatchWindowProbe : Node, IFigureHook
             _climb.Physics.LadderCondition(Line) == LadderCondition.Whole;
     }
 
+    public int Step() => _climb.Expedition.Step;
+
+    public Vector3 SideFocus()
+    {
+        if (_frame is not { } frame)
+        {
+            return _walker.Camera.GlobalPosition;
+        }
+        var chest = frame.Pose.OnBone(ClimberRig.Chest, 0, 0, 0);
+        return new Vector3((float)chest.X, (float)chest.Y, (float)chest.Z);
+    }
+
+    public Vector3 SideOffset()
+    {
+        var body = _climb.Physics.Climber(_climb.Player);
+        var drift = (float)_climb.Trail.Drift(body.X);
+        return new Vector3(1, 0, drift).Normalized() * 2.4f + Vector3.Up * 0.3f;
+    }
+
     public bool Slip()
     {
         if (_slipped || !OnTarget())
         {
             return false;
         }
+        GD.Print($"CATCH SLIP step={_climb.Expedition.Step}");
         _slipped = true;
         _climb.God.Slip();
         return true;

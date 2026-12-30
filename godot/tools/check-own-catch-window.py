@@ -38,14 +38,14 @@ if not pointer_is_free():
 renderer = ["--rendering-method", "gl_compatibility"]
 if os.environ.get("VK_ICD_FILENAMES"):
     renderer = ["--rendering-method", "mobile", "--rendering-driver", "vulkan"]
-print(f"CATCH RENDERER {renderer}", flush=True)
+print(f"CATCH RENDERER {renderer} fixed_fps=20 seed=3840161319", flush=True)
 
 child = subprocess.Popen(
     [
         "godot", "--path", ".", "--display-driver", "x11",
         *renderer, "--resolution", "640x360", "--audio-driver", "Dummy",
-        "--max-fps", "30", "--script", "tools/check-own-catch-window.gd",
-        "--", "--windowed", "--quality=low", "--scale=0.5", "--shadows=0", "--msaa=0", "--flat-ground", "--manual",
+        "--fixed-fps", "20", "--script", "tools/check-own-catch-window.gd",
+        "--", "--windowed", "--quality=low", "--scale=0.5", "--shadows=0", "--msaa=0", "--manual",
     ],
     stdout=subprocess.PIPE,
     stderr=subprocess.STDOUT,
@@ -71,9 +71,9 @@ for line in child.stdout:
         unexpected = True
     print(plain, flush=True)
 if child.wait() != 0:
-    raise SystemExit(f"Carry window exited {child.returncode}")
+    raise SystemExit(f"Catch window exited {child.returncode}")
 if unexpected:
-    raise SystemExit("Carry replay emitted an unexpected Godot error")
+    raise SystemExit("Catch replay emitted an unexpected Godot error")
 if not pointer_is_free():
     raise SystemExit("X11 pointer still grabbed after the game exited")
 print("CATCH EXIT 0 X11 POINTER RELEASED", flush=True)

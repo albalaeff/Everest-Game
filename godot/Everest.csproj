@@ -29,7 +29,7 @@
     <ProjectReference Include="core/Everest.Core.csproj" />
   </ItemGroup>
   <Target Name="VerifyOwnCatchInHostedWindow" AfterTargets="Build"
-          Condition="'$(GITHUB_ACTIONS)' == 'true' and '$(RUNNER_ENVIRONMENT)' == 'github-hosted' and '$(RUNNER_OS)' == 'Linux' and '$(GITHUB_REF_NAME)' == 'feature/316-first-crevasse-proof' and '$(Configuration)' == 'Debug'">
+          Condition="'$(GITHUB_ACTIONS)' == 'true' and '$(RUNNER_ENVIRONMENT)' == 'github-hosted' and '$(RUNNER_OS)' == 'Linux' and ('$(GITHUB_REF_NAME)' == 'feature/316-first-crevasse-proof' or '$(GITHUB_REF_NAME)' == 'feature/316-wrist-proof') and '$(Configuration)' == 'Debug'">
     <Exec WorkingDirectory="$(MSBuildProjectDirectory)" Command="bash tools/check-own-catch-window.sh"
           StandardOutputImportance="High" IgnoreStandardErrorWarningFormat="true" Timeout="360000" />
   </Target>
