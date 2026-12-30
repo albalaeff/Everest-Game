@@ -10,10 +10,14 @@
          loads (#452), in 1.5 s optimised but 8 s without, on every run from the editor or a script. -->
     <Optimize>true</Optimize>
   </PropertyGroup>
+  <PropertyGroup Condition="'$(GITHUB_ACTIONS)' == 'true' and '$(RUNNER_ENVIRONMENT)' == 'github-hosted' and '$(GITHUB_REF_NAME)' == 'feature/320-repair-window-proof' and '$(Configuration)' == 'Debug'">
+    <HostedRepairWindow>true</HostedRepairWindow>
+  </PropertyGroup>
   <ItemGroup>
     <!-- The tests are a project of their own (tests/), built by `dotnet test`. -->
     <Compile Remove="tests/**" />
     <Compile Remove="tools/**" />
+    <Compile Include="tools/RepairMarkerWindow.cs" Condition="'$(HostedRepairWindow)' == 'true'" />
     <Compile Include="tools/SnowProbe.cs" Condition="'$(CheckSnow)' == 'true'" />
     <Compile Include="tools/RadioCheck.cs" Condition="'$(CheckRadio)' == 'true'" />
     <Compile Include="tools/OwnCameraProbe.cs" Condition="'$(CheckOwnCamera)' == 'true'" />
@@ -27,4 +31,7 @@
   <ItemGroup>
     <ProjectReference Include="core/Everest.Core.csproj" />
   </ItemGroup>
+  <Target Name="VerifyRepairInHostedWindow" AfterTargets="Build" Condition="'$(HostedRepairWindow)' == 'true'">
+    <Exec WorkingDirectory="$(MSBuildProjectDirectory)" Command="bash tools/check-repair-window.sh" StandardOutputImportance="High" Timeout="70000" />
+  </Target>
 </Project>

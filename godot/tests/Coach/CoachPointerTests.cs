@@ -218,7 +218,23 @@ public class CoachPointerTests
         Assert.Null(CoachPointer.Point(CoachTip.Haul, world));
 
         world.View = Made.Standing(49);
+        world.Conditions["crevasse"] = LadderCondition.Broken;
         Assert.Equal(new Pointing(new Point(50, 0), PointerWay.Down, true, PointerSays.Raise), CoachPointer.Point(CoachTip.LadderBroken, world));
+    }
+
+    [Theory]
+    [InlineData(LadderCondition.Whole)]
+    [InlineData(LadderCondition.Creaking)]
+    public void The_repair_marker_points_at_a_broken_ladder_even_when_another_ladder_is_nearer(LadderCondition nearby)
+    {
+        var world = new Route { View = Made.Standing(49.2) };
+        world.Shapes["wall"] = [new Point(49, 0), new Point(49, 5)];
+        world.Conditions["wall"] = nearby;
+        world.Conditions["crevasse"] = LadderCondition.Broken;
+
+        var marker = CoachPointer.Point(CoachTip.LadderBroken, world);
+
+        Assert.Equal(new Pointing(new Point(50, 0), PointerWay.Down, true, PointerSays.Raise), marker);
     }
 
     [Fact]
