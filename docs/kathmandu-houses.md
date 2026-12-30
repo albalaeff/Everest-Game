@@ -21,6 +21,22 @@ From above, in Thamel, Maitidevi, Baneshwor, Baluwatar and round the stupa: foot
 
 The shares, the storeys and the paint of each district in [CityArchitecture.cs](../godot/src/Core/Kathmandu/CityArchitecture.cs) are read off those views by eye. They are not a census. The streets themselves stay where they were: the game's map is a small, straightened Kathmandu, and only what stands on it changed.
 
+## Street references revisited on 30 December 2026
+
+The following photographs informed original geometry. No photo, branding, scan or map asset ships with these designs.
+
+| Evidence | Detail carried into the game |
+| --- | --- |
+| Saddam Hussain Ansari, [Tridevi Sadak, 25 August 2026](https://commons.wikimedia.org/wiki/File:Thamel,_Kathmandu_01.jpg) | An offset pale metal surround, a brick recess, slim pipe guards and a glazed upper floor on some hotels. Across the road, smaller bays stand between pale posts. |
+| Same photographer, [Thamel lane, 26 August 2026](https://commons.wikimedia.org/wiki/File:Thamel_Street_-Kathmandu_Aug_2026.jpg) | Raised white window surrounds and thin, shared concrete shades over painted walls. |
+| Prakashphuyal30, [New Road, 12 September 2026](https://commons.wikimedia.org/wiki/File:New_Road.jpg) | Pairs of tall windows with light pilasters and horizontal mouldings on one side, continuous red sloping rain sheds on the other. |
+| Nabin K. Sapkota, [Kathmandu market street, 28 February 2026](https://commons.wikimedia.org/wiki/File:Streets_of_Kathmandu_03.jpg) and Nepal's [building permit resource book, p. 152](https://plgsp.gov.np/sites/default/files/2023-09/Resource_Book_on_Building_Bylaws%20and%20Building%20Permit%20System%20in_Nepal.pdf#page=152) | The contrast between new masonry and dark timber. The broad upper window and much smaller lights below follow the hierarchy of the traditional Newar house. |
+| D Sketchbook, [Contemporary Urban Residence](https://dsketchbook.com.np/projects/contemporary-urban-residence/) and JK Associates, [Tangal residence](https://jkassoct.com/project/rajyalaxmi-residence/) | Local design precedents for sal louvers, exposed brick and verandas. Placing a fixed screen at a stair landing is an interpretation. |
+
+[NSO 2021 housing data for Kathmandu Metropolitan City](https://datanepal.org/np/bagmati/kathmandu/kathmandu/) reports cement-bonded brick or stone outer walls for 94.1% of households and reinforced concrete roofs for 90.1%. That supports retaining concrete roof terraces and masonry behind different finishes. Household shares cannot tell us the proportion of exposed brick, the number of buildings or the mix on any given street.
+
+The six alternatives in `FrontAt` use the final width after subdivision. The percentages are art direction within the existing district and construction mix. Deep fronts fit existing projections, stepped top rooms keep their terraces and the individually composed Boudha buildings bypass the selector. Reuse the same parcel and street seeds. The architectural survey records the actual distribution and adds six `front-*` views alongside the fixed comparison cameras.
+
 ## From a plot to a house
 
 1. **The plan** (`CityArchitecture.Plan`) draws the kind of front, its layout, the top storey, the openings, the flank, the paint and the roof from the plot's place on the map. The same plot always gets the same house.
@@ -43,7 +59,7 @@ The shares, the storeys and the paint of each district in [CityArchitecture.cs](
 
 ## The parts
 
-[Fittings](../godot/src/Kathmandu/Houses/Fittings.cs) models 85 parts once each: windows with a real recess, frame and bars, doors, shutters, ledges, rails, struts, tanks, washing. A house is a list of parts with a place, a size and two colours. `HouseParts` draws each kind as one multimesh per block, and [house.gdshader](../godot/shaders/house.gdshader) stretches the part to its size without stretching its frame, because every corner is stored as a share of the size plus metres. A part's **skin** (plaster, brick, tile, glass, enamel and so on) is chosen in the model, or by the house for walls.
+[Fittings](../godot/src/Kathmandu/Houses/Fittings.cs) models the parts once each: windows with a real recess, frame and bars, doors, shutters, ledges, rails, struts, tanks, washing. A house is a list of parts with a place, a size and two colours. `HouseParts` draws each kind as one multimesh per block, and [house.gdshader](../godot/shaders/house.gdshader) stretches the part to its size without stretching its frame, because every corner is stored as a share of the size plus metres. A part's **skin** (plaster, brick, tile, glass, enamel and so on) is chosen in the model, or by the house for walls.
 
 - **Reach.** `Always` for walls and roofs (tanks, roof rails and other small pieces among them stop at twice the street's range), `Street` for windows and balconies, `Near` for pipes, pots and goods, `Close` for what you see at arm's length. Beyond a third of the range the fine parts change to a plainer model, which casts no shadow. The far walls show painted windows where the real ones have stopped.
 - **Walls you can bump into** stay with the older `StreetMesh`, one box for each change of outline.
