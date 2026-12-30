@@ -52,7 +52,7 @@ class Build(Good):
         yield self
         self._far = before
 
-    def add(self, p, n, uv, tris, colour, stuff, value=0.0, glass=False, clear=0.0025, **_):
+    def add(self, p, n, uv, tris, colour, stuff, value=0.0, glass=False, clear=0.0025, far_only=False, **_):
         p, n, uv = np.asarray(p, float), unit(np.asarray(n, float)), np.asarray(uv, float)
         c = colour(p, n, uv) if callable(colour) else rgb(colour)
         c = np.clip(np.broadcast_to(c, (len(p), 3)), 0, 1)
@@ -69,6 +69,7 @@ class Build(Good):
                 glass=glass,
                 both=self._both,
                 far=self._far,
+                far_only=far_only,
                 mesh=self.mesh,
                 bare=self.bare,
                 clear=np.full(len(p), clear),
@@ -228,7 +229,8 @@ class Build(Good):
     def whole(self, glass, far=False, mesh=...):
         """All opaque or all glass surfaces as one mesh, the left side with them. ``mesh`` picks
         one part that opens, or None for what stays."""
-        got = [q for q in self.parts if q["glass"] == glass and (q["far"] or not far)]
+        # A coarse interior can replace the liner that disappears at distance.
+        got = [q for q in self.parts if q["glass"] == glass and (q["far"] if far else not q["far_only"])]
         out = []
         for q in got:
             if mesh is ... or q["mesh"] == mesh:

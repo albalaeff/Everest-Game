@@ -218,19 +218,19 @@ def trim(b):
     with b.both():
         b.shape(front, (0, 0.30, -2.42), (0.94, 0.60, -1.68), 0.011, "33363a", "plastic", **fine)
         b.shape(rear, (0, 0.37, 1.72), (0.94, 0.64, 2.46), 0.011, "33363a", "plastic", **fine)
-        parts.lamp(b, 0.575, 0.763, -2.180, 0.106, 0.080, deep=0.08, spin=10, ribs=340)
+        parts.lamp(b, 0.575, 0.763, -2.210, 0.106, 0.080, deep=0.08, spin=-16, ribs=340)
         parts.lamp(
             b,
             0.734,
             0.776,
-            -2.106,
+            -2.157,
             0.042,
             0.066,
             deep=0.02,
             bulb=False,
             colour="e2a05a",
             stuff="amber",
-            spin=26,
+            spin=-26,
         )
         parts.signal(b, CAR, 0.62, 0.445, 0.15, 0.05, "d06a14", "amber", solid=front)
         parts.mirror(b, 0.900, 1.155, -1.860, w=0.15, h=0.23, foot=(0.800, 1.10, -1.86))
@@ -259,6 +259,10 @@ def trim(b):
     parts.wiper(b, CAR.solid, (0.44, 1.070), (-0.22, 1.16))
     parts.wiper(b, CAR.solid, (-0.24, 1.065), (-0.68, 1.36))
     parts.rack(b, CAR, (-0.5, 0.15, 0.8, 1.45, 2.05), 0.62, 0.085, "b9bcbd", rows=6, r=0.012)
+    # Keep a solid support under the load when the individual rack tubes disappear.
+    b.at(0, 1.925, 1.22)
+    b.box(1.014, 0.150, 1.323, "51555a", "steel", r=0.024, far_only=True)
+    b.at()
     # A blanketed bundle and two sacks tied on the rack.
     parts.bundle(b, 0.14, CAR.lift(1.0) + 0.10, 1.05, 0.62, 0.24, 0.95, "3f5a86")
     parts.bundle(b, -0.34, CAR.lift(1.5) + 0.10, 1.55, 0.36, 0.22, 0.62, "b9a57c", seed=4)
@@ -318,7 +322,7 @@ def inside(b):
             )
         # The aisle rail terminates at the sliding door, with a bent boarding stanchion.
         b.tube(
-            [(-0.645, 0.36, 0.36), (-0.645, 1.46, 0.36),
+            [(-0.645, 0.275, 0.36), (-0.645, 1.46, 0.36),
              (-0.590, 1.65, 0.36), (-0.42, 1.80, 0.36)],
             0.017, "c6c9cb", "chrome", sides=8,
         )

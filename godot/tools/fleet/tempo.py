@@ -141,6 +141,7 @@ def build():
         skip=(*CUTS, "hole"),
     )
     trim(b)
+    distant_cabin(b)
     b.place("HubF", 0, R, FRONT)
     b.place("HubRL", -0.600, R, REAR)
     b.place("HubRR", 0.600, R, REAR)
@@ -148,6 +149,21 @@ def build():
         Wheel=parts.steel_wheel(R, 0.150, 0.145, colour="c9cac6", cap="2a2b2c", holes=6)
     )
     return b
+
+
+def distant_cabin(b):
+    # The near liner and glass are one-sided. Keep the road out of the open
+    # doorway with an inset floor, benches, side walls, roof and bulkhead.
+    section = [
+        (-0.665, 1.79), (-0.665, 0.85), (-0.36, 0.85), (-0.36, 0.44),
+        (0.36, 0.44), (0.36, 0.85), (0.665, 0.85), (0.665, 1.79), (-0.665, 1.79),
+    ]
+    for i, (a, c) in enumerate(zip(section, section[1:], strict=False)):
+        colour = "29354b" if i in (1, 5) else "27292a"
+        panel = [[(*a, z), (*c, z)] for z in (1.756, -0.48)]
+        b.grid(panel, colour, "cloth", far_only=True)
+    bulkhead = [[(-0.67, y, -0.48), (0.67, y, -0.48)] for y in (0.43, 1.8)]
+    b.grid(bulkhead, "343938", "plastic", far_only=True)
 
 
 def coachwork(b):
@@ -166,7 +182,7 @@ def coachwork(b):
         for z in (-0.36, 0.62, 1.58):
             b.tube([(0.330, 1.77, z), (0.330, 1.865, z)], 0.012, "bfc4c0", "steel", sides=8)
         for y in (0.53, 0.947):
-            b.at(0.525, y, -1.18, ry=12)
+            b.at(cab_plan(-1.18) - lean(y + 0.03), y, -1.18, ry=12)
             b.box(0.026, 0.060, 0.091, "b1b6b2", "steel", r=0.005)
         b.at()
 
@@ -174,7 +190,7 @@ def coachwork(b):
 def trim(b):
     black, bright = "191a1b", "c9cdd0"
     with b.both():
-        parts.lamp(b, 0.282, 0.713, -1.449, 0.071, 0.071, deep=0.052, spin=10, ribs=310)
+        parts.lamp(b, 0.282, 0.713, -1.449, 0.071, 0.071, deep=0.052, spin=-10, ribs=310)
         parts.signal(b, None, 0.330, 0.86, 0.107, 0.052, black, "rubber", solid=solid)
         parts.signal(b, None, 0.330, 0.86, 0.090, 0.036, "d0701a", "amber", away=0.008, solid=solid)
         parts.mirror(b, 0.700, 1.225, -1.140, w=0.12, h=0.16, foot=(0.545, 1.13, -1.10))

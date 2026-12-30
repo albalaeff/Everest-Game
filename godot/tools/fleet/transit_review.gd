@@ -31,7 +31,8 @@ func run():
                 car.visible = false
                 batch.visible = true
             for weather in ["day", "night", "rain"]:
-                light(weather == "night", weather == "rain")
+                transit_light(weather)
+                batch.set_instance_shader_parameter("dipped", float(weather != "day"))
                 car.get_node("Body").set_instance_shader_parameter("dipped", float(weather != "day"))
                 car.get_node("Body").set_instance_shader_parameter("brake", float(weather == "night"))
                 for rear in [false, true]:
@@ -71,7 +72,9 @@ func run():
             for batch in batches.values():
                 batch.visible = true
         for weather in ["day", "night", "rain"]:
-            light(weather == "night", weather == "rain")
+            transit_light(weather)
+            for batch in batches.values():
+                batch.set_instance_shader_parameter("dipped", float(weather != "day"))
             if level != "proxy":
                 for car in cars:
                     car.get_node("Body").set_instance_shader_parameter("dipped", float(weather != "day"))
@@ -81,6 +84,14 @@ func run():
     stage.free()
     print("TRANSIT COMPLETE adapter=", RenderingServer.get_video_adapter_name(), " failures=", errors)
     quit(1 if errors else 0)
+
+func transit_light(weather: String):
+    light(weather == "night", weather == "rain")
+    for mat in finishes.values():
+        mat.set_shader_parameter("daylight", .09 if weather == "night" else .51 if weather == "rain" else 1.0)
+    var rain := float(weather == "rain")
+    RenderingServer.global_shader_parameter_set("Wetness", rain)
+    RenderingServer.global_shader_parameter_set("city_weather", Vector4(rain, .7 * rain, 0, 0))
 
 func reduce(car: Node3D, kind: String):
     for part: MeshInstance3D in car.get_children():
