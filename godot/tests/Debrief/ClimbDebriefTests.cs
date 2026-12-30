@@ -129,6 +129,25 @@ public class ClimbDebriefTests
         Assert.Equal(badge, screens.Say($"debrief.{said.Verdict.Key}"));
     }
 
+    [Theory]
+    [InlineData("en", false, "died.fall", "You fell 4 m,")]
+    [InlineData("ru", true, "died.fall-crampon", "4 м на расстегнувшейся кошке")]
+    public void ItReportsTheFinalFatalUnclippedLandingAfterALongerEarlierFall(
+        string language, bool looseCrampon, string verdict, string words)
+    {
+        var earlier = new Fall(1, 31.3, 5, Impact: 5, Held: false, Broke: true, TwoOn: true);
+        var latest = new Fall(3, 4.4, 22, Impact: 22, Held: false, LooseCrampon: looseCrampon);
+        var debrief = new ClimbDebrief(Words.In(Language.Of(language)!), 6);
+        var facts = Facts(Page(arrived: null, died: 5 * Hour), falls: [earlier, latest]) with { LethalLanding = 22 };
+
+        var said = debrief.Of(facts);
+
+        Assert.True(said.Dead);
+        Assert.Equal(verdict, said.Verdict.Key);
+        Assert.Equal(Tone.Bad, said.Verdict.Tone);
+        Assert.Contains(words, said.Verdict.Text);
+    }
+
     [Fact]
     public void ItDoesNotAttributeADeathToAnOlderClippedImpact()
     {

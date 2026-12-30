@@ -184,24 +184,21 @@ public sealed class ClimbDebrief(Texts texts, double sunFrom)
             {
                 return Said("died.cold", Tone.Bad);
             }
-            if (facts.LethalLanding is { } lethal
-                && facts.Falls.LastOrDefault() is { Held: true, Impact: { } impact } fatalFall
-                && impact >= lethal)
+            // The final recorded impact identifies a fatal landing independently of the drop.
+            var lethalFall = facts.LethalLanding is { } lethal
+                && facts.Falls.LastOrDefault() is { Impact: { } impact } latest
+                && impact >= lethal
+                    ? latest
+                    : null;
+            if (lethalFall is { Held: true })
             {
-                return Said("died.fall-held", Tone.Bad, ("drop", Round(fatalFall.Drop)));
+                return Said("died.fall-held", Tone.Bad, ("drop", Round(lethalFall.Drop)));
             }
-            Fall? worst = null;
-            foreach (var fall in unroped)
-            {
-                if (worst is null || fall.Drop > worst.Drop)
-                {
-                    worst = fall;
-                }
-            }
-            var drop = Round(worst?.Drop ?? 0);
-            var cause = worst?.Broke == true
-                ? worst.TwoOn == true ? "died.ladder-two-on" : "died.ladder"
-                : worst?.LooseCrampon == true ? "died.fall-crampon" : "died.fall";
+            var causeFall = lethalFall is { Held: false } ? lethalFall : unroped.MaxBy(fall => fall.Drop);
+            var drop = Round(causeFall?.Drop ?? 0);
+            var cause = causeFall?.Broke == true
+                ? causeFall.TwoOn == true ? "died.ladder-two-on" : "died.ladder"
+                : causeFall?.LooseCrampon == true ? "died.fall-crampon" : "died.fall";
             return Said(cause, Tone.Bad, ("drop", drop));
         }
         if (injuries.Count > 0)
