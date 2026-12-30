@@ -91,6 +91,7 @@ def carton():
         WHITE,
         "paper",
         r=0.0012,
+        seg=3,
         prints=dict(
             front="carton",
             back="carton",
@@ -112,7 +113,8 @@ def soap():
         WHITE,
         "paper",
         r=0.004,
-        seg=2,
+        seg=3,
+        crisp=2,
         prints=dict(
             front="soap",
             back="soap",
@@ -143,9 +145,7 @@ def glass_shell(g, profile, seg=28, body=0.05, tint="dfe9e6"):
 def screw_lid(g, r, y, h, colour, dye=True, stuff="enamel", seg=52):
     # Flutes stop short of the rolled rim. Sample both slopes of each grip.
     def ribs(a, height):
-        grip = smooth(y + 0.001, y + 0.004, height) * smooth(
-            y + h - 0.0006, y + h - 0.003, height
-        )
+        grip = smooth(y + 0.001, y + 0.004, height) * smooth(y + h - 0.0006, y + h - 0.003, height)
         return 1 + grip * np.cos(a * 24) * (0.015 if stuff == "plastic" else 0.007)
 
     g.lathe(
@@ -634,7 +634,7 @@ def scoop():
 
     g.sheet(half(0), 16, 6, STEEL, "steel")
     g.sheet(half(1), 16, 6, STEEL, "steel", flip=True)
-    a = np.linspace(-np.pi * 0.525, np.pi * 0.525, 17)
+    a = np.linspace(-np.pi * 0.525, np.pi * 0.525, 21)
     cap = np.stack(
         [
             np.stack([np.sin(a) * 0.0324, 0.036 - np.cos(a) * 0.0324, 0 * a - 0.06], 1),
@@ -647,7 +647,7 @@ def scoop():
         [0.006, 0.008, 0.009, 0.006],
         "7b4a2a",
         "wood",
-        sides=10,
+        sides=14,
         n=9,
     )
     return g.at()
@@ -666,7 +666,7 @@ def tray(name, w, d, h, colour, stuff, value=0.0):
 
 def inside(g, w, d, h, colour, stuff, value=0.0, dye=False):
     """The tray itself: a rounded rectangle pulled up at the rim and over."""
-    a = np.linspace(0, 2 * np.pi, 45)
+    a = np.linspace(0, 2 * np.pi, 65)
     corner = 9
     sx = np.sign(np.sin(a)) * np.abs(np.sin(a)) ** (2 / corner)
     sz = np.sign(np.cos(a)) * np.abs(np.cos(a)) ** (2 / corner)

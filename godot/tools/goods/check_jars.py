@@ -1,4 +1,4 @@
-"""Inspect shipped shop geometry without running Blender. Usage: python check_jars.py ShopGoods.glb."""
+"""Check the baked solids and glass. Usage: python check_jars.py ShopGoods.glb"""
 
 import json
 import struct
@@ -24,7 +24,9 @@ def read(path):
     print("Library:", len(meshes), "models")
     for name in ("jar_big", "jar_label"):
         for surface in meshes[name]:
-            points = [tuple(round(x * 1e6) for x in p) for p in array(surface["attributes"]["POSITION"])]
+            points = [
+                tuple(round(x * 1e6) for x in p) for p in array(surface["attributes"]["POSITION"])
+            ]
             indices = [i for (i,) in array(surface["indices"])]
             edges = Counter()
             for j in range(0, len(indices), 3):

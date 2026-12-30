@@ -40,6 +40,7 @@ jobs:
           assert old.keys()==new.keys()
           print('Unchanged',[(k,new[k]) for k in old if old[k]>=new[k]])
           print('Library',len(new),sum(old.values()),sum(new.values()))
+          print('Under 1k',[(k,new[k]) for k in new if new[k]<1000])
           PY
           python check_jars.py ShopGoods.glb
       - uses: actions/upload-artifact@v6
@@ -123,3 +124,13 @@ jobs:
           path: godot/jar*.png
       - if: steps.topology.outcome != 'success'
         run: exit 1
+      - name: Refresh 480 distant shop fronts
+        timeout-minutes: 11
+        run: |
+          & $env:GODOT --display-driver windows --rendering-method mobile --rendering-driver d3d12 --audio-driver Dummy --resolution 256x208 --script tools/shoot-shop-windows.gd
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          Get-FileHash textures/shop_windows.jpg
+      - uses: actions/upload-artifact@v6
+        with:
+          name: windows
+          path: godot/textures/shop_windows.jpg

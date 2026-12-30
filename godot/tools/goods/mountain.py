@@ -834,19 +834,19 @@ def flask():
     """A steel vacuum flask with a cup for a lid."""
     g = Good("flask")
     r = 0.0375
-    g.lathe([(0.0001, 0), (r * 0.94, 0), (r, 0.003), (r, 0.012)], STEEL, "steel", seg=28)
+    g.lathe([(0.0001, 0), (r * 0.94, 0), (r, 0.003), (r, 0.012)], STEEL, "steel", seg=36)
     g.lathe(
         [(r * 1.006, 0.012), (r * 1.006, 0.19), (r * 0.99, 0.197)],
         "ffffff",
         "enamel",
-        seg=28,
+        seg=36,
         dye=True,
     )
     g.lathe(
         [(r * 0.985, 0.196), (r * 0.985, 0.203), (r * 0.97, 0.204), (r * 0.97, 0.21)],
         STEEL,
         "chrome",
-        seg=28,
+        seg=36,
     )
     g.lathe(
         [
@@ -858,7 +858,7 @@ def flask():
         ],
         STEEL,
         "steel",
-        seg=28,
+        seg=36,
     )
     g.sheet(
         lambda u, v: (
@@ -1208,7 +1208,7 @@ def mat_roll():
         k = np.hypot(*q.T) / 0.0085 + np.arctan2(q[:, 1], q[:, 0]) / (2 * np.pi)
         return rgb("ffffff") * (0.42 + 0.58 * smooth(0.04, 0.2, np.abs(k % 1 - 0.5)))[:, None]
 
-    a = np.linspace(0, 2 * np.pi, 37)
+    a = np.linspace(0, 2 * np.pi, 49)
     ring = lambda x, k: np.stack([0 * a + x, r + np.cos(a) * r * k, -np.sin(a) * r * k], 1)
     g.grid(
         np.stack(
@@ -1645,7 +1645,7 @@ def gear_box():
         WHITE,
         "paper",
         r=0.0014,
-        crisp=3,
+        crisp=5,
         skew=dent,
         prints=dict(front="gear", back="gear", left="gear", right="gear"),
     )

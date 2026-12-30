@@ -99,6 +99,13 @@ const UNDER := {
 }
 
 
+# Close-packed merchandise in a backed bay. Keep every facing and a reserve
+# behind a missing front pack. Open displays retain their walk-around depth.
+const FACINGS := ["noodles","biscuits","carton","tin","soap","jar_label","jar_big",
+    "poly_bag","coffee_bag","bottle_drink","bottle_oil","shampoo","medicine_box",
+    "syrup","pills","ointment","charger","phone_box","buddha","incense","prayer_drum",
+    "butter_lamp","bowl_plain"]
+
 var against_wall := true
 
 
@@ -119,6 +126,7 @@ func fill(k, good: String, p: Vector3, area: Vector2, o := {}) -> void:
     var step := own.size + Vector3(gap, 0.0, gap)
     var cols := clampi(floori((area.x + gap) / step.x), 1, o.get("wide", 99))
     var rows := clampi(floori((area.y + gap) / step.z), 1, o.get("deep", 3))
+    var faced := against_wall and rows > 1 and good in FACINGS
     var high: int = o.get("high", 1)
     var each: int = o.get("each", 1)
     var prints: Array = o.get("prints", PRINTS.get(good, [0]))
@@ -134,7 +142,9 @@ func fill(k, good: String, p: Vector3, area: Vector2, o := {}) -> void:
         var kind := first + c / each
         var label: int = prints[kind % prints.size()]
         var hue: String = hues[(kind if paired or prints.size() == 1 else kind * 2 + first / 3) % hues.size()]
-        for d in rows:
+        var reserve := faced and high == 1 and _r(first * 31.0 + c * 7.0) < lack
+        for row in (1 if faced else rows):
+            var d: int = 1 if reserve else row
             for h in high:
                 var n := first * 31.0 + c * 7.0 + d * 3.0 + h
                 if h == high - 1 and d == 0 and _r(n) < lack and cols * rows * high > 1:

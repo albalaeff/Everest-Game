@@ -355,7 +355,7 @@ def spool(name, h, r, cone):
             )
         else:
             g.lathe(
-                [(0.0001, 0), (r, 0), (r, 0.0025), (r * 0.8, 0.005)], "e9e3d2", "plastic", seg=14
+                [(0.0001, 0), (r, 0), (r, 0.0025), (r * 0.8, 0.005)], "e9e3d2", "plastic", seg=24
             )
             n = 10
             y = np.linspace(0.005, h - 0.005, n)
@@ -363,7 +363,7 @@ def spool(name, h, r, cone):
                 np.c_[r * 0.86 + 0.0004 * (np.arange(n) % 2), y],
                 "ffffff",
                 "cloth",
-                seg=14,
+                seg=24,
                 bend=90,
                 dye=True,
                 value=900,
@@ -379,7 +379,7 @@ def spool(name, h, r, cone):
                 ],
                 "e9e3d2",
                 "plastic",
-                seg=14,
+                seg=24,
             )
         return g
 
@@ -426,7 +426,7 @@ def scissors():
 def tape():
     """A tape measure, half unrolled."""
     g = Good("tape")
-    a = np.linspace(0, 5 * 2 * np.pi, 120)
+    a = np.linspace(0, 5 * 2 * np.pi, 240)
     r = 0.012 + 0.0019 * a / (2 * np.pi) * 1.6
     coil = np.stack([np.sin(a) * r, 0 * a, np.cos(a) * r], 1)
     tail = curve(
