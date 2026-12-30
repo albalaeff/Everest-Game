@@ -34,7 +34,8 @@ public sealed partial class Screens : CanvasLayer
     private Curtain _curtain = null!;
     private MenuView _view = null!;
     private readonly List<Screen> _stack = [];
-    private Settings _settings = null!;
+    internal FpsCounter Counter { get; private set; } = null!;
+    private Settings Preferences => Counter.Preferences;
     private Daylight _daylight = null!;
     private Walker _walker = null!;
     private Climb? _climb;
@@ -95,10 +96,10 @@ public sealed partial class Screens : CanvasLayer
         _root.AddChild(_curtain);
         _veil.Visible = false;
 
-        _settings = Settings.Load();
-        Graphics = Options.Parse(OS.GetCmdlineUserArgs(), _settings.Graphics).Graphics;
+        Counter = GetNode<FpsCounter>("/root/FrameRate");
+        Graphics = Options.Parse(OS.GetCmdlineUserArgs(), Preferences.Graphics).Graphics;
         _check = ScreensCheck.FromEnvironment();
-        Words = Words.In(_check?.Language ?? _settings.Language ?? Language.OfLocale(OS.GetLocale()));
+        Words = Words.In(_check?.Language ?? Preferences.Language ?? Language.OfLocale(OS.GetLocale()));
         Fit();
         GetViewport().SizeChanged += Fit;
         Callable.From(Start).CallDeferred();
@@ -382,7 +383,7 @@ public sealed partial class Screens : CanvasLayer
     /// <summary>Speaks <paramref name="language"/> from now on, and in the games to come.</summary>
     public void SetLanguage(Language language)
     {
-        _settings.Language = language;
+        Preferences.Language = language;
         Words = Words.In(language);
         (_hud as WalkHud)?.Speak(Words);
         _debriefing?.Speak(Words);
@@ -401,14 +402,14 @@ public sealed partial class Screens : CanvasLayer
     public void SetGraphics(Graphics graphics)
     {
         Graphics = graphics;
-        _settings.Graphics = graphics;
+        Preferences.Graphics = graphics;
         Picture.Draw(GetViewport(), _daylight, graphics);
     }
 
     /// <summary>Fills the screen, or runs in a window, from now on, and in the games to come.</summary>
     public void SetFullscreen(bool fullscreen)
     {
-        _settings.Fullscreen = fullscreen;
+        Preferences.Fullscreen = fullscreen;
         if (fullscreen)
         {
             DisplayServer.WindowSetMode(DisplayServer.WindowMode.ExclusiveFullscreen);
@@ -442,7 +443,7 @@ public sealed partial class Screens : CanvasLayer
         _climbHour = _daylight.Hour;
         _view.Build(Route.Parse(FileAccess.GetFileAsString("res://level/route.json")));
         // The player's choice of window, unless the game was started in one to be tried.
-        if (_settings.Fullscreen == false && !Array.Exists(OS.GetCmdlineUserArgs(), argument => argument == "--windowed"))
+        if (Preferences.Fullscreen == false && !Array.Exists(OS.GetCmdlineUserArgs(), argument => argument == "--windowed"))
         {
             Windowed();
         }
@@ -552,9 +553,11 @@ public sealed partial class Screens : CanvasLayer
         Input.MouseMode = Input.MouseModeEnum.Visible;
         GetTree().Paused = true;
         SetHud(false);
-        // The picture without the walk's words: the next one drawn.
+        // Leave the live counter out of the frozen picture, even if it is turned off in Pause.
+        Counter.Hide();
         await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
         _frozen.Freeze(GetViewport().GetTexture().GetImage(), 0.3);
+        Counter.Visible = Preferences.ShowFps;
         GetViewport().Disable3D = true;
         _veil.Visible = true;
         _veil.Modulate = Colors.White;

@@ -5,7 +5,7 @@ namespace Everest.Interface;
 
 /// <summary>
 /// What the player chose in the settings (#406), kept between games in `user://settings.cfg`: the
-/// language, whether the game fills the screen or runs in a window, and the picture's settings.
+/// language, FPS counter, window mode and picture settings.
 /// Until the player chooses, nothing is kept, and the game speaks the computer's language, fills
 /// the screen and draws the picture at its best (<see cref="GraphicsChoices"/>' High).
 /// </summary>
@@ -31,6 +31,12 @@ public sealed class Settings
     {
         get => Core.Language.Of(_file.GetValue("interface", "language", "").AsString());
         set => Keep("interface", "language", value?.Code ?? "");
+    }
+
+    public bool ShowFps
+    {
+        get => _file.GetValue("interface", "show_fps", false).AsBool();
+        set => Keep("interface", "show_fps", value);
     }
 
     /// <summary>Whether the player chose to fill the screen, or null while they haven't.</summary>

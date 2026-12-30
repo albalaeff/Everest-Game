@@ -1,9 +1,6 @@
 name: FPS counter
 
 on:
-  push:
-    branches: ["feature/873-fps-counter"]
-    paths: ["godot/tools/check-fps.gd"]
   pull_request:
     branches: [main]
     paths:
@@ -16,12 +13,12 @@ permissions:
   contents: read
 
 concurrency:
-  group: fps-counter-${{ github.event.pull_request.number || github.ref }}
+  group: fps-counter-${{ github.event.pull_request.number }}
   cancel-in-progress: true
 
 jobs:
   toggle:
-    if: github.event.repository.private == false && (github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository)
+    if: github.event.repository.private == false && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: windows-2025
     timeout-minutes: 25
     defaults:
@@ -76,7 +73,7 @@ jobs:
           foreach ($phase in 'fresh', 'restore') {
             $env:EVEREST_FPS_PHASE = $phase
             $log = "$env:RUNNER_TEMP/fps-$phase.log"
-            & $env:GODOT --path . --windowed --resolution 1280x720 --display-driver windows --rendering-method mobile --rendering-driver d3d12 --audio-driver Dummy --script res://tools/check-fps.gd -- --windowed 2>&1 |
+            & $env:GODOT --path . --windowed --resolution 960x540 --display-driver windows --rendering-method mobile --rendering-driver d3d12 --audio-driver Dummy --script res://tools/check-fps.gd -- --windowed --quality=medium 2>&1 |
               Tee-Object -FilePath $log
             if ($LASTEXITCODE -or (Select-String -Quiet -Path $log -Pattern '^(SCRIPT |SHADER )?ERROR:') -or
                 !(Select-String -Quiet -Path $log -Pattern "^FPS $phase failures=0$")) {

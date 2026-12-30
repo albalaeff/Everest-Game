@@ -44,6 +44,9 @@ build). Right-click the zip, Extract All, then in its folder:
   `--hour` or `--along` a climber who dies stands up again where their body comes to rest.
   `Everest.exe -- --hour=6:30 --along=120` sets the clock on and goes to another place (the god
   mode's powers, `src/Core/Climb/GodMode.cs`).
+- **F3** shows or hides the frames per second (FPS) in the upper right on the climb, in Kathmandu
+  and at Swayambhu. You can also choose **Settings → FPS counter (F3) → On / Off** from the main
+  menu or the climb's pause menu. It starts off and remembers your choice between games.
 - **The picture's settings** are under Settings → Graphics: the quality (High, Medium, Low) sets
   every row at once, and each row can be set on its own: the resolution the 3D is drawn at (100 %
   is the screen's own pixels; less is scaled up, softer), the sun's shadows, anti-aliasing (8x,

@@ -20,6 +20,8 @@ func run():
         quit(1)
         return
     await scene_changed
+    # Skip the 3D menu background while navigating on the software adapter.
+    root.disable_3d = true
     await settle(2.0)
     var counter := root.get_node_or_null("FrameRate") as CanvasLayer
     if not check(counter != null, "one shared FPS overlay"):
@@ -27,10 +29,10 @@ func run():
         return
     var label := counter.get_node("Reading") as Label
     if phase == "fresh":
-        check(not label.is_visible_in_tree() and not counter.is_processing(), "off by default")
+        check(not label.is_visible_in_tree() and counter.get_node("Refresh").is_stopped(), "off by default")
         await select("settings")
         await select("fps")
-        check(label.is_visible_in_tree() and saved(), "Settings enables and saves FPS")
+        check(label.is_visible_in_tree() and saved() and not counter.get_node("Refresh").is_stopped(), "Settings enables and saves FPS")
         check(label.mouse_filter == Control.MOUSE_FILTER_IGNORE and focus_key() == "fps", "never takes input")
         await key_press(KEY_F3)
         check(not label.is_visible_in_tree() and not saved(), "F3 hides and saves")
@@ -42,6 +44,7 @@ func run():
         repeat.echo = true
         root.push_input(repeat, true)
         check(label.is_visible_in_tree(), "key repeat ignored")
+        check(has_text("FPS counter (F3)") or has_text("Счётчик FPS (F3)"), "initial setting")
         await select("language")
         check(saved(), "changing language preserves FPS")
         check(has_text("FPS counter (F3)") or has_text("Счётчик FPS (F3)"), "localized setting")
@@ -49,21 +52,27 @@ func run():
             root.size = size
             await settle(0.3)
             check(root.get_visible_rect().encloses(label.get_global_rect()) and label.get_line_count() == 1, "reading fits " + str(size))
+        root.disable_3d = false
         await capture("settings")
+        root.disable_3d = true
         await back("settings")
         await select("climb")
         await select("next")
+        root.disable_3d = false
         await select("set-off")
         await settle(1.5)
         check(not paused and label.is_visible_in_tree(), "counter on climb")
+        await capture("climb")
         await key_press(KEY_ESCAPE)
         await settle(0.6)
         check(paused and label.is_visible_in_tree(), "counter in pause")
         await key_press(KEY_F3)
         check(not label.is_visible_in_tree(), "F3 while paused")
+        await capture("paused-off", false)
         await key_press(KEY_F3)
     elif phase == "restore":
         check(label.is_visible_in_tree() and saved(), "restored after relaunch")
+        root.disable_3d = false
         for place in ["kathmandu", "swayambhu"]:
             paused = false
             if change_scene_to_file("res://scenes/" + place + ".tscn") != OK:
@@ -74,7 +83,7 @@ func run():
             check(root.get_node("FrameRate") == counter and label.is_visible_in_tree(), "same counter in " + place)
             await capture(place)
             await key_press(KEY_F3)
-            check(not label.is_visible_in_tree() and not counter.is_processing(), "off in " + place)
+            check(not label.is_visible_in_tree() and counter.get_node("Refresh").is_stopped(), "off in " + place)
             if place == "kathmandu":
                 await key_press(KEY_F3)
         check(not saved(), "off saved")
@@ -92,9 +101,10 @@ func saved() -> bool:
         return false
     return config.get_value("interface", "show_fps")
 
-func capture(place: String):
+func capture(place: String, shown := true):
     await RenderingServer.frame_post_draw
     var label := root.get_node("FrameRate/Reading") as Label
-    check(label.text.ends_with(" FPS") and label.text.to_int() > 0, place + " live reading " + label.text)
+    if shown:
+        check(label.is_visible_in_tree() and label.text.ends_with(" FPS") and label.text.to_int() > 0, place + " live reading " + label.text)
     var image := root.get_texture().get_image()
     check(image.save_png(OS.get_environment("EVEREST_FPS_VIEWS").path_join(place + ".png")) == OK, "captured " + place)
