@@ -251,7 +251,9 @@ func _cell(kind: String, p: Vector3, wide: float, deep: float, high: float, i: i
         # Those arrangements fill a shelf of .53 m by .36.
         var many: int = SHELVES[parts[0]]
         var kept: Transform3D = k.shrink(Vector3(p.x, p.y, p.z - deep/2 + .18*minf(1., wide/.53)), minf(1., wide/.53))
+        s.against_wall = not _table
         s.shelf(k, parts[0], Vector3.ZERO, i if parts.size() == 1 else int(parts[1]) + many*(i % 23))
+        s.against_wall = true
         k.restore(kept)
         return
     var o: Dictionary = WAYS.get(kind, {}).duplicate()
@@ -267,6 +269,7 @@ func _cell(kind: String, p: Vector3, wide: float, deep: float, high: float, i: i
     o.high = clampi(floori(high/(tall*float(o.size))), 1, o.get("pile", 1))
     o.i = i
     s.against_wall = not _table
+    o.bay = true
     s.fill(k, kind, p, Vector2(wide, deep), o)
     s.against_wall = true
 

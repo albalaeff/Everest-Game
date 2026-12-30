@@ -708,8 +708,8 @@ def sandal():
 
 def shoe_box():
     g = Good("shoe_box")
-    g.box(0.19, 0.088, 0.31, "ffffff", "paper", r=0.001, prints=dict(front="shoebox"))
-    g.at(0, 0.088, 0).box(0.196, 0.028, 0.316, "26282c", "paper", r=0.0015)
+    g.box(0.19, 0.088, 0.31, "ffffff", "paper", r=0.001, seg=2, prints=dict(front="shoebox"))
+    g.at(0, 0.088, 0).box(0.196, 0.028, 0.316, "26282c", "paper", r=0.0015, seg=2)
     return g
 
 
@@ -926,8 +926,8 @@ def topi():
             t * (0.082 + 0.018 * np.sin(a + 0.5)),
             np.cos(a) * (0.1 - 0.014 * t),
         ),
-        30,
-        5,
+        48,
+        8,
         "ffffff",
         "cloth",
         uv=None,
@@ -941,8 +941,8 @@ def topi():
             0.082 + 0.018 * np.sin(a + 0.5) * (1 - t) - 0.012 * np.sin(np.pi * t),
             np.cos(a) * 0.086 * (1 - t),
         ),
-        30,
-        5,
+        48,
+        8,
         "ffffff",
         "cloth",
         dye=True,

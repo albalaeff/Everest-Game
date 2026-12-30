@@ -1,6 +1,6 @@
 # What Kathmandu's shops sell
 
-The goods in the city's shops: 254 modelled things, from noodle packets and singing bowls to ice axes, gold necklaces and barber's chairs. They fill the 16 kinds of shop you can walk into and the 4,900 small ones under the houses, which stood on boxes, ovals and flat cloth before. The walk-in rooms themselves are in [kathmandu-shops.md](kathmandu-shops.md), the bazaar's goods in [kathmandu-asan.md](kathmandu-asan.md).
+The shared library supplies 250 products and four fittings for walk-in shops and about 4,900 small shops under the houses. It ranges from noodle packets and singing bowls to ice axes, gold necklaces and barber's chairs. The walk-in rooms themselves are in [kathmandu-shops.md](kathmandu-shops.md), the bazaar's goods in [kathmandu-asan.md](kathmandu-asan.md).
 
 ## How a good is made
 
@@ -14,20 +14,27 @@ A piece on a shelf then has a print, a dye, the light its place gets and a seed 
 ```sh
 cd godot/tools/goods
 python bake.py ../../goods/ShopGoods.glb [names]   # needs numpy, scikit-image and bpy (Blender as a module)
+python check_jars.py ../../goods/ShopGoods.glb
 cd ../.. && godot --headless --import
 ```
 
-With names, only those are made again; the rest come from the cache in `/tmp/shop-goods` (`GOODS_CACHE`), so the first run on a machine takes no names. The import also rewrites `sounds/city/*.import`: restore those.
+[check_jars.py](../godot/tools/goods/check_jars.py) reads the exported mesh. The nearest version of each product must have at least 1,000 triangles. Window glass, price cards, posters and wall tiles are fittings. Every edge of each jar needs a matching edge in the opposite direction, even where a label or crease splits the normals.
+
+For a visual check, face the grain shelf in Ason Provisions. Look at the jars from above the lids, level with the shoulders and up from the sacks. The grain should follow the glass into the neck with no sliver of wall visible across it. The lid has a solid underside, and the glass wall rolls into the base.
+
+The common shapes in [form.py](../godot/tools/goods/form.py) refine angular samples, swept sections, bevels and cloth folds before ambient shading. A design that specifies final counts can subclass `Good` and set `refine = False`. Invalidate the entire cache after changing common geometry.
+
+Pass names to rebuild just those items. The remaining items come from the cache in `/tmp/shop-goods` (`GOODS_CACHE`), so the first run on a machine takes no names. The import also rewrites `sounds/city/*.import`: restore those.
 
 Two traps: Godot turns a node whose name ends in `_wheel`, `_col` or another of its [suffixes](https://docs.godotengine.org/en/stable/tutorials/assets_pipeline/importing_3d_scenes/node_type_customization.html) into something else, and the good is gone; and a surface wound the wrong way looks whole from one side, so look at a new good from both.
 
 ## How a shop is filled
 
-[ShopStock.gd](../godot/src/Kathmandu/ShopStock.gd) says which goods, prints and colours each trade has and sets them out: `shelf` fills a 52 cm bay, `feature` a display table and `under` the spare stock on the board below it. `fill` lays straight facings from the front edge back, `pegs` hangs cards on hooks, `rail` hangs clothes. Goods that nobody can see, in the heart of a stack, are left out. The fruit and vegetables are Asan's own (`Asan/Wares.cs`), lent to the shops by `Produce.cs`.
+[ShopStock.gd](../godot/src/Kathmandu/ShopStock.gd) says which goods, prints and colours each trade has and sets them out: `shelf` fills a 52 cm bay, `feature` a display table and `under` the spare stock on the board below it. `fill` lays straight facings from the front edge back, `pegs` hangs cards on hooks, `rail` hangs clothes. On densely stocked wall shelves, the front row carries the full print and colour range. Gaps in a single row reveal a reserve pack set back one place. Open tables keep their deeper rows. The fruit and vegetables are Asan's own (`Asan/Wares.cs`), lent to the shops by `Produce.cs`.
 
 [ShopKit.gd](../godot/src/Kathmandu/ShopKit.gd) draws them: `thing` places one, and each part of a room makes one batch for each good, so the engine picks the detail by that part's distance. Beyond 13 m a batch of plain printed blocks stands in, seen through the window from across the street.
 
-`tools/check-shop-rooms.gd` counts the pieces, triangles and batches of all 48 rooms and checks that the aisles stay clear.
+`tools/check-shop-rooms.gd` counts the pieces, triangles and batches of every room layout and checks that the aisles stay clear.
 
 ## The small shops under the houses
 
@@ -51,4 +58,4 @@ The two wide counters of the market lane, cloth and vegetables, are [MarketStall
 
 ## What it costs
 
-A view inside a shop at 1280 × 720 draws 20,000 to 180,000 triangles in 20 to 65 batches, the vegetable market up to 710,000. It was 14,000 to 47,000 before. Goods cast no shadows of their own. Nothing has been timed on a graphics card. The library is 30 MB in the repository, and the three pictures 8 MB. On the street, the small shops add about 50 batches and 1 to 5 % more triangles to a view.
+The shared library occupies about 48.5 MB before import and contains 1,310,899 triangles. Godot generates lower levels of detail. The room check limits a full set of near fittings to 2.7 million triangles and the small-front check to 2.2 million. These counts cover every instance at its highest detail, including stock behind the camera. They do not measure graphics card performance.

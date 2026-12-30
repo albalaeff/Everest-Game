@@ -373,6 +373,8 @@ def tower_pc():
     g.at(0, 0.26, 0.204, rx=90).lathe(
         [(0.0001, 0.008), (0.012, 0.007), (0.014, 0)], "4f9fd0", "screen", seg=14
     )
+    for k in range(10):
+        g.at(0, 0.045 + k * 0.014, 0.205).box(0.11, 0.006, 0.002, INK, "plastic", r=0.0008)
     return g
 
 
@@ -477,7 +479,7 @@ def clock():
         [(0.15, 0), (0.152, 0.02), (0.146, 0.034), (0.136, 0.03), (0.134, 0.012)],
         "ffffff",
         "plastic",
-        seg=44,
+        seg=80,
         dye=True,
         bend=50,
     )
@@ -491,7 +493,7 @@ def clock():
         print_="dial",
     )
     # The square dial's corners go under the rim.
-    a = np.linspace(0, 2 * np.pi, 45)
+    a = np.linspace(0, 2 * np.pi, 81)
     q = g.parts.pop()
     p = np.stack(
         [np.stack([np.sin(a) * r, np.cos(a) * r, 0 * a + 0.0025], 1) for r in (0.136, 0.0001)]
@@ -1385,10 +1387,10 @@ def planter():
 def lantern():
     """A folded lokta paper lantern."""
     g = Good("lantern", hangs=True)
-    n = 12
+    n = 18
     a = np.linspace(0, 2 * np.pi, n * 2 + 1)
     rows = []
-    for t in np.linspace(0, 1, 9):
+    for t in np.linspace(0, 1, 13):
         r = 0.045 + 0.1 * np.sin(np.pi * (0.06 + 0.88 * t)) ** 0.8
         k = 1 - 0.09 * (np.arange(n * 2 + 1) % 2)
         rows.append(np.stack([np.sin(a) * r * k, 0 * a - 0.4 + 0.29 * t, np.cos(a) * r * k], 1))
@@ -1481,14 +1483,14 @@ def lamp_dental():
         0.016,
         "eceef0",
         "enamel",
-        sides=10,
+        sides=18,
     )
-    g.tube([(0, 0.02, 0.4), (0, -0.28, 0.52)], 0.013, "eceef0", "enamel", sides=10)
+    g.tube([(0, 0.02, 0.4), (0, -0.28, 0.52)], 0.013, "eceef0", "enamel", sides=18)
     g.at(0, -0.29, 0.54, rx=28).lathe(
         [(0.11, -0.02), (0.13, 0.0), (0.09, 0.05), (0.03, 0.062), (0.0001, 0.064)],
         "eceef0",
         "enamel",
-        seg=32,
+        seg=52,
     )
     g.disc(0.112, -0.018, "fff6dc", "screen", seg=28, down=True)
     return g
@@ -1569,14 +1571,14 @@ def juice():
         [(0.0001, 0.006), (0.025, 0.006), (0.031, 0.112), (0.0001, 0.114)],
         "ffffff",
         "liquid",
-        seg=22,
+        seg=48,
         dye=True,
     )
     g.lathe(
-        [(0.0001, 0), (0.027, 0), (0.034, 0.135)],
+        [(0.0001, 0), (0.027, 0), (0.034, 0.135), (0.032, 0.135), (0.026, 0.006)],
         "dfe9e6",
         "plastic",
-        seg=22,
+        seg=48,
         glass=True,
         value=0.06,
     )
