@@ -109,19 +109,24 @@ public class ClimbDebriefTests
     }
 
     [Theory]
-    [InlineData("en", false, "18 m while clipped in")]
-    [InlineData("ru", true, "18 м, оставаясь пристёгнутым")]
-    public void ItReportsTheFatalImpactWhenTheClimberWasClippedIn(string language, bool earlierUnroped, string words)
+    [InlineData("en", false, "18 m while clipped in", "Fatal impact")]
+    [InlineData("ru", true, "18 м, оставаясь пристёгнутым", "Смертельный удар")]
+    public void ItReportsTheFatalImpactWhenTheClimberWasClippedIn(string language, bool earlierUnroped, string words, string badge)
     {
         var clipped = new Fall(3, 18.4, 22, Impact: 22, Held: true);
         Fall[] falls = earlierUnroped ? [Unheld(31.3, 5), clipped] : [clipped];
-        var debrief = new ClimbDebrief(Words.In(Language.Of(language)!), 6);
-        var said = debrief.Of(Facts(Page(arrived: null, died: 5 * Hour), falls: falls));
+        var locale = Language.Of(language)!;
+        var debrief = new ClimbDebrief(Words.In(locale), 6);
+        var facts = Facts(Page(arrived: null, died: 5 * Hour), falls: falls) with { LethalLanding = 22 };
+        var said = debrief.Of(facts);
 
         Assert.True(said.Dead);
         Assert.Equal("died.fall-held", said.Verdict.Key);
         Assert.Equal(Tone.Bad, said.Verdict.Tone);
         Assert.Contains(words, said.Verdict.Text);
+
+        var screens = TextFile.Parse(Repository.Text("content/screens.json")).In(locale);
+        Assert.Equal(badge, screens.Say($"debrief.{said.Verdict.Key}"));
     }
 
     [Fact]

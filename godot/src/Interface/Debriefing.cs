@@ -102,7 +102,9 @@ public sealed partial class Debriefing : Node
         var (rules, physics, player) = (climb.Rules, climb.Physics, climb.Player);
         var view = physics.Climber(player);
         var page = rules.Logbook.Page(player);
-        var facts = new DebriefFacts(page, physics.DebriefFalls(player), rules.Hazards.Strikes, player, view.Kit, climb.Sherpa, view.Injuries, rules.Body.Chilled(player));
+        var facts = new DebriefFacts(
+            page, physics.DebriefFalls(player), rules.Hazards.Strikes, player, view.Kit,
+            climb.Sherpa, view.Injuries, rules.Body.Chilled(player), LethalLanding: climb.Mountain.Route.Settings.LethalLanding);
         var hour = ending switch
         {
             Ending.Died => page.Died,
