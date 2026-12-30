@@ -62,7 +62,7 @@ public partial class RepairMarkerWindow : Node3D
             physics.LadderCondition(broken) == LadderCondition.Broken && near < far &&
             Math.Abs(physics.Along(Section.Player) - 200.25) < 0.01,
             FormattableString.Invariant($"shared bank healthy={near:F3} broken={far:F3} along={physics.Along(Section.Player):F3}"));
-        Require(tip == CoachTip.LadderBroken && cue is { Key: "F" } && cue.At == brokenEnd,
+        Require(tip == CoachTip.LadderBroken && cue is { Words: "Stand here, hold F", Key: null } && cue.At == brokenEnd,
             $"repair mark tip={tip} key={cue?.Key} words={cue?.Words} at={cue?.At} expected={brokenEnd}");
 
         _healthy = ToWorld(healthyEnd);
