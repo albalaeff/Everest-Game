@@ -76,7 +76,7 @@ internal sealed partial class HouseKit
         var windows = Columns(-half, half, n, wide ? .75f : .56f, wide ? 2.25f : 1.4f,
             _ => wide ? new(s.Y + .72f, 1.54f, Part.Pane, 3) : new(s.Y + .76f, 1.43f, Part.WhiteCase));
         Wall(side, -half, half, Foot(j), s.Top, _wall, _skin, windows, 1.93f);
-        Floor(j, .09f, _trim, Skin.Plaster);
+        Floor(j, j == 0 ? Lip - s.Front : .09f, _trim, Skin.Plaster);
         Color tiles = _plan.Detail % 2 == 0 ? new("954438") : new("ae5139");
         float reach = .52f + .07f * (_plan.Detail % 3);
         Put(Part.Skirt, side, 0, s.Y + 2.46f, 0, s.Wide - 2 * Tuck, .17f, reach, tiles, _trim);
@@ -95,14 +95,14 @@ internal sealed partial class HouseKit
     {
         var s = _storeys[j];
         var side = Front(s.Middle, s.Front);
-        float half = s.Wide / 2, bay = Min(2.24f, s.Wide * .34f);
-        bool left = _plan.Detail % 2 == 0;
+        float half = s.Wide / 2, bay = StairWidth;
+        bool left = StairLeft;
         float x = (left ? -1 : 1) * (half - bay / 2);
         float a = left ? bay - half : -half, b = left ? half : half - bay;
         float outer = bay / 2 - Tuck;
         var clay = _skin == Skin.Facing ? _trim : new Color(_plan.Detail % 3 == 0 ? "964733" : "b56648");
         var face = _skin == Skin.Facing ? Skin.Plaster : Skin.Facing;
-        Floor(j, .18f, _trim, Skin.Plaster);
+        Floor(j, j == 0 ? Lip - s.Front : .18f, _trim, Skin.Plaster);
         var rooms = Columns(a, b, Math.Max(1, (int)Round((b - a) / 2.45f)), .62f, 1.83f,
             _ => new(s.Y + .82f, 1.44f, Part.WhiteCase));
         Wall(side, a, b, Foot(j), s.Top, _wall, _skin, rooms, 1.87f);

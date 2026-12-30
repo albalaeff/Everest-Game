@@ -71,6 +71,9 @@ internal sealed partial class HouseKit
         }
     }
 
+    private bool StairLeft => _plan.Detail / 3 % 2 == 0;
+    private float StairWidth => Min(2.24f, _width * .34f);
+
     // Shops between posts: some shuttered, some glazed, some open to the back wall. A dark stair goes up beside them.
     private void ShopRow()
     {
@@ -99,17 +102,16 @@ internal sealed partial class HouseKit
 
         float a = -half + .24f, b = half - .24f;
         bool stair = _width > 4.6f;
-        bool stairLeft = _plan.Detail / 3 % 2 == 0;
         if (stair)
         {
-            float x = stairLeft ? a + .5f : b - .5f;
+            float x = StairLeft ? a + .5f : b - .5f;
             if (Chance(3)) Put(Part.HouseDoor, _front, x, .14f + 1.2f, -.1f, 1, 2.4f, 1, _wall, new("4d5a60"));
             else Put(Part.Stair, _front, x, .14f + (Head - .14f) / 2, -.12f, 1, Head - .14f, 1, _wall, _frame);
-            Put(Part.Meters, _front, stairLeft ? -half + .5f : half - .5f, 2.66f, 0, .8f, .8f, .8f, Iron, Iron, HouseParts.Near);
-            if (stairLeft) a += 1; else b -= 1;
-            float line = stairLeft ? a : b;
+            Put(Part.Meters, _front, StairLeft ? -half + .5f : half - .5f, 2.66f, 0, .8f, .8f, .8f, Iron, Iron, HouseParts.Near);
+            if (StairLeft) a += 1; else b -= 1;
+            float line = StairLeft ? a : b;
             Block(_front, line - .1f, line + .1f, .14f, Head, -Room, 0, post, postSkin, shade: .85f);
-            if (stairLeft) a += .1f; else b -= .1f;
+            if (StairLeft) a += .1f; else b -= .1f;
         }
         int n = Math.Clamp((int)Round((b - a) / 3), 1, 4);
         float w = (b - a) / n;
@@ -176,6 +178,15 @@ internal sealed partial class HouseKit
     {
         float wide = Min(w + .1f, 5.6f), high = Eaved ? .5f : Math.Clamp(wide / 7.2f, .5f, .74f);
         Board(x, 2.56f + high / 2, Lip + .1f, wide, high, trade);
+        // Two short steel arms tie the fascia back to the shop header, even under
+        // a timber row or a shallow slab that ends before the face of the sign.
+        if (_elevation != Elevation.Original)
+            foreach (int e in new[] { -1, 1 })
+            {
+                float mount = x + e * wide * .32f;
+                Block(_front, mount - .036f, mount + .036f, 2.82f, 2.9f, -.04f, Lip + .075f,
+                    Iron, Skin.Enamel, HouseParts.Near);
+            }
         if (Eaved || (i + _plan.Detail) % 3 != 0 || trade >= Trading.City + Trading.Hanging) return;
         // A lettered box standing out over the walk, high enough for a lorry's mirror. Its arms start at the slab's edge.
         float at = x + w * .4f, bottom = 3.7f + .5f * (_plan.Detail % 3), size = .9f + .2f * (trade % 3);
@@ -301,7 +312,7 @@ internal sealed partial class HouseKit
         if (plain && _plan.Style is not Facade.Curtain && _plan.Detail % 3 != 0)
         {
             float x = (_plan.Detail % 2 == 0 ? -1 : 1) * (half - .16f);
-            if (_elevation == Elevation.StairScreen) x = -x;
+            if (_elevation == Elevation.StairScreen) x = (StairLeft ? 1 : -1) * (half - .16f);
             Put(Part.Downpipe, side, x, (First + .1f + top) / 2, 0, 1, top - First - .1f, 1, Pick(Iron, Slab, new Color("6a5a4a")), Iron, HouseParts.Near);
         }
         // Hotels and colleges letter their upper floors.
@@ -309,9 +320,10 @@ internal sealed partial class HouseKit
         {
             var above = _storeys[Math.Min(2, _storeys.Count - 1)];
             int[] upstairs = [103, 116, 120, 123, 132, 134, 141, 114];
-            float offset = _elevation == Elevation.StairScreen ? Min(2.24f, _width * .34f) / 2 : 0;
-            float face = offset > 0 ? .52f : .16f;
-            Board(above.Middle + offset, above.Y + .28f, above.Front + face, Min(above.Wide - .5f - 2 * offset, 6),
+            float reserve = _elevation == Elevation.StairScreen ? StairWidth : 0;
+            float offset = (StairLeft ? 1 : -1) * reserve / 2;
+            float face = reserve > 0 ? .28f : .16f;
+            Board(above.Middle + offset, above.Y + .28f, above.Front + face, Min(above.Wide - .5f - reserve, 6),
                 .62f, upstairs[_plan.Detail / 4 % upstairs.Length]);
         }
         _ = traded;
