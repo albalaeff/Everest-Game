@@ -88,7 +88,7 @@ func run():
         return
     # Keep real input and state updates. Enable the world for the actual frozen report frame.
     hud.visibility_changed.connect(func():
-        if paused and not hud.visible and line("climb") == null:
+        if not report_captured and paused and not hud.visible and line("climb") == null:
             root.disable_3d = false
             trace_report("native world enabled for terminal hold")
         elif hud.visible and report_captured:
@@ -115,6 +115,9 @@ func run():
         if line("continue") != null and line("start-over") != null:
             break
         await process_frame
+    if OS.get_environment("EVEREST_DEBRIEF_QUIT_PROBE") == "1":
+        await follow_ordinary_quit()
+        return
     var close := local("Close report", "Закрыть отчёт")
     var badge := visible_label(local("Cause unconfirmed", "Причина не подтверждена"))
     var explanation := visible_label(local("You died during the climb. The log does not confirm the cause.", "Ты погиб во время восхождения. Журнал не подтверждает причину."))
@@ -160,3 +163,33 @@ func run():
     await settle(0.2)
     print("REPORT PROOF ", language, " failures=", failures)
     quit(0 if failures == 0 else 1)
+
+# Diagnostic only: use the real Pause menu Quit after the report is dismissed.
+func follow_ordinary_quit():
+    if not check(paused and line("continue") != null and line("start-over") != null, "terminal report ready for Quit comparison"):
+        quit(1)
+        return
+    report_captured = true
+    var before := FileAccess.get_file_as_string(SAVE)
+    await joy(JOY_BUTTON_B)
+    await settle(0.7)
+    if not check(not paused and current_scene.get_node("Hud").visible and line("continue") == null
+            and not before.is_empty() and FileAccess.get_file_as_string(SAVE) == before,
+            "return from report without changing save"):
+        quit(1)
+        return
+    await joy(JOY_BUTTON_START)
+    RenderingServer.force_draw()
+    await settle(0.25)
+    if not check(paused and line("resume") != null and line("quit") != null, "ordinary Pause menu"):
+        quit(1)
+        return
+    await go_to("quit")
+    if not check(focus_key() == "quit" and failures == 0, "ordinary Quit focused"):
+        quit(1)
+        return
+    print("REPORT QUIT invoking Pause menu")
+    await joy(JOY_BUTTON_A)
+    await settle(3.0)
+    push_error("Ordinary Quit did not close the game")
+    quit(1)

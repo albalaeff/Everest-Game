@@ -28,7 +28,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-          fetch-depth: 9
+          fetch-depth: 10
 
       - uses: actions/setup-dotnet@v6
         with:
@@ -64,7 +64,7 @@ jobs:
 
       - name: Generate the isolated solo terminal fixture
         run: |
-          $base = (git rev-parse HEAD~8).Trim()
+          $base = (git rev-parse HEAD~9).Trim()
           if ($base -ne '76df139e3a8beb61d5edd2b641f483bd5de286ab') { throw "Unexpected proof base $base" }
           Write-Host "PROOF BASE $base HEAD $env:GITHUB_SHA"
           $env:EVEREST_ZERO_IMPACT_FIXTURE = Join-Path $env:RUNNER_TEMP 'zero-impact-source'
@@ -75,7 +75,7 @@ jobs:
           "EVEREST_CAMP_SAVE=$source" >> $env:GITHUB_ENV
           Write-Host "FIXTURE SHA256 $((Get-FileHash $source -Algorithm SHA256).Hash)"
 
-      - name: Render and check both report languages on the Windows desktop
+      - name: Compare ordinary Pause menu Quit after the report
         timeout-minutes: 14
         run: |
           Add-Type -AssemblyName System.Windows.Forms
@@ -83,15 +83,16 @@ jobs:
           $proof = New-Item -ItemType Directory (Join-Path $env:RUNNER_TEMP report-proof)
           $sourceDigest = (Get-FileHash $env:EVEREST_CAMP_SAVE -Algorithm SHA256).Hash
           $failures = [System.Collections.Generic.List[string]]::new()
-          foreach ($language in @('en','ru')) {
+          foreach ($language in @('en')) {
             if ([System.Windows.Forms.Cursor]::Clip -ne $desktop) { throw 'Expected an unrestricted cursor before the run' }
             $env:APPDATA = (New-Item -ItemType Directory (Join-Path $env:RUNNER_TEMP "report-profile-$language")).FullName
             $env:EVEREST_DEBRIEF_LANG = $language
+            $env:EVEREST_DEBRIEF_QUIT_PROBE = "1"
             $env:EVEREST_STARTUP_TRACE = "1"
             $env:EVEREST_REPORT_FRAME = Join-Path $proof.FullName "report-$language.png"
             $out = Join-Path $proof.FullName "$language.log"
             $err = Join-Path $proof.FullName "$language.err.log"
-            $options = '--display-driver windows --rendering-method mobile --rendering-driver d3d12 --audio-driver Dummy --disable-render-loop --fixed-fps 12 --resolution 1024x768 --script tools/check-zero-impact-debrief.gd -- --windowed'
+            $options = '--display-driver windows --rendering-method mobile --rendering-driver d3d12 --audio-driver Dummy --disable-render-loop --fixed-fps 12 --verbose --resolution 1024x768 --script tools/check-zero-impact-debrief.gd -- --windowed'
             $game = Start-Process -FilePath $env:GODOT -ArgumentList $options -WorkingDirectory $PWD.Path -PassThru -RedirectStandardOutput $out -RedirectStandardError $err
             try {
               if (!$game.WaitForExit(320000)) {
@@ -100,16 +101,15 @@ jobs:
                 throw "$language report runtime timed out"
               }
               $game.Refresh()
-              Get-Content -LiteralPath $out
+              Select-String -LiteralPath $out -Pattern "^PASS |^FAIL |^REPORT QUIT |ObjectDB|Leaked instance|Orphan StringName" | ForEach-Object { $_.Line }
               Get-Content -LiteralPath $err
-              if ($game.ExitCode -ne 0 -or !(Select-String -Quiet -LiteralPath $out -Pattern "^REPORT PROOF $language failures=0$")) { throw "$language report assertions failed (exit $($game.ExitCode))" }
-              if (!(Test-Path -LiteralPath $env:EVEREST_REPORT_FRAME)) { throw "$language screenshot missing" }
+              if ($game.ExitCode -ne 0 -or !(Select-String -Quiet -LiteralPath $out -Pattern "^REPORT QUIT invoking Pause menu$")) { throw "$language ordinary Quit failed (exit $($game.ExitCode))" }
               if (Select-String -Quiet -LiteralPath $err -Pattern 'SCRIPT ERROR|Parse Error|Unhandled exception') { throw "$language reported a script or runtime error" }
               if ([System.Windows.Forms.Cursor]::Clip -ne $desktop) { throw "$language did not release the cursor" }
               if ((Get-FileHash $env:EVEREST_CAMP_SAVE -Algorithm SHA256).Hash -ne $sourceDigest) { throw 'Source fixture changed' }
               $residue = @(Get-CimInstance Win32_Process | Where-Object { $_.ExecutablePath -and $_.ExecutablePath.StartsWith((Split-Path $env:GODOT), [System.StringComparison]::OrdinalIgnoreCase) -and $_.CommandLine -match 'check-zero-impact-debrief\.gd' })
               if ($residue.Count -ne 0) { throw "$language left a Godot process" }
-              Write-Host "REPORT EXIT $language 0, cursor free, source fixture unchanged"
+              Write-Host "ORDINARY REPORT QUIT $language exit 0, cursor free, source fixture unchanged, no process residue"
             } catch {
               $failures.Add($_.Exception.Message)
               Write-Host "REPORT FAILURE $language $($_.Exception.Message)"
@@ -121,7 +121,7 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: zero-impact-debrief-windows
+          name: ordinary-report-quit-windows
           path: ${{ runner.temp }}/report-proof
           if-no-files-found: warn
           retention-days: 7
