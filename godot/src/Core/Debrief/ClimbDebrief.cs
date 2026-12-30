@@ -206,6 +206,17 @@ public sealed class ClimbDebrief(Texts texts, double sunFrom)
         }
         if (injuries.Count > 0)
         {
+            if (unroped.Count == 0)
+            {
+                // An injury alone does not establish a fall without a rope.
+                var evacuated = page.Evacuated is not null;
+                var key = evacuated ? "verdict.evacuated" : "verdict.hurt";
+                return new DebriefVerdict(
+                    key,
+                    texts.Say($"{key}.recorded-injuries", ("injuries", Hurt(injuries))),
+                    evacuated ? Tone.Bad : Tone.Warn);
+            }
+
             // A hard landing: carried down with a bone broken, or on to the camp on a sprain (#241).
             var worst = unroped.Aggregate(0.0, (most, fall) => Math.Max(most, fall.Drop));
             var fills = new (string, object)[] { ("drop", Round(worst)), ("injuries", Hurt(injuries)) };
