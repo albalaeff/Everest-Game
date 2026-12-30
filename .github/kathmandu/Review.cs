@@ -383,7 +383,7 @@ public partial class City
                 float near = await Clearing("Near", bearingFromCentre, -.32f, 0);
                 bool sun = day.Rain == 0 && day.Puddles > .35f && Layer("spray") == 0;
                 await Clearing("Far", bearingFromCentre, .09f);
-                await Clearing("Lane", bearingFromCentre + 1.36f, -.12f);
+                float lane = await Clearing("Lane", bearingFromCentre + 1.36f, -.12f);
                 StartAt(underneath, front.Yaw + Mathf.Pi);
                 float covered = await Clearing("Cover", front.Yaw + Mathf.Pi, -.12f, 84);
                 StartAt(stone, bearingFromCentre);
@@ -394,7 +394,7 @@ public partial class City
                 float dry = await Clearing("Dry", bearingFromCentre, -.32f);
                 await Clearing("LaneDry", bearingFromCentre + 1.36f, -.12f);
                 GD.Print($"REVIEW TAPER peak-step={jump:F6}");
-                if (!sun || grey >= .01f || lastRain <= .01f || last <= .01f || near <= .01f ||
+                if (!sun || grey >= .01f || lastRain <= .01f || last <= .01f || near <= .01f || lane <= .01f ||
                     Math.Abs(last - near) >= .02f || jump >= .02f)
                     throw new InvalidOperationException("Missing or abrupt evaporation across the last shower");
                 if (covered >= .005f || outside <= fading || fading <= 0 || dry != 0 || day.Puddles != 0)
