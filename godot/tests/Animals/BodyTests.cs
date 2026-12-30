@@ -216,6 +216,58 @@ public class BodyTests
         }
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AHappyDogWagsWithoutShakingTheHandOnItsHead(bool pup)
+    {
+        var body = new Body(Kennel.Dog, pup ? Kennel.Pup : new Looks(), 7)
+        {
+            Glad = 1, Lively = 1, LookAt = new(.12f, 1.1f, -.86f), Keen = .25f
+        };
+        body.Place(default, -Vector2.UnitY, Stance.Stand, _ => 0);
+        body.Begin(DogActs.Petted);
+        Vector3 last = default;
+        float fastest = 0, wag = 0, lean = 0;
+        for (int tick = 0; tick < 420; tick++)
+        {
+            body.Step(Tick, default, -Vector2.UnitY, 0, _ => 0);
+            var at = body.Nap(.35f).At;
+            if (tick >= 60)
+            {
+                fastest = Math.Max(fastest, Vector3.Distance(at, last) / Tick / body.Looks.Size);
+                wag = Math.Max(wag, MathF.Abs(body.Rig[Joint.Tail6].At.X));
+                lean = Math.Max(lean, MathF.Abs(body.Shown.HeadRoll));
+            }
+            last = at;
+        }
+        Assert.InRange(fastest, 0, .18f);
+        Assert.True(wag > .045f && lean > .035f, "Keep the tail wag and a gentle lean into the hand");
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(-1)]
+    public void ADogDoesNotWrenchItsNeckToWatchSomeoneGoingBehindIt(int side)
+    {
+        var body = new Body(Kennel.Dog, new Looks(), 7) { Lively = 1 };
+        float furthest = 0, quickest = 0, last = 0;
+        for (int tick = 0; tick < 360; tick++)
+        {
+            float angle = Math.Min(MathF.PI, tick * Tick);
+            body.LookAt = new(2 * side * MathF.Sin(angle), 1.6f, -2 * MathF.Cos(angle));
+            body.Step(Tick, default, -Vector2.UnitY, 0, _ => 0);
+            var forward = -body.Rig[Joint.Head].Z;
+            float yaw = MathF.Atan2(forward.X, -forward.Z);
+            furthest = Math.Max(furthest, yaw * side);
+            quickest = Math.Max(quickest, MathF.Abs(yaw - last) / Tick);
+            last = yaw;
+        }
+        Assert.InRange(furthest, .85f, 1.48f);
+        Assert.InRange(quickest, 0, 3.5f);
+        Assert.InRange(MathF.Abs(last), 0, .02f);
+    }
+
     [Fact]
     public void AHandLiesOnItsHead()
     {
