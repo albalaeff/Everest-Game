@@ -336,6 +336,27 @@ public class ClimbDebriefTests
         Assert.Equal(words, said.Verdict.Text);
     }
 
+    [Theory]
+    [InlineData("en", "Injuries from this climb: a broken leg.", "Hurt")]
+    [InlineData("ru", "Травмы за это восхождение: перелом ноги.", "Травма")]
+    public void ItReportsTheRecordedArrivalEvenWithAPreviousFallAndFracture(
+        string language, string words, string badge)
+    {
+        var locale = Language.Of(language)!;
+        var debrief = new ClimbDebrief(Words.In(locale), 6);
+        var facts = Facts(Page(arrived: 9 * Hour), falls: [Unheld(4.2, 9)], injuries: [Leg]);
+
+        var said = debrief.Of(facts);
+
+        Assert.False(said.Dead);
+        Assert.Equal("verdict.hurt", said.Verdict.Key);
+        Assert.Equal(Tone.Warn, said.Verdict.Tone);
+        Assert.Equal(words, said.Verdict.Text);
+
+        var screens = TextFile.Parse(Repository.Text("content/screens.json")).In(locale);
+        Assert.Equal(badge, screens.Say($"debrief.{said.Verdict.Key}"));
+    }
+
     [Fact]
     public void ItListsEachInjuryAndSaysNoneOfAClimberWhoIsWhole()
     {

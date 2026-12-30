@@ -207,10 +207,12 @@ public sealed class ClimbDebrief(Texts texts, double sunFrom)
         }
         if (injuries.Count > 0)
         {
-            if (unroped.Count == 0)
+            var evacuated = page.Evacuated is not null;
+            var fractured = injuries.Any(injury => injury.Kind != InjuryKind.Sprain);
+            var arrivedWithFracture = page.Arrived is not null && !evacuated && fractured;
+            if (unroped.Count == 0 || arrivedWithFracture)
             {
-                // An injury alone does not establish a fall without a rope.
-                var evacuated = page.Evacuated is not null;
+                // Report recorded injuries when fall attribution or inferred evacuation would be misleading.
                 var key = evacuated ? "verdict.evacuated" : "verdict.hurt";
                 return new DebriefVerdict(
                     key,
@@ -221,7 +223,7 @@ public sealed class ClimbDebrief(Texts texts, double sunFrom)
             // A hard landing: carried down with a bone broken, or on to the camp on a sprain (#241).
             var worst = unroped.Aggregate(0.0, (most, fall) => Math.Max(most, fall.Drop));
             var fills = new (string, object)[] { ("drop", Round(worst)), ("injuries", Hurt(injuries)) };
-            return page.Evacuated is not null || injuries.Any(injury => injury.Kind != InjuryKind.Sprain)
+            return evacuated || fractured
                 ? Said("verdict.evacuated", Tone.Bad, fills)
                 : Said("verdict.hurt", Tone.Warn, fills);
         }
