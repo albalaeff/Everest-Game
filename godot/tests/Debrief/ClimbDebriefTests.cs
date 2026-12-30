@@ -58,6 +58,21 @@ public class ClimbDebriefTests
         Assert.Equal("2", Value(said, "Times the rope caught you"));
     }
 
+    [Theory]
+    [InlineData("en", false, "You fell without a rope to catch you.")]
+    [InlineData("ru", true, "Ты сорвался без страховки.")]
+    public void AnUnropedFallWarnsEvenWithoutRecordedExposure(string language, bool ropeAlsoCaught, string words)
+    {
+        Fall[] falls = ropeAlsoCaught ? [Held(2), Unheld(1, 3)] : [Unheld(1, 3)];
+        var locale = Language.Of(language)!;
+        var said = new ClimbDebrief(Words.In(locale), 6).Of(Facts(Page(unclipped: 30), falls: falls));
+
+        Assert.Equal("verdict.lucky", said.Verdict.Key);
+        Assert.Equal(Tone.Warn, said.Verdict.Tone);
+        Assert.Contains(words, said.Verdict.Text);
+        Assert.Equal("1", Assert.Single(said.Lines, line => line.Key == "unroped-falls").Value);
+    }
+
     [Fact]
     public void ItTellsAClimberUnclippedWhereASlipWasAFallThatTheyWereLucky()
     {
