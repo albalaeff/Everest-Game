@@ -290,7 +290,7 @@ internal sealed partial class Crowd
         for (int i = 0; i < 400; i++)
         {
             var p = stop.Bay + P(_random.NextSingle() * 60 - 30, _random.NextSingle() * 60 - 30);
-            if (!_ways!.Free(p, .9f) || _ways.Far(field, p) is < 14 or > 34 || _rides.Any(o => !o.Hidden && o.At.DistanceSquaredTo(p) < 49)) continue;
+            if (_troupe.Watched(p) || !_ways!.Free(p, .9f) || _ways.Far(field, p) is < 14 or > 34 || _rides.Any(o => !o.Hidden && o.At.DistanceSquaredTo(p) < 49)) continue;
             Appear(h, p, stop);
             return;
         }
@@ -299,7 +299,7 @@ internal sealed partial class Crowd
     private void Enter(Haul h)
     {
         var gate = Ason + Ways.Gates[h.Hari ? Lane : _random.Next(6)];
-        if (_busy < .2f && !h.Hari || gate.DistanceSquaredTo(_player) < 26 * 26 || _rides.Any(o => !o.Hidden && o.At.DistanceSquaredTo(gate) < 36)) { h.Cart.Gone = 1.5f; return; }
+        if (_busy < .2f && !h.Hari || _troupe.Watched(gate, 26) || _rides.Any(o => !o.Hidden && o.At.DistanceSquaredTo(gate) < 36)) { h.Cart.Gone = 1.5f; return; }
         Lade(h);
         if (Wanted(h, gate) is { } stop) Appear(h, gate, stop);
         else h.Cart.Gone = 5;
@@ -387,7 +387,7 @@ internal sealed partial class Crowd
         if (!Open || !h.Cart.Hidden || _stops.Find(s => s.Miras) is not { } stop) return false;
         (h.Sent, h.Cart.Gone) = (true, 0);
         if (stop.Stack.Count == CartRound.Stack) stop.Stack.RemoveRange(1, 2);
-        if (!near) return true;
+        if (!near || _troupe.Watched(stop.Bay) && _player.DistanceSquaredTo(stop.Bay) > 24 * 24) return true;
         Lade(h);
         var line = stop.Axis * (stop.Axis.Dot(StreetLife.Tray.Basis.X) < 0 ? -1 : 1);
         h.Sent = false;
@@ -417,7 +417,7 @@ internal sealed partial class Crowd
         var (r, s) = (h.Cart, h.Man);
         if (h.Stop is null && (Ason + Ways.Gates[r.Goal]) is var goal && Flat(goal - s.At).LengthSquared() < 9)
         {
-            if (_player.DistanceSquaredTo(s.At) > 22 * 22)
+            if (!_troupe.Watched(s.At, 26))
             {
                 (r.Hidden, r.Gone, r.Body.Visible, s.Away, h.Body.CollisionLayer) = (true, 4 + _random.NextSingle() * 10, false, true, 0);
                 return;

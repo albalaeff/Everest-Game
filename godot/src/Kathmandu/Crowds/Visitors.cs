@@ -16,7 +16,7 @@ namespace Everest.Kathmandu.Crowds;
 internal sealed partial class Visitors : IThrong, IHosts
 {
     // They come to life before anybody is near enough to see them, and rest once nobody is.
-    private const float Come = 215, Gone = 235;
+    private const float Come = Troupe.Reach + BoudhaPlan.LaneEnd + 16, Gone = Come + 20;
 
     private sealed class Guest(Soul soul) : Figure
     {

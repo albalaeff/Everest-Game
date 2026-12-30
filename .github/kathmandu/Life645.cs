@@ -17,6 +17,8 @@ public partial class City
     private async void CheckCity()
     {
         if (!_checking) return;
+        // Match the original eye-level recordings after the shoulder default changed.
+        _outsideView = false;
 
         static void Require(bool ok, string detail)
         {
@@ -214,6 +216,19 @@ public partial class City
     private async Task Approach(bool rendered)
     {
         await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
+        // The previous stop is the Thamel block. Check every exposed window,
+        // including fronts outside the old one-cell search and 46 m cut.
+        int distant = 0;
+        var eye = _camera.GlobalPosition;
+        foreach (var front in _valley.FrontsNear(eye, 74))
+        {
+            var toward = Vector3.Back.Rotated(Vector3.Up, front.Yaw);
+            if ((eye - front.At).Dot(toward) < 0 || eye.DistanceTo(front.At) < 50) continue;
+            if (!_valley.Shows(front)) throw new InvalidOperationException($"Unstocked shop at {front.At}");
+            distant++;
+        }
+        if (distant == 0) throw new InvalidOperationException("No distant Thamel shops exercised");
+        GD.Print($"LIFE stocked {distant} exposed fronts from 50 to 74 m");
         var at = Lawn();
         var person = _life.Extra(at, at, Mathf.Pi);
         object? first = null;
@@ -234,9 +249,27 @@ public partial class City
             if (!ReferenceEquals(first, folk.Shape) || folk.Near != near || folk.At.DistanceTo(at) > .2f)
                 throw new InvalidOperationException($"Pedestrian changed at {metres} m");
             bool submitted = _troupe.Drew(folk.Shape);
+            if (rendered && (metres is 40 or 115) && !_troupe.Watched(folk.At))
+                throw new InvalidOperationException($"Market gate could recycle a visible pedestrian at {metres} m");
             if (rendered && (submitted != (metres != 212) || submitted && !_camera.IsPositionInFrustum(folk.At + Vector3.Up)))
                 throw new InvalidOperationException($"Unexpected draw at {metres} m");
             GD.Print($"LIFE approach {metres} m near={folk.Near} submitted={submitted}");
+            if (rendered && metres == 115)
+            {
+                foreach (bool shoulder in new[] { false, true })
+                {
+                    _outsideView = shoulder;
+                    foreach (bool back in new[] { true, false })
+                    {
+                        _yaw = back ? Mathf.Pi : 0;
+                        ResetOnFootCamera();
+                        await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+                        if (_troupe.Drew(folk.Shape) == back || !_life.Sights().Any(f => f.Pass == person && f.Shape == folk.Shape))
+                            throw new InvalidOperationException($"Lost pedestrian on turn shoulder={shoulder} back={back}");
+                    }
+                }
+                GD.Print("LIFE turn eye and shoulder returned on the first draw");
+            }
         }
         _life.Dismiss();
     }

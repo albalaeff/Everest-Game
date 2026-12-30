@@ -6,7 +6,7 @@ extends Node3D
 ## x runs along the front, y up from the shop's floor, z from -1.8 at the back wall to 0 at the step.
 const Kit := preload("res://src/Kathmandu/ShopKit.gd")
 const Stock := preload("res://src/Kathmandu/ShopStock.gd")
-const FAR := 52.
+const FAR := 88.
 # From the street a shop's goods are made out as far as this, and are blocks in their own colours beyond.
 const NEAR := 9.
 # The finished walls stand this far in from the shell's, and the back one this far from the step.

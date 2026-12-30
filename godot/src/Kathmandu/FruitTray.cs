@@ -56,8 +56,8 @@ internal sealed class FruitTray
         needle.Box(0, .037f, 0, .011f, .084f, .004f, StreetMesh.Red);
         _pointer = Model.Part(stand, needle.Done(), new(.57f, .677f, .195f));
         _pointer.Rotation = Vector3.Back;
-        _pointer.VisibilityRangeEnd = 38;
-        Model.Part(stand, wood.Done(), Vector3.Zero).VisibilityRangeEnd = 60;
+        _pointer.VisibilityRangeEnd = 78;
+        Model.Part(stand, wood.Done(), Vector3.Zero).VisibilityRangeEnd = 120;
         _fruit = new MultiMesh
         {
             TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseColors = true,
@@ -72,7 +72,7 @@ internal sealed class FruitTray
         }
         stand.AddChild(new MultiMeshInstance3D
         {
-            Multimesh = _fruit, VisibilityRangeEnd = 38,
+            Multimesh = _fruit, VisibilityRangeEnd = 78,
             MaterialOverride = new StandardMaterial3D { VertexColorUseAsAlbedo = true, VertexColorIsSrgb = true, Roughness = .55f }
         });
     }

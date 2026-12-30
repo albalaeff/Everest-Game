@@ -18,7 +18,10 @@ internal sealed class Troupe
     private const int Cast = 3, Buckets = 4;
     /// <summary>How many are posed by hand at a time, and from how near the eye.</summary>
     internal const int Most = 24;
-    private const float Near = 11, Reach = 130;
+    private const float Near = 11, Rebase = 40;
+    internal const float Reach = Kora.SightRange;
+    // The batch origin trails the eye. Include that drift, rounding and an outstretched arm.
+    private const float Bounds = Reach + Rebase + 3;
 
     private sealed class Batch
     {
@@ -72,7 +75,11 @@ internal sealed class Troupe
         _bytes = new byte[_pixels.Length * 4];
         _image = Image.CreateFromData(_width, Most, false, Image.Format.Rgbaf, _bytes);
         _texture = ImageTexture.CreateFromImage(_image);
-        foreach (var material in looks.Select(l => l.Material).Distinct()) material.SetShaderParameter("live", _texture);
+        foreach (var material in looks.Select(l => l.Material).Distinct())
+        {
+            material.SetShaderParameter("live", _texture);
+            material.SetShaderParameter("crowd_reach", Reach);
+        }
     }
 
     private Batch Sheet(string name, Mesh mesh, Material? material, int count, bool people, bool shadow)
@@ -82,7 +89,7 @@ internal sealed class Troupe
             Mesh = new MultiMesh
             {
                 TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseColors = people, UseCustomData = people, Mesh = mesh, InstanceCount = count,
-                VisibleInstanceCount = 0, CustomAabb = new(new(-Reach, -40, -Reach), new(Reach * 2, 80, Reach * 2))
+                VisibleInstanceCount = 0, CustomAabb = new(-Vector3.One * Bounds, Vector3.One * (2 * Bounds))
             },
             Rows = new float[count * (people ? Stride : 12)]
         };
@@ -112,10 +119,11 @@ internal sealed class Troupe
     {
         (_dt, _eye, _player, _you, _shod, _legs) = (dt, eye.GlobalPosition, player, you, shod, legs ?? []);
         _view = eye.GlobalTransform.AffineInverse();
-        _tan = Tan(Mathf.DegToRad(eye.Fov) / 2) * 1.9f;
+        var size = eye.GetViewport().GetVisibleRect().Size;
+        _tan = Tan(Mathf.DegToRad(eye.Fov) / 2) * Max(1.9f, size.X / Max(1, size.Y));
         _scale = 60 / eye.Fov;
         // Numbers stay small and exact wherever in the city this is.
-        if (!_drawn || _origin.DistanceSquaredTo(_eye) > 40 * 40) _origin = _eye.Round();
+        if (!_drawn || _origin.DistanceSquaredTo(_eye) > Rebase * Rebase) _origin = _eye.Round();
         foreach (var level in _shown) foreach (var batch in level) batch.Filled = 0;
         _shade.Filled = 0;
         _near.Clear();
@@ -131,6 +139,15 @@ internal sealed class Troupe
     /// <summary>Whether somebody was in the last picture.</summary>
     internal bool Drew(Figure f) => _drawn && f.Shown == _frame;
 
+    private bool InView(Vector3 seen) => seen.Z <= 1 && Abs(seen.X) <= -seen.Z * _tan * 1.25f + 2;
+
+    // A gate in the picture, or close enough to turn back to, cannot recycle walkers.
+    internal bool Watched(Vector3 at, float buffer = 40)
+    {
+        var seen = _view * (at + Vector3.Up * .9f);
+        return seen.LengthSquared() < buffer * buffer || seen.LengthSquared() < (Reach + 4) * (Reach + 4) && InView(seen);
+    }
+
     /// <summary>The seed somebody goes by. The shader takes a tone of skin from it for all but the visitors, who are over two and
     /// keep their own.</summary>
     internal static float Tone(Look look, float any) => ((look.Role & Role.Visitor) != 0 ? 2 : 0) + any * .98f;
@@ -144,7 +161,7 @@ internal sealed class Troupe
         var at = seat?.Origin ?? f.Here;
         var seen = _view * (at + Vector3.Up * .9f);
         float d = seen.Length();
-        if (d > Reach - 5) return;
+        if (d > Reach) return;
         if (seat is null)
         {
             float far = Min(d, at.DistanceTo(_player) * 1.6f);
@@ -176,7 +193,7 @@ internal sealed class Troupe
             live.WriteFace(pose[^20..^8]);
             Posed?.Invoke(f, acting);
         }
-        if (d > 11 && (seen.Z > 1 || Abs(seen.X) > -seen.Z * _tan * 1.25f + 2)) return;
+        if (d > 11 && !InView(seen)) return;
         float close = d / _scale;
         int level = close < 8.5f ? 0 : close < 24 ? 1 : 2, look = Index(f);
         var basis = seat?.Basis ?? new Basis(Vector3.Up, f.Yaw + (f.Passer?.Swivel ?? 0)).Scaled(Vector3.One * f.Size);

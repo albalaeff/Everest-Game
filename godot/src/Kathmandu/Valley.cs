@@ -105,6 +105,8 @@ internal sealed partial class Valley
 
     internal void Step(float dt, Vector3 camera)
     {
+        // Populate tills before the keepers are submitted for this same view.
+        VisitFronts(camera);
         var lane = Geometry3D.GetClosestPointToSegment(camera, Ason, Indra) with { Y = camera.Y };
         Sky.Lanes = 1 - Mathf.SmoothStep(40, 110, lane.DistanceTo(camera));
         Asan.Step(dt, Day);

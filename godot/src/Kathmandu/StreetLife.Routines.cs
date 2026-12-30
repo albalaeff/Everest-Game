@@ -100,10 +100,14 @@ internal sealed partial class StreetLife
         {
             float distance = viewer.DistanceSquaredTo(p.Body.Position);
             bool active = distance < (p.Body.Visible ? 73 * 73 : 65 * 65);
+            // The few outdoor actors with their own skeletons have no distant
+            // batch. Bring them in with their stalls, well before the close crowd.
+            if (p.Shape is null && !Indoors(p) && p != _courier)
+                active = distance < (p.Body.Visible ? 132 * 132 : 120 * 120);
             if (p.Person.Job == Trade.Keeper)
             {
-                active = distance < (p.Body.Visible ? 36 * 36 : 31 * 31)
-                    && p.Body.ToLocal(viewer).Z < 1.6f
+                active = distance < (p.Body.Visible ? 70 * 70 : 62 * 62)
+                    && p.Body.ToLocal(viewer).Z < 3.5f
                     && (p.Room == null || !p.Room.Call("closed").AsBool());
                 if (p.Hawks) active = distance < (p.Body.Visible ? 60 * 60 : 54 * 54);
             }

@@ -6,6 +6,12 @@ Open **Everest.exe**. Choose **Kathmandu** for arrivals or **Everest** for the m
 
 The optional **Kathmandu Medium** shortcut opens the city with the Medium preset. The normal executable retains Everest’s graphics preferences. The command line equivalent is `Everest.exe -- --kathmandu --quality=medium`.
 
+## Moving on foot
+
+Use **WASD** to move relative to the camera. Hold **Ctrl** for a calm walk or **Shift** to run. Press **C** to blend between shoulder and eye level. When there is too little room behind you, the shoulder view moves in and returns once the passage opens up.
+
+After stowing the case, press **Space** to jump. Approach a low barrier or broad ledge head-on and press **Space** within one step to cross or climb onto it. For a parked car, run across the front of the bonnet from the side. A crossing needs clear space above and beyond it. People, moving traffic and the expedition vehicle are never handholds.
+
 ## First visit
 
 1. Walk to lane 03. Press **E** near the desk, then **Enter** or **E** to present your passport. The officer examines it, scans it and hands it back. Press **Esc** during the exchange to cancel. Once your clearance is saved, walk through the gap on the left and head outside. If saving fails, the lane stays closed and you can try again at the desk.

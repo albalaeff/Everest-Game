@@ -110,7 +110,8 @@ public partial class City
         _feet.Position = spot.Value;
         _feet.Velocity = Vector3.Zero;
         _feet.ResetPhysicsInterpolation();
-        _outsideView = false;
+        ResetFlight();
+        ResetOnFootCamera();
         _traveller.ResetStance();
         _yaw = -.32f;
         _pitch = .14f;

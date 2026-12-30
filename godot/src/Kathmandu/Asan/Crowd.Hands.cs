@@ -143,7 +143,7 @@ internal sealed partial class Crowd
         bool Seen(Vector3 p, out float far)
         {
             far = p.DistanceTo(from) / scale;
-            return far < 30 && (far < 2.5f || (p - from).Dot(ahead) > -.6f);
+            return far < Wares.Until[^1] && (far < 2.5f || (p - from).Dot(ahead) > -.6f);
         }
         for (int i = _falling.Count - 1; i >= 0; i--)
         {

@@ -155,7 +155,7 @@ internal sealed class HouseParts
             float fine = Math.Max(_range * .36f, 72);
             if (far[part] is { } plain && (reach == Always || end > fine))
             {
-                Batch(shape, part, reach, pieces, 0, fine);
+                Batch(shape, part, reach, pieces, 0, fine, terminal: false);
                 Batch(plain, part, reach, pieces, fine, end);
             }
             else Batch(shape, part, reach, pieces, 0, end);
@@ -166,7 +166,7 @@ internal sealed class HouseParts
         Surface.SetShaderParameter("accents", table);
     }
 
-    private void Batch(ArrayMesh shape, Part part, int reach, List<Piece> pieces, float begin, float end)
+    private void Batch(ArrayMesh shape, Part part, int reach, List<Piece> pieces, float begin, float end, bool terminal = true)
     {
         const int stride = 20;
         var data = new float[pieces.Count * stride];
@@ -195,7 +195,9 @@ internal sealed class HouseParts
             Multimesh = batch,
             MaterialOverride = Surface,
             VisibilityRangeBegin = begin,
-            VisibilityRangeEnd = end,
+            // Both sides of a detail handoff must keep exactly the same boundary.
+            VisibilityRangeEnd = !terminal ? end :
+                StreetMesh.EndRange(batch, end, reach switch { Street => 110, Near => 64, _ => 36 }),
             // Past the fine model a bar's shadow is thinner than a dot of the shadow map.
             CastShadow = begin == 0 && reach is Always or Street or Skyline && Shadowed(part) ? GeometryInstance3D.ShadowCastingSetting.On : GeometryInstance3D.ShadowCastingSetting.Off
         });

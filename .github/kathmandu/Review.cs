@@ -123,6 +123,8 @@ public partial class City
     private async void ReviewCity()
     {
         if (!_checking) return;
+        // Keep the established eye-level baselines and enter the 4×4 in the cockpit.
+        _outsideView = false;
 
         async Task Ticks(int n)
         {

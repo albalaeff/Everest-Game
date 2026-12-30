@@ -13,6 +13,7 @@ public partial class City
         Action<string, Image>? render = null, bool exerciseCancel = false)
     {
         if (!_checking || _checkFolder is null) throw new InvalidOperationException("Missing isolated save folder");
+        Func<int, Task> settle = render == null ? frames : ticks => SettleOffscreen(frames, ticks);
         var original = _case;
         int shot = 0;
         float maxError = 0, worstTime = 0, maxStep = 0;
@@ -46,7 +47,7 @@ public partial class City
         {
             _outsideView = false;
             ReturnToArrivals();
-            await frames(15);
+            await settle(15);
             var start = Player;
             float pitch = _pitch;
             const int forward = 40, glance = 8;
@@ -78,7 +79,7 @@ public partial class City
         {
             await LookAhead("towing");
             ReturnToArrivals();
-            await frames(15);
+            await settle(15);
             verify(InTerminal && Player.X > Streets.Desk.X && !Trip.Stowed, "fresh arrivals behind passport control");
             _outsideView = true;
             float initialTravel = _case.WheelTravel;
@@ -88,14 +89,14 @@ public partial class City
                 for (int i = 0; i < 180 && Player.X > 678.4f; i++) await Sample();
             }
             finally { Press(Key.W, false); }
-            await frames(20);
+            await settle(20);
             verify(Player.X < 678.7f && Player.X > 677 && _case.WheelTravel - initialTravel > 4, "walk case to desk");
             Interact();
             verify(Panel == Page.Passport, "luggage at lane 03");
-            await frames(30);
+            await settle(30);
             verify(_grasp == 0 && _trail == 0, "parked for passport");
             Select();
-            await frames(24);
+            await settle(24);
             verify(Trip.Cleared && _grasp == 1, "grasp after passport");
             Press(Key.W, true);
             try
@@ -103,11 +104,11 @@ public partial class City
                 for (int i = 0; i < 160 && Player.X > 673; i++) await Sample();
             }
             finally { Press(Key.W, false); }
-            await frames(20);
+            await settle(20);
             verify(Player.X < 673.4f && _case.World.Origin.X < 673.8f, "case cleared the lane");
             Trip = Arrival.Load(SaveFolder);
             ReturnToArrivals();
-            await frames(12);
+            await settle(12);
             verify(InTerminal && Player.X < Streets.Desk.X && Trip.Cleared && !Trip.Stowed, "return inside beyond control");
         }
         if (exerciseCancel)
@@ -164,7 +165,7 @@ public partial class City
         _yaw = Mathf.Pi / 2;
         _pitch = -.25f;
         _feet.ResetPhysicsInterpolation();
-        await frames(20);
+        await settle(20);
         verify(AtTrunk && !Driving && !Trip.Stowed, "parked at rear");
         _outsideView = render != null;
         async Task PlayTo(float time)
@@ -216,6 +217,9 @@ public partial class City
         {
             await LookAhead("unladen");
             await FollowOnFoot();
+            // Run the same traversal after the case is stowed on both clocks.
+            // The desktop visit keeps its consecutive draws in the bag artifact folder.
+            await CheckTraversal(frames, render, verify);
         }
         GD.Print("KTM BAG COMPLETE");
 
@@ -226,14 +230,15 @@ public partial class City
             ReturnToArrivals();
             using var camera = new InputEventKey { Keycode = Key.C, Pressed = true };
             Handle(camera);
-            await frames(18);
+            await settle(18);
             if (render != null)
             {
                 await InspectTraveller(render, Press);
                 ReturnToArrivals();
-                await frames(18);
+                await settle(18);
             }
             float left = 1, right = 0, path = 1, walk = 0, run = 0, motion = 0;
+            float widest = 0;
             _traveller.CheckOutfit();
             float highest = 1, lowest = 0, crown = 1, ground = 0, height = float.MaxValue;
             for (int i = 0; i < 66; i++)
@@ -279,6 +284,11 @@ public partial class City
                 motion = Mathf.Max(motion, _traveller.HemTravel);
                 if (i is >= 6 and < 16) walk = Mathf.Max(walk, _traveller.ShoeLift());
                 if (i is >= 21 and < 28) run = Mathf.Max(run, _traveller.ShoeLift());
+                if (i is >= 46 and < 55)
+                {
+                    var ankles = _traveller.Legs[5] - _traveller.Legs[2];
+                    widest = Mathf.Max(widest, Mathf.Abs(ankles.Dot(Vector3.Right.Rotated(Vector3.Up, _yaw))));
+                }
                 if (!_outsideView || !_traveller.Visible || !_camera.Current || !_feet.IsOnFloor())
                     throw new InvalidOperationException($"Lost traveller in follow shot {i}");
             }
@@ -289,6 +299,8 @@ public partial class City
             var viewport = GetViewport().GetVisibleRect().Size;
             float aspect = viewport.X / viewport.Y;
             GD.Print($"KTM FOLLOW viewport {viewport} aspect {aspect:F3}");
+            GD.Print($"KTM FOLLOW reverse to sidestep peak lateral ankle span {widest:F3}m");
+            verify(widest is > .2f and < .93f, "side step gathers without splitting the stance");
             verify((.5f - right) * aspect > .105f && (.5f - left) * aspect < .15f &&
                 (right - left) * aspect < .025f, "steady right shoulder through steps and turns");
             verify(path > .045f, "walking line clear of the torso");
@@ -299,7 +311,7 @@ public partial class City
             GD.Print($"KTM CLOTH peak={motion * 1000:F2}mm");
             verify(motion is > .0002f and <= .0111f, "bounded jacket movement during starts, running and turns");
             verify(_traveller.Still, "back at rest after turning");
-            await CheckFollowClearance(frames, verify, render);
+            await CheckFollowClearance(settle, verify, render);
             Handle(camera);
             verify(!_outsideView, "return to first person");
         }
@@ -473,17 +485,18 @@ internal sealed partial class Traveller
 
     // Test the clothes and bare hands in the actual
     // camera frustum, excluding the hidden face and the shadow-only copy.
-    internal bool BodyInView(Camera3D camera)
+    internal bool BodyInView(Camera3D camera, float depth = float.PositiveInfinity)
     {
         using var pose = _skin.BakeMeshFromCurrentSkeletonPose();
         var world = _skin.GlobalTransform;
+        var local = camera.GlobalTransform.AffineInverse() * world;
         for (int surface = 0; surface < pose.GetSurfaceCount(); surface++)
         {
             if (surface == FaceSurface) continue;
             using var arrays = pose.SurfaceGetArrays(surface);
             var points = arrays[(int)Mesh.ArrayType.Vertex].AsVector3Array();
             foreach (var point in points)
-                if (camera.IsPositionInFrustum(world * point)) return true;
+                if (-(local * point).Z <= depth && camera.IsPositionInFrustum(world * point)) return true;
         }
         return false;
     }

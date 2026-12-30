@@ -136,6 +136,7 @@ public partial class City : Node3D
     private void ReturnToArrivals()
     {
         if (Vehicle != null && AtDoor) ForgetDoor();
+        ResetFlight();
         ResetRudiGreeting();
         _rudiTracks.Clear();
         // The clerk stays behind the counter. Start in the lane on a first visit,
@@ -297,7 +298,7 @@ public partial class City : Node3D
 
     internal void Interact()
     {
-        if (EndRudiGreeting() || AtDoor) return;
+        if (FlightActive || EndRudiGreeting() || AtDoor) return;
         if (Loading) { UseTrunk(); return; }
         if (Driving)
         {
@@ -365,7 +366,8 @@ public partial class City : Node3D
         if (key == Key.F7) _valley.Day.Monsoon = !_valley.Day.Monsoon;
         if (key == Key.F8) _valley.Day.SkipHours(3);
         if (key == Key.F9) (_overlay ??= new TrafficOverlay(this, _life.City, _valley.Grade)).Toggle();
-        if (key == Key.G) InviteRudi();
+        if (key == Key.Space && CanJump) _jumpBuffer = .13f;
+        if (key == Key.G && !FlightActive) InviteRudi();
         if (key == Key.E) Interact();
         if (key == Key.C && Driving && !AtDoor)
         {
@@ -390,19 +392,27 @@ public partial class City : Node3D
             static float Axis(Key plus, Key minus) => (Input.IsPhysicalKeyPressed(plus) ? 1 : 0) - (Input.IsPhysicalKeyPressed(minus) ? 1 : 0);
             if (!GreetingRudi) _yaw += Axis(Key.Left, Key.Right) * dt * 1.9f;
             var move = P(Axis(Key.D, Key.A), Axis(Key.S, Key.W)).Normalized().Rotated(Vector3.Up, _yaw);
-            var speed = Input.IsPhysicalKeyPressed(Key.Shift) ? 5.55f : 2.55f;
+            bool sprint = Input.IsPhysicalKeyPressed(Key.Shift);
+            float speed = sprint ? 5.55f : Input.IsPhysicalKeyPressed(Key.Ctrl) ? 1.44f : 2.55f;
+            float stairs = Mathf.SmoothStep(.08f, .68f, Mathf.Abs(_traveller.StairGrade));
+            speed = Mathf.Lerp(speed, sprint ? 2.75f : 1.44f, stairs);
             move = AlongTheWall(move, ref speed);
             move = WaitForRudi(ByTheAnimal(move, ref speed));
             var last = _feet.Position;
-            _passage.Walk(dt, _yaw, move * speed, EyeLead);
+            Travel(dt, move * speed);
             if (!Trip.Stowed) Tow(last, dt);
             var travel = (_feet.Position - last) with { Y = 0 };
-            _step += _traveller.Step(_feet, travel, Trip.Stowed ? _yaw : _towYaw, dt, _outsideView);
+            _step += _traveller.Step(_feet, travel, Trip.Stowed ? _yaw : _towYaw, dt, _showShoulder);
             // A whole district can lie below the airport datum.
             if (_feet.Position.Y < _valley.Grade.Height(_feet.Position) - 1)
                 ReturnToArrivals();
         }
-        if (Loading || AtDoor || Driving) _passage.Rest(dt, Driving ? null : _yaw);
+        if (Loading || AtDoor || Driving)
+        {
+            ResetFlight();
+            _passage.Rest(dt, Driving ? null : _yaw);
+        }
+        SampleOnFoot(start, dt);
         if (Trip.Stowed) RideAlong();
         Kora(dt);
         Petting(dt);
@@ -416,7 +426,7 @@ public partial class City : Node3D
         _voices.Step(dt, _passage);
         _valley.TradeHours(_valley.Day, Player, dt);
         if (!Driving)
-            _sound.Walk(dt, _feet.Position - start, _feet.IsOnFloor(), Player,
+            _sound.Walk(dt, _feet.Position - start, !FlightActive && _feet.IsOnFloor(), Player,
                 InTerminal || _inShop, _valley.Day.Rain, _life.Contacts);
         var plan = Player with { Y = 0 };
         Shop = Driving ? null : Shops.FirstOrDefault(s => plan.DistanceTo(s.Inside) < 2.78f && (plan - s.Door).Dot(s.Inside - s.Door) > 2.1f);
@@ -424,7 +434,7 @@ public partial class City : Node3D
             Shop != null ? "E   Browse supplies" : Trip.Cleared && Player.DistanceTo(Vehicle.Position) < 3.45f ? "E   Drive your 4×4" : "";
         if (!Driving && Shop == null && _valley.DisplayTray(Player) is { } display)
             Prompt = display.Call("sample_prompt").AsString();
-        if (AtDoor) Prompt = "";
+        if (AtDoor || FlightActive) Prompt = "";
         else if (Loading) Prompt = LoadingPrompt;
         else if (Trip.Cleared && !Trip.Stowed && AtTrunk) Prompt = "E   Open trunk";
         else if (Trip.Cleared && !Trip.Stowed && Player.DistanceTo(Vehicle.Position) < 3.45f)
@@ -436,6 +446,7 @@ public partial class City : Node3D
         if (Prompt == "" && !held) Prompt = WheelPrompt;
         if (GreetingRudi) Prompt = "G   Let Rudi down";
         if (!Driving && !AtDoor && Prompt == "" && !held && _greeting.Ready(_yaw)) Prompt = "E   Say hello";
+        if (FlightActive) Prompt = "";
         _nav -= dt;
         if (_nav <= 0)
         {
@@ -460,17 +471,27 @@ public partial class City : Node3D
         float bend = .22f * _cue.Bend;
         // Bent over an animal the shoulders come forward too.
         lean += .11f * _low;
-        float height = 1.63f + .021f * Mathf.Sin(_step) - _cue.Squat - bend;
+        float height = 1.63f + _eyeBob - _cue.Squat - bend - _traveller.EyeDip;
         var eyeOffset = new Vector3(.04f * glance, height, -lean - bend);
-        return new(Basis.FromEuler(new(_pitch - .06f * glance * _trail, _yaw, 0)),
-            _feet.Position + eyeOffset.Rotated(Vector3.Up, _yaw));
+        var eye = _feet.Position + eyeOffset.Rotated(Vector3.Up, _yaw);
+        float pitch = _pitch - .06f * glance * _trail;
+        if (_traveller.Air is { Moving: true, Crossing: { Height: >= .55f } path } flight)
+        {
+            eye = eye.Lerp(_traveller.VaultEye, _traveller.Fold);
+            // Look towards the contact over the approach and recover towards
+            // the landing without overwriting the player's mouse input.
+            float look = Mathf.SmoothStep(0, .33f, flight.Progress) *
+                (1 - Mathf.SmoothStep(path.Plant + .055f, 1, flight.Progress));
+            pitch -= 1.18f * look;
+        }
+        return new(Basis.FromEuler(new(Mathf.Max(-1.47f, pitch), _yaw, 0)), eye);
     }
 
     public override void _Process(double delta)
     {
         float dt = (float)delta;
         Toast -= dt;
-        if (!_outsideView || Driving) _cameraSwing = _followDistance = 0;
+        if (Driving || _boarding != null) ResetOnFootCamera();
         Slip(dt);
         if (_boarding != null) PlayDoor(dt);
         else if (Driving)
@@ -496,18 +517,16 @@ public partial class City : Node3D
         }
         else
         {
-            _traveller.Walk(_feet, Trip.Stowed ? _yaw : _towYaw, dt, _cue);
-            (_camera.GlobalTransform, _camera.Fov) = (OwnEye(), 71 + 6 * Glance);
+            _traveller.Walk(_feet, Trip.Stowed ? _yaw : _towYaw, dt, _cue, RenderFeet(dt));
             if (Trip.Stowed) _towYaw = _yaw;
-            if (_outsideView) FollowCamera(dt);
-            else _traveller.External(false);
+            OnFootCamera(dt);
         }
         _traveller.Blink(dt);
         EaseShot(dt);
         _valley.Step(dt, GetViewport().GetCamera3D()?.GlobalPosition ?? _camera.Position);
         if (GetViewport().GetCamera3D() is { } eye)
         {
-            _troupe.Clear = (Driving ? _driverView : !_outsideView) ? 0 : .5f;
+            _troupe.Clear = (Driving ? _driverView : !_showShoulder) ? 0 : .5f;
             _troupe.Begin(dt, eye, Player, _passage.You, Driving ? null : _traveller.Shod, Driving ? null : _traveller.Legs);
             _crowd.Step(dt, eye, Player, Vehicle.Position, Vehicle.LinearVelocity.Length(), Driving);
             _life.Draw();
@@ -515,7 +534,7 @@ public partial class City : Node3D
             _visitors.Strays(_life.Strays(Streets.Stupa, 95));
             _visitors.Step(dt, eye, Player);
             // Seen from outside, the player stands on the same soft dark as everybody else.
-            if (_outsideView && !Driving && !AtDoor && !Loading) _troupe.Pool(Player, _yaw, .62f, .7f);
+            if (_showShoulder && !FlightActive && !Driving && !AtDoor && !Loading) _troupe.Pool(Player, _yaw, .62f, .7f);
             _troupe.End();
             _occupants.Step(dt, eye);
             _life.Animals.Show(eye);

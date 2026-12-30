@@ -3,6 +3,8 @@ extends Node3D
 const Shutter := preload("res://src/Kathmandu/ShopShutter.gd")
 var _shutter: Shutter
 const Kit := preload("res://src/Kathmandu/ShopKit.gd")
+# Fittings on the back wall must reach past the room-centred exit radius.
+const FIT_LIMIT := 66.
 const Stock := preload("res://src/Kathmandu/ShopStock.gd")
 const Dining := preload("res://src/Kathmandu/ShopDining.gd")
 const Service := preload("res://src/Kathmandu/ShopService.gd")
@@ -251,7 +253,7 @@ func _fixtures(k: Kit) -> void:
     var center := Vector3(0,.495,TABLE_Z)
     _block(center,Vector3(length,.99,.94))
     if _anchor:
-        var detail := Kit.new(_fittings,38.)
+        var detail := _fitting_kit(_fittings)
         k.bay(Vector3(0,0,TABLE_Z))
         detail.bay(Vector3(0,0,TABLE_Z))
         Counter.new().build(k,detail,_trade)
@@ -314,8 +316,13 @@ func _work_side(side: int) -> bool:
         return side == (1 if _trade == "trek" else -1)
     return side == (-1 if _layout == 1 else 1)
 
+func _fitting_kit(parent: Node3D) -> Kit:
+    var kit := Kit.new(parent,FIT_LIMIT)
+    kit.cast_shadows = false
+    return kit
+
 func _workstation(side: int, x: float) -> void:
-    var work := Kit.new(_fittings,38.)
+    var work := _fitting_kit(_fittings)
     var yaw := -side*PI*.5
     var centre := Vector3(x,0,-3.37)
     work.bay(centre,yaw)
@@ -473,7 +480,7 @@ func _lighting(k: Kit) -> void:
         k.oval(socket-Vector3.UP*.074,Vector3(.158,.088,.158),white,"light")
     _fan.position = Vector3(0,2.54,-3.05)
     _fittings.add_child(_fan)
-    var hub := Kit.new(_fan,32.)
+    var hub := _fitting_kit(_fan)
     hub.tube(Vector3.UP*.165,Vector3(.029,.33,.029),STEEL,"metal")
     hub.tube(Vector3.ZERO,Vector3(.206,.117,.206),DARK,"metal")
     for j in 3:
@@ -482,7 +489,7 @@ func _lighting(k: Kit) -> void:
     hub.flush()
 
 func _dress() -> void:
-    var k := Kit.new(_shown,38.)
+    var k := _fitting_kit(_shown)
     for side in [-1,1]:
         if _work_side(side):
             continue
@@ -582,16 +589,17 @@ func _wiring(k: Kit) -> void:
 
 func visit(eye: Vector3, dt: float) -> void:
     var d := eye.distance_squared_to(Vector3(0,1.5,-3.8))
-    _proxy.visible = d > (54.*54. if _proxy.visible else 60.*60.)
+    _proxy.visible = d > (72.*72. if _proxy.visible else 80.*80.)
     _shell.visible = not _proxy.visible
     # Keep detail while inside or looking through a window. Hysteresis covers passing cars.
-    var nearby := d < (38.*38. if _fittings.visible else 32.*32.) and eye.z > -9. and not closed()
-    if nearby and not _loaded:
+    var nearby := d < (58.*58. if _fittings.visible else 52.*52.) and eye.z > -9. and not closed()
+    # Allow time to build stock behind the shell, even before rounding a corner.
+    if not _loaded and d < 68.*68. and not closed():
         _dress()
     _fittings.visible = nearby
     _wet = maxf(0.,_wet-dt)
     _tracks.visible = nearby and _wet > 0. and d < 12.*12.
-    if not _anchor and _loaded and d > 55.*55.:
+    if not _anchor and _loaded and d > 86.*86.:
         for item in _shown.get_children():
             _shown.remove_child(item)
             item.queue_free()

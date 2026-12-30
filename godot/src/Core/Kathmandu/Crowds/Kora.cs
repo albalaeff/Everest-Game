@@ -84,6 +84,8 @@ internal sealed partial class Kora
 {
     /// <summary>How many there are when the square is at its fullest, before work and at dusk.</summary>
     internal const int Most = 300;
+    // A party may only enter or leave a visible lane beyond the last drawn person.
+    internal const float SightRange = 196;
     /// <summary>Where the hand reaches the wheels from: metres from the wall's face to the spine.</summary>
     internal const float Beside = .56f;
     /// <summary>The band most walk in. The strip between it and the wall belongs to those at the wheels.</summary>
@@ -321,7 +323,7 @@ internal sealed partial class Kora
     {
         var to = at - _eye;
         float far = to.Length();
-        if (far > 120) return false;
+        if (far > SightRange + 4) return false;
         if (far < 6) return true;
         // Past the middle, behind the wall and what rises there.
         float t = Math.Clamp(-Vector2.Dot(_eye, to) / (far * far), 0, 1);

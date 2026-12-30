@@ -20,7 +20,8 @@ internal sealed partial class StreetLife : IThrong, IHosts
     internal enum Purpose { None, Wait, Window, Talk, Listen, Answer, Sell }
 
     // Where they come into sight and go out of it again, walking on plainly beyond where the engine's walls count.
-    private const float Seen = 114, Gone = 122;
+    // Prepare all directions before the chase camera or a turn can reveal a walker.
+    private const float Seen = Troupe.Reach + 28, Gone = Seen + 20;
     private Troupe? _troupe;
     private Passage? _among;
     private CharacterBody3D? _player;

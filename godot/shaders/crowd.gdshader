@@ -10,6 +10,7 @@ uniform sampler2D live : filter_nearest, repeat_disable;
 uniform ivec2 shins;
 // Skeleton3D actors keep their own animation and bone palette.
 uniform bool native_head = false;
+uniform float crowd_reach = 0.;
 uniform float native_seed = .37;
 uniform vec3 native_tone = vec3(1.);
 uniform sampler2D body_map : source_color, filter_linear_mipmap, repeat_enable;
@@ -260,6 +261,14 @@ vec3 iris_colour(vec2 p, float seed, float detail) {
 }
 
 void fragment() {
+	// Thin only the last few pixels of distant silhouettes. Stay in the opaque depth pass.
+	if (crowd_reach > 0. && !native_head) {
+		float radius = length(VERTEX);
+		if (radius > crowd_reach - 24.) {
+			float threshold = fract(52.982 * fract(dot(floor(FRAGCOORD.xy), vec2(.06711056, .00583715))));
+			if (threshold < smoothstep(crowd_reach - 24., crowd_reach - 2., radius)) discard;
+		}
+	}
 	int part = int(v_kind.x + .5), weave = int(v_kind.y + .5);
 	float seed = v_kind.z;
 	vec3 c;

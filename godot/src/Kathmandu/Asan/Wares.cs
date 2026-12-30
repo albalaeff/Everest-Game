@@ -43,7 +43,7 @@ internal static class Wares
 {
     internal const int Levels = 3;
     // Metres from the eye at which each level ends. The heaps' plain cores carry on beyond.
-    internal static readonly float[] Until = [6.5f, 13, 30];
+    internal static readonly float[] Until = [6.5f, 13, 58];
     private static readonly Dictionary<(Good, int, int), ArrayMesh> Made = [];
 
     /// <summary>Half the height of a piece as it lies, which is also how far a palm stays off its middle.</summary>

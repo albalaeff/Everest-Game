@@ -25,6 +25,7 @@ var _parent: Node3D
 var _frame := Transform3D.IDENTITY
 var _limit: float
 var _near: float
+var cast_shadows := true
 
 func _init(parent: Node3D, limit: float, near := NEAR) -> void:
     _near = near
@@ -259,7 +260,7 @@ func flush() -> void:
         batch.multimesh = multi
         batch.material_override = _shader
         batch.visibility_range_end = _limit
-        if _limit < 40:
+        if _limit < 40 or not cast_shadows:
             batch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
         _parent.add_child(batch)
         pieces.clear()
@@ -291,6 +292,8 @@ func _heap(mesh: Mesh, places: Array, from: float, to: float) -> void:
 
 func _lay(here: Dictionary) -> void:
     var blocks: Array = []
+    var levels: Array[MultiMesh] = []
+    var bounds_all := AABB()
     # What is as big as a coat or a chair would show as a block: it keeps its own shape for as far
     # as the bay is seen, and its mesh its own levels of detail.
     for good in here:
@@ -300,21 +303,27 @@ func _lay(here: Dictionary) -> void:
         if good == "pane" or maxf(span.x, span.y) > BIG:
             _batch(known.mesh, null, places, 0., _limit)
             continue
-        _batch(known.mesh, null, places, 0., _near + .5)
+        levels.append(_batch(known.mesh, null, places, 0., _near))
         var far: Dictionary = known.far
         var mean := Color(far.colour[0], far.colour[1], far.colour[2])
         var own: AABB = known.bounds
         var block := Transform3D(Basis.from_scale(own.size*.95), own.get_center())
         for place in places:
+            var box: AABB = place[0] * own
+            bounds_all = box if blocks.is_empty() else bounds_all.merge(box)
             var data: Color = place[1]
             var packed := int(data.b)
             var dye := Color8(packed & 255, (packed >> 8) & 255, (packed >> 16) & 255)
             var colour := mean * Color.WHITE.lerp(dye, far.dyed)
             blocks.append([place[0]*block, Color(data.r, data.g, far.family, 0), colour])
     if _limit > _near and not blocks.is_empty():
-        _batch(_shapes[0], _far, blocks, _near, _limit)
+        levels.append(_batch(_shapes[0], _far, blocks, _near, _limit))
+        # Godot measures visibility from each batch centre. A whole bay replaces
+        # several groups of goods, so switch them all at the same distance.
+        for level in levels:
+            level.custom_aabb = bounds_all
 
-func _batch(mesh: Mesh, material: Material, places: Array, from: float, to: float) -> void:
+func _batch(mesh: Mesh, material: Material, places: Array, from: float, to: float) -> MultiMesh:
     var multi := MultiMesh.new()
     multi.transform_format = MultiMesh.TRANSFORM_3D
     multi.use_custom_data = true
@@ -334,3 +343,4 @@ func _batch(mesh: Mesh, material: Material, places: Array, from: float, to: floa
     batch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
     batch.add_to_group("shop_goods")
     _parent.add_child(batch)
+    return multi
