@@ -38,7 +38,7 @@ def book():
         skew=lambda p: p - [w / 2, 0, 0],
         prints=dict(left=("cover", (0.02, 0.86, 0.98, 0.99))),
     )
-    a = np.linspace(-1, 1, 9)
+    a = np.linspace(-1, 1, 17)
     x, z = np.sin(a * np.pi / 2) * (w / 2 + 0.0008), d / 2 - 0.0012 + 0.0034 * np.cos(a * np.pi / 2)
     p = np.stack([np.stack([x, 0 * a + y, z], 1) for y in (0, h)])
     uv = np.stack([np.stack([(a + 1) / 2, 0 * a + v], 1) for v in (1, 0)])
@@ -63,7 +63,7 @@ def book_thick():
             prints=dict(right="cover") if s > 0 else dict(left=("cover", (0.02, 0.86, 0.98, 0.99))),
         )
     g.at()
-    a = np.linspace(-1, 1, 11)
+    a = np.linspace(-1, 1, 21)
     x, z = np.sin(a * np.pi / 2) * (w / 2 + 0.0015), d / 2 - 0.002 + 0.008 * np.cos(a * np.pi / 2)
     p = np.stack([np.stack([x, 0 * a + y, z], 1) for y in (0, h)])
     uv = np.stack([np.stack([(a + 1) / 2, 0 * a + v], 1) for v in (1, 0)])
@@ -151,7 +151,7 @@ def slab(g, w, h, d, colour, stuff, corner=0.009, **kw):
 def phone():
     """A phone lit up on its counter stand, tethered."""
     g = Good("phone")
-    g.box(0.07, 0.006, 0.075, "ffffff", "plastic", r=0.002, value=0.3)
+    g.box(0.07, 0.006, 0.075, "ffffff", "plastic", r=0.002, seg=2, value=0.3)
     g.tube([(0, 0.004, -0.018), (0, 0.055, -0.026)], 0.0075, STEEL, "chrome", sides=12)
     g.at(0, 0.092, 0.0, rx=-16)
     w, h, d = 0.0735, 0.155, 0.0082
@@ -190,6 +190,8 @@ def phone_box():
         WHITE,
         "paper",
         r=0.0008,
+        seg=3,
+        crisp=2,
         prints=dict(
             front="handset",
             back="handset",
@@ -383,6 +385,8 @@ def medicine_box():
         WHITE,
         "paper",
         r=0.0008,
+        seg=3,
+        crisp=2,
         prints=dict(
             front="medicine",
             back="medicine",
@@ -505,7 +509,7 @@ def pills():
         [(0.0001, 0), (r * 0.92, 0), (r, 0.003), (r, 0.056), (r * 0.9, 0.064), (r * 0.74, 0.068)],
         WHITE,
         "plastic",
-        seg=26,
+        seg=32,
         value=0.3,
     )
     g.sheet(
@@ -531,7 +535,7 @@ def pills():
         ],
         "ffffff",
         "plastic",
-        seg=36,
+        seg=52,
         dye=True,
         wide=lambda a, _y: 1 + 0.012 * np.sign(np.sin(a * 18)),
     )

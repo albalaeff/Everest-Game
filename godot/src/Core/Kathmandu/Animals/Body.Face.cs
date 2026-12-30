@@ -18,7 +18,7 @@ internal sealed partial class Body
     private Spring _side, _up, _nosed, _eyeSide, _eyeUp;
     private Vector3 _nose;
     private bool _lifts;
-    private float _breath, _breathing, _blink, _headSide, _headUp, _wagging;
+    private float _breath, _breathing, _blink, _headSide, _headUp, _wagging, _underHand;
     private readonly Spring[] _ears = new Spring[6], _tailUp = new Spring[7], _tailSide = new Spring[7];
     private readonly float[] _flick = new float[2], _aimEar = new float[2];
     private Spring _belly, _throatSide, _throatUp, _bellySide;
@@ -38,13 +38,20 @@ internal sealed partial class Body
         {
             var head = Rig[Joint.Head].At;
             if (head == default) head = Breed.Shape[Joint.Head];
+            // A nearby hand can be directly above the dog's head. Measure from
+            // the centreline, so leaning to one side never reverses the cue.
+            if (!Breed.Cow) head = new(0, head.Y, Breed.Shape[Joint.Head].Z);
             var way = Vector3.Transform(Own(it) - head, Quaternion.Conjugate(Rig.Ahead));
-            float yaw = MathF.Atan2(way.X, -way.Z), pitch = MathF.Atan2(way.Y, MathF.Sqrt(way.X * way.X + way.Z * way.Z));
-            // What is behind its back it doesn't see, or gives up on.
-            float sees = 1 - Ease.Step(Breed.Turns, Breed.Turns + .5f, MathF.Abs(yaw));
-            side = Math.Clamp(yaw, -Breed.Turns, Breed.Turns) * sees * Keen;
-            up = Math.Clamp(pitch, -.9f, .8f) * sees * Keen;
-            (eyeSide, eyeUp) = (yaw * sees, pitch * sees);
+            float flat = MathF.Sqrt(way.X * way.X + way.Z * way.Z);
+            float yaw = MathF.Atan2(way.X, -way.Z), pitch = MathF.Atan2(way.Y, flat);
+            // Let the eyes finish a sideways glance, then leave the rest of
+            // the turn to the feet. Under the target, look up without twisting.
+            float sees = 1 - Ease.Step(Breed.Turns, Breed.Turns + (Breed.Cow ? .5f : 1.16f), MathF.Abs(yaw));
+            float across = Breed.Cow ? 1 : Ease.Step(.025f, .32f, flat);
+            float horizontal = sees * across, vertical = sees + (1 - sees) * (1 - across);
+            side = Math.Clamp(yaw, -Breed.Turns, Breed.Turns) * horizontal * Keen;
+            up = Math.Clamp(pitch, -.9f, .8f) * vertical * Keen;
+            (eyeSide, eyeUp) = (yaw * horizontal, pitch * vertical);
         }
         float quick = Breed.Quick * (.55f + .6f * Lively);
         _side.Step(side, quick, 1, dt);
@@ -77,7 +84,10 @@ internal sealed partial class Body
             else if (Vector3.Distance(own, _nose) > (Breed.Cow ? .35f : .22f)) _lifts = true;
             if (!_lifts) _nose = Vector3.Lerp(_nose, own, Ease.Near(Breed.Cow ? 9 : 16, dt));
         }
-        _nosed.Step(NoseAt is null || _lifts ? 0 : 1, Breed.Cow ? 4.5f : 8.5f, 1, dt);
+        // A passing hand can slip behind the shoulders. Let it go before
+        // trying to pull the muzzle back through the dog's own chest.
+        float reach = !Breed.Cow && Doing == "smell" ? Ease.Step(.32f, .51f, -_nose.Z) : 1;
+        _nosed.Step(NoseAt is null || _lifts ? 0 : reach, Breed.Cow ? 4.5f : 8.5f, 1, dt);
     }
 
     private void Face(ref Pose p, float dt)
@@ -151,10 +161,13 @@ internal sealed partial class Body
                 _loose.TailSide[i] = _tailSide[i].Step(side, 34 - 1.5f * i, .7f, dt);
             }
         }
-        // A glad dog wags all of its hind end.
+        // The tail keeps wagging while the shoulders settle under the palm.
+        // Fade the motion back in only once the hand has had time to lift.
+        bool petted = !Breed.Cow && ReferenceEquals(_act, DogActs.Petted);
+        _underHand += ((petted ? 1 : 0) - _underHand) * Ease.Near(petted ? 12 : 2, dt);
         if (!Breed.Cow && wag > .55f && Stance == Stance.Stand)
         {
-            float w = (wag - .55f) * MathF.Sin(MathF.Tau * _wagging + .5f);
+            float w = (wag - .55f) * (1 - _underHand) * MathF.Sin(MathF.Tau * _wagging + .5f);
             p.Turn += .16f * w;
             p.Bend -= .20f * w;
         }

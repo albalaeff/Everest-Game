@@ -112,8 +112,16 @@ def turn(rx=0, ry=0, rz=0):
     return y @ x @ z
 
 
+def round_sides(sides):
+    """Resample curved silhouettes, keeping matching lathes and end caps in step."""
+    return sides + 4 * max(1, round(sides / 10))
+
+
 class Good:
     """One thing on sale: a list of surfaces, opaque or of glass."""
+
+    # The original library supplies base resolutions. New designs can specify final counts.
+    refine = True
 
     def __init__(self, name, hangs=False, reach=0.12):
         self.name, self.hangs, self.reach = name, hangs, reach
@@ -187,6 +195,8 @@ class Good:
     def lathe(self, profile, colour, stuff, seg=28, uv=None, wide=None, bend=34, **kw):
         """A turned form: (radius, height) from the bottom up on the outside, sharp corners kept.
         ``wide`` changes the ring: a function of (angle, height) that scales the radius."""
+        if self.refine:
+            seg = round_sides(seg)
         p = np.asarray(profile, float)
         d = np.diff(p, axis=0)
         turnings = np.degrees(
@@ -278,6 +288,8 @@ class Good:
         return self
 
     def disc(self, r, y, colour, stuff, seg=24, down=False, inner=0.0, print_=None, **kw):
+        if self.refine:
+            seg = round_sides(seg)
         a = np.linspace(0, 2 * np.pi, seg + 1)
         rings = np.array([r, inner])
         p = np.stack(
@@ -299,6 +311,10 @@ class Good:
         """A box resting on y = 0 with rounded edges. ``prints`` maps faces (front, back, left,
         right, top, bottom) to a family, or to (family, (u0, v0, u1, v1)). ``skew`` moves its
         points."""
+        # Resolve the actual edge radius, especially on boxes in the player's hand.
+        # A folded or crumpled surface also needs samples along the face.
+        if self.refine and r > 0 and (prints or skew or min(w, h, d) > 0.012):
+            seg += 1
         half = np.array([w, h, d]) / 2
         r = min(r, half.min() * 0.98)
         inner = half - r
@@ -359,6 +375,8 @@ class Good:
 
     def tube(self, line, r, colour, stuff, sides=10, caps=True, n=None, flat=1.0, **kw):
         """A round bar along a line. ``r`` may vary along it. ``flat`` squashes its section."""
+        if self.refine:
+            sides += max(2, 2 * round(sides / 6))
         p = curve(line, n) if n else np.asarray(line, float)
         r = np.broadcast_to(
             np.interp(np.linspace(0, 1, len(p)), np.linspace(0, 1, np.size(r)), np.atleast_1d(r)),
@@ -390,6 +408,9 @@ class Good:
 
     def form(self, fn, sides, rings, colour, stuff, **kw):
         """A closed form from fn(angle, t): t runs from the foot (0) to the crown (1)."""
+        if self.refine:
+            sides += 2 * max(1, round(sides / 10))
+            rings += max(1, round(rings / 6))
         a, t = np.meshgrid(np.linspace(0, 2 * np.pi, sides + 1), np.linspace(0, 1, rings + 1))
         p = np.stack(np.broadcast_arrays(*fn(a, t)), 2)
         return self.grid(p, colour, stuff, wrap=True, **kw)
@@ -405,6 +426,9 @@ class Good:
 
     def sheet(self, fn, nu, nv, colour, stuff, metres=(1, 1), uv=None, **kw):
         """A surface from fn(u, v), both 0..1."""
+        if self.refine:
+            nu += 2 * round(nu / 9)
+            nv += 2 * round(nv / 9)
         u, v = np.meshgrid(np.linspace(0, 1, nu + 1), np.linspace(0, 1, nv + 1))
         p = np.stack(np.broadcast_arrays(*fn(u, v)), 2)
         m = np.stack([u * metres[0], (1 - v) * metres[1]], 2) if uv is None else uv(u, v)
@@ -424,6 +448,8 @@ class Good:
         v += low
         mesh = bpy.data.meshes.new("s")
         mesh.from_pydata(v.tolist(), [], f.tolist())
+        if self.refine:
+            faces = round(faces * 1.4)
         if len(f) > faces:
             o = bpy.data.objects.new("s", mesh)
             bpy.context.scene.collection.objects.link(o)

@@ -99,7 +99,15 @@ const UNDER := {
 }
 
 
+# Close-packed merchandise in a backed bay. Keep every facing and a reserve
+# behind a missing front pack. Open displays retain their walk-around depth.
+const FACINGS := ["noodles","biscuits","carton","tin","soap","jar_label","jar_big",
+    "poly_bag","coffee_bag","bottle_drink","bottle_oil","shampoo","medicine_box",
+    "syrup","pills","ointment","charger","phone_box","buddha","incense","prayer_drum",
+    "butter_lamp","bowl_plain"]
+
 var against_wall := true
+var backed_bay := false
 
 
 func _r(i: float) -> float:
@@ -119,6 +127,7 @@ func fill(k, good: String, p: Vector3, area: Vector2, o := {}) -> void:
     var step := own.size + Vector3(gap, 0.0, gap)
     var cols := clampi(floori((area.x + gap) / step.x), 1, o.get("wide", 99))
     var rows := clampi(floori((area.y + gap) / step.z), 1, o.get("deep", 3))
+    var faced := backed_bay and rows > 1 and good in FACINGS
     var high: int = o.get("high", 1)
     var each: int = o.get("each", 1)
     var prints: Array = o.get("prints", PRINTS.get(good, [0]))
@@ -134,7 +143,9 @@ func fill(k, good: String, p: Vector3, area: Vector2, o := {}) -> void:
         var kind := first + c / each
         var label: int = prints[kind % prints.size()]
         var hue: String = hues[(kind if paired or prints.size() == 1 else kind * 2 + first / 3) % hues.size()]
-        for d in rows:
+        var reserve := faced and high == 1 and _r(first * 31.0 + c * 7.0) < lack
+        for row in (1 if faced else rows):
+            var d: int = 1 if reserve else row
             for h in high:
                 var n := first * 31.0 + c * 7.0 + d * 3.0 + h
                 if h == high - 1 and d == 0 and _r(n) < lack and cols * rows * high > 1:
@@ -367,7 +378,7 @@ func shelf(k, trade: String, p: Vector3, slot: int) -> void:
         "pharmacy":
             match i % 6:
                 0, 3:
-                    fill(k, "medicine_box", p, all, {"i": v, "high": 5, "gap": 0.003, "deep": 5, "loose_turn": 0.03})
+                    fill(k, "medicine_box", p, all, {"i": v, "high": 5, "gap": 0.003, "deep": 2, "loose_turn": 0.03})
                 1:
                     fill(k, "syrup", p, all, {"i": v, "each": 3, "gap": 0.006})
                 2:
@@ -375,7 +386,7 @@ func shelf(k, trade: String, p: Vector3, slot: int) -> void:
                     fill(k, "pills", b, half, {"i": v, "each": 2, "deep": 4, "high": 2})
                 4:
                     fill(k, "first_aid", a, half, {"high": 1, "deep": 2})
-                    fill(k, "medicine_box", b, half, {"i": v, "high": 6, "deep": 4, "gap": 0.003, "loose_turn": 0.03})
+                    fill(k, "medicine_box", b, half, {"i": v, "high": 6, "deep": 2, "gap": 0.003, "loose_turn": 0.03})
                 5:
                     fill(k, "tin", a, half, {"prints": [3, 2], "each": 1, "high": 2})
                     fill(k, "soap", b, half, {"i": v, "prints": [0, 5], "each": 1, "high": 4, "deep": 4})
@@ -496,22 +507,22 @@ func _grocery(k, p: Vector3, i: int) -> void:
         1:
             fill(k, "jar_label", p, all, {"i": v, "each": 2, "high": 3})
         2:
-            fill(k, "biscuits", p, all, {"i": v, "high": 6, "deep": 3, "gap": 0.004})
+            fill(k, "biscuits", p, all, {"i": v, "high": 6, "deep": 2, "gap": 0.004})
         3:
             fill(k, "bottle_drink", p, all, {"i": v, "each": 2, "gap": 0.006})
         4:
-            fill(k, "carton", p, all, {"i": v, "each": 2, "high": 3, "deep": 4, "gap": 0.003})
+            fill(k, "carton", p, all, {"i": v, "each": 2, "high": 3, "deep": 2, "gap": 0.003})
         5:
             fill(k, "jar_big", p, all, {"i": v, "deep": 2, "gap": 0.02})
         6:
             fill(k, "tin", p, all, {"i": v, "each": 2, "high": 3})
         7:
-            fill(k, "soap", a, half, {"i": v, "high": 5, "deep": 4, "gap": 0.003})
+            fill(k, "soap", a, half, {"i": v, "high": 5, "deep": 2, "gap": 0.003})
             fill(k, "shampoo", b, half, {"i": v, "gap": 0.006})
         8:
-            fill(k, "bottle_oil", p, all, {"i": v, "each": 3})
+            fill(k, "bottle_oil", p, all, {"i": v, "each": 3, "deep": 2})
         9:
-            fill(k, "poly_bag", p, all, {"i": v, "each": 1, "deep": 3})
+            fill(k, "poly_bag", p, all, {"i": v, "each": 1, "deep": 2})
         10:
             fill(k, "coffee_bag", a, half, {"i": v, "each": 1})
             fill(k, "biscuits", b, half, {"i": v, "high": 6, "gap": 0.004})

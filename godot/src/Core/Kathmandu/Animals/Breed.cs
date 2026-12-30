@@ -63,7 +63,7 @@ internal sealed class Breed
             (ForePad, HindPad) = (new(f.X, 0, f.Z - .024f), new(h.X, 0, h.Z - .024f));
             (ForeHome, HindHome) = (ForePad + new Vector3(-.006f, 0, .012f), HindPad + new Vector3(-.014f, 0, -.105f));
             (Nose, Chin) = (new(0, .666f, -.468f), new(0, .625f, -.438f));
-            (Hinge, LidUp, LidLow, Quick, Turns, Shift, Careless) = (new(.921f, 0, .389f), .92f, .36f, 9, 2.2f, .20f, .035f);
+            (Hinge, LidUp, LidLow, Quick, Turns, Shift, Careless) = (new(.921f, 0, .389f), .92f, .36f, 9, 1.28f, .20f, .035f);
             Goings =
             [
                 new(.45f, .52f, .68f, .66f, [.75f, .25f, .5f, 0], .038f, .030f, .005f, 0, 0, .05f, .02f),
