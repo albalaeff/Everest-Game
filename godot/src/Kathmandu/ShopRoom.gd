@@ -329,25 +329,25 @@ func _workstation(side: int, x: float) -> void:
             frame = Kit.new(_shell,105.)
             frame.bay(centre,yaw)
             Market.new().furnish(frame,work,_trade,_layout)
-        "momo","cafe","tea":
-            Dining.new().build(work,_trade,_layout)
+        "momo","tea","mithai":
+            frame = Kit.new(_shell,105.)
+            frame.bay(centre,yaw)
+            Dining.new().furnish(frame,work,_trade,_layout)
+        "cafe":
+            Dining.new().cafe(work,_layout)
         "mobile","tailor","barber","pharmacy":
             Service.new().build(work,_trade,_layout)
         _:
             Market.new().build(work,_trade,_layout)
-    if _trade in ["mithai","butcher"]:
-        var pane := MeshInstance3D.new()
-        var glass := QuadMesh.new()
-        var h := .885 if _trade == "mithai" else .59
-        glass.size = Vector2(2.84,h)
-        pane.mesh = glass
-        pane.material_override = _glass
-        pane.rotation.y = yaw
-        pane.position = centre + Basis(Vector3.UP,yaw)*Vector3((_layout-1)*.205,.59+h*.5,.696)
-        pane.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-        _fittings.add_child(pane)
+    if _trade == "butcher":
+        _case_glass(centre,yaw,Vector3((_layout-1)*.205,.885,.696),Vector2(2.84,.59))
+    elif _trade == "mithai":
+        for i in 3:
+            var offset := (i-1)*1.12
+            if not is_equal_approx(offset,Dining.station(_layout)):
+                _case_glass(centre,yaw,Vector3(offset,.965,Dining.GLASS_FRONT),Dining.GLASS_SIZE)
     # Align contact to the working edge, including the recessed weigh point.
-    var edges: Array = Market.JOINTS.get(_trade,Kit.SECTIONS)
+    var edges: Array = Market.CABINETS if _trade in Dining.LIGHTS else Market.JOINTS.get(_trade,Kit.SECTIONS)
     var depths := work.front_depths(edges)
     if frame:
         var supports := frame.front_depths(edges)
@@ -361,6 +361,17 @@ func _workstation(side: int, x: float) -> void:
         if d > .10:
             _block(Vector3(x+side*(.30-d*.5),.895,z),Vector3(d,1.79,span))
     work.flush()
+
+func _case_glass(centre: Vector3, yaw: float, offset: Vector3, size: Vector2) -> void:
+    var pane := MeshInstance3D.new()
+    var glass := QuadMesh.new()
+    glass.size = size
+    pane.mesh = glass
+    pane.material_override = _glass
+    pane.rotation.y = yaw
+    pane.position = centre + Basis(Vector3.UP,yaw)*offset
+    pane.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+    _fittings.add_child(pane)
 
 func _seating(k: Kit) -> void:
     var side := 1 if _layout == 1 else -1
@@ -441,6 +452,10 @@ func _lighting(k: Kit) -> void:
         if _trade == "books":
             z += side*((_layout+1)%3-1)*1.12
         _lamp.position = Vector3(side*(_half-1.74),2.16 if _trade != "produce" else 1.87,z)
+    elif _trade in Dining.LIGHTS:
+        white = Dining.LIGHTS[_trade]
+        var side := 1. if _work_side(1) else -1.
+        _lamp.position = Vector3(side*(_half-1.57),1.86,-3.37+side*Dining.station(_layout))
     _lamp.light_color = Color(white)
     _lamp.omni_attenuation = .73
     _lamp.omni_range = 5.85
@@ -696,7 +711,9 @@ func _make_steam() -> void:
     fog.albedo_texture = texture
     card.material = fog
     _steam.mesh = card
-    _steam.position = _display[0]+(Vector3(-.45,.34,-.03) if _trade=="momo" else Vector3(-.30,.32,.06))
+    var side := 1. if _work_side(1) else -1.
+    var origin := Vector3(side*(_half-.52),0,-3.37)
+    _steam.position = origin + Basis(Vector3.UP,-side*PI*.5)*Dining.steam(_trade,_layout)
     _steam.emitting = false
     _steam.amount = 12
     _steam.lifetime = 1.72
