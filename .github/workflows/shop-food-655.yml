@@ -14,7 +14,7 @@ jobs:
         shell: pwsh
         working-directory: godot
     env:
-      SUBJECT: 5a1ca4dfd36bd80a9705ab891ac4f508a751fd42
+      SUBJECT: 13a2e1beffacf2bdec648514928acc15bc76238b
       DOTNET_CLI_TELEMETRY_OPTOUT: "1"
     steps:
       - uses: actions/checkout@v7
@@ -83,7 +83,7 @@ jobs:
           Write-Host "SHOP EXIT code=$result cursor=$after desktop=$desktop"
           $lines = Get-Content $log
           if ($result -or $after -ne $desktop -or (Get-Process 'Godot_v*' -ErrorAction SilentlyContinue)) { throw 'Shutdown failed' }
-          if ($lines -cnotcontains 'SHOP TOUR failures=0' -or ($lines -match '^SHOP VIEW ').Count -ne 15 -or ($lines -match '^SHOP EXIT ').Count -ne 3 -or ($lines -match '^(SCRIPT |SHADER )?ERROR:')) { throw 'Shop visit failed' }
+          if ($lines -cnotcontains 'SHOP TOUR failures=0' -or ($lines -match '^SHOP VIEW ').Count -ne 18 -or ($lines -match '^SHOP EXIT ').Count -ne 3 -or ($lines -match '^(SCRIPT |SHADER )?ERROR:')) { throw 'Shop visit failed' }
       - name: Read the hosted game captures for visual review
         if: always()
         run: |

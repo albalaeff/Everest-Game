@@ -67,7 +67,7 @@ func shot(room: Node3D, label: String):
 
 func visit_shop(room: Node3D, trade: String):
     # Stage on the pavement only. Use the ordinary inputs for the entire visit.
-    var start := room.to_global(Vector3(.10,0,.52))
+    var start := room.to_global(Vector3(.235,0,.52))
     start.y = floor_at(start)+.06
     feet.position = start
     feet.velocity = Vector3.ZERO
@@ -88,6 +88,12 @@ func visit_shop(room: Node3D, trade: String):
         return
     await look(room,-PI*.5,-.20)
     await shot(room,trade+"-close")
+    if not await across(room,KEY_W,1.31):
+        return
+    await look(room,-PI*.5,-.39)
+    await shot(room,trade+"-worktop")
+    if not await across(room,KEY_S,.31):
+        return
     await look(room,0.,-.18)
     if not await shop_leg(room,KEY_W,-4.62):
         return
@@ -131,4 +137,23 @@ func outward(room: Node3D, target: float) -> bool:
         await physics_frame
     if not reached:
         fail("Exit blocked or lost contact",feet.position)
+    return reached
+
+
+func across(room: Node3D, code: Key, target: float) -> bool:
+    key(code,true)
+    var reached := false
+    for i in 105:
+        await physics_frame
+        if not feet.is_on_floor() or absf(feet.position.y-floor_at(feet.position)) > .025:
+            break
+        var x := room.to_local(feet.position).x
+        if (code == KEY_W and x >= target) or (code == KEY_S and x <= target):
+            reached = true
+            break
+    key(code,false)
+    for i in 10:
+        await physics_frame
+    if not reached:
+        fail("Counter approach blocked or lost floor",feet.position)
     return reached
