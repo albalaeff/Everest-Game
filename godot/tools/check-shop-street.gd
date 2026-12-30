@@ -9,7 +9,7 @@ const STREET := [
     "trek", "craft", "textile", "barber", "produce", "cafe",
     "kirana", "tea", "mobile", "butcher", "books", "oxygen",
     "momo", "pharmacy", "tailor", "mithai", "craft", "momo",
-    "tea", "textile", "pharmacy", "mobile", "barber", "tailor"
+    "pottery", "lokta", "khaja", "leaf", "utensils", "tailor"
 ]
 const COUNT := 24
 const ANCHORS := ["trek", "oxygen", "kirana"]
@@ -46,7 +46,7 @@ func build_street() -> void:
         if i >= 2:
             var prev := rooms[i-2]
             check(absf(prev.to_local(room.position).x) > prev.half_width()+room.half_width(), "Overlapping shops")
-    check(covered.size() == 16 and covered.size() == ROOM.TRADES.size(), "Missing trade")
+    check(covered.size() == 21 and covered.size() == ROOM.TRADES.size(), "Missing trade")
 
 func sample_at(z: float) -> void:
     camera.position = Vector3(0, 1.63, z)
