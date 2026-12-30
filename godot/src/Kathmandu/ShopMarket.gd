@@ -126,7 +126,7 @@ func _gallery(f,k,layout: int) -> void:
             var count := 3 if row < 2 else 4
             for j in count:
                 var at := Vector3(x+(j-(count-1)*.5)*(1.064/count),y,edge-.19)
-                stock.put(k,"bowl_sing",at,12*j,row+j+layout,1.54-.14*row+.08*(j%2))
+                stock.put(k,"bowl_sing",at,8*(j-1),row+j+layout,1.54-.15*row+.055*(j%2))
             if row < 2:
                 for j in 5:
                     stock.put(k,"bowl_plain",Vector3(x+(j-2)*.204,y,-.069),0,0,1.16)
@@ -151,9 +151,14 @@ func _gallery(f,k,layout: int) -> void:
 # slatted boxes and woven trays separate so the piled goods sit on the bases.
 func _greens(f,k,layout: int) -> void:
     var tarp: String = ["316b93","24766c","385978"][layout]
+    # Keep the coarse crops in the deep crates and loose round fruit on
+    # the shallow trays. Reuse a batch for the portion at the scale.
+    var stand: int = [0,4,2][layout]
+    var crates := [5,14,6,9] # Cauliflower, aubergines, cabbage, greens.
+    var trays := [3,0,2,4] # Oranges, tomatoes, onions, apples.
     for lane in 6:
         var x := (lane-2.5)*.554
-        var stand: int = [0,4,2][layout]
+        var slot := (lane+layout-(2 if lane>stand else 0))%4
         var scale := lane == stand
         var weigh := scale or lane == stand+1
         var edge := .487 if weigh else 1.048 if (lane+layout)%3 else .929
@@ -174,13 +179,13 @@ func _greens(f,k,layout: int) -> void:
                 stock.put(k,"scale",p,0,layout,1.4)
             elif weigh:
                 stock.put(k,"nanglo",p)
-                k.heap(Stock.ROUND[layout],p+Vector3.UP*.008,Vector2(.43,.43),.144,true)
+                k.heap(trays[layout],p+Vector3.UP*.008,Vector2(.43,.43),.144,true)
             elif row == 0:
                 stock.slats(k,p,.526,.146,.53)
-                k.heap(Stock.GREENS[(lane*3+layout)%19],p+Vector3.UP*.012,Vector2(.48,.48),.24)
+                k.heap(crates[slot],p+Vector3.UP*.012,Vector2(.48,.48),.24)
             else:
                 stock.put(k,"nanglo",p)
-                k.heap(Stock.ROUND[(layout+lane)%6],p+Vector3.UP*.008,Vector2(.43,.43),.184,true)
+                k.heap(trays[slot],p+Vector3.UP*.008,Vector2(.43,.43),.184,true)
     # Bracketed sunshade, rolled hem and lamps suspended below the canvas.
     for x in [-1.59,1.59]:
         f.box(Vector3(x,2.142,-.32),Vector3(.067,.637,.06),INK,"metal")
