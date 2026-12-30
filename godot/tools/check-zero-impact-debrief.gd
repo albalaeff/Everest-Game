@@ -23,9 +23,13 @@ func visible_label(words: String) -> Label:
             return label
     return null
 
-func fits(label: Label) -> bool:
-    return label != null and root.get_visible_rect().encloses(label.get_global_rect()) \
-        and label.size.y + 1 >= label.get_combined_minimum_size().y
+func fits(tag: String, label: Label) -> bool:
+    if label == null:
+        return check(false, tag + " visible")
+    var bounds := label.get_global_rect()
+    var minimum := label.get_combined_minimum_size()
+    print("REPORT LABEL ", tag, " rect=", bounds, " min=", minimum, " viewport=", root.get_visible_rect(), " text=", label.text)
+    return check(root.get_visible_rect().encloses(bounds) and label.size.y + 1 >= minimum.y, tag + " fits")
 
 func trace_report(phase: String):
     print("REPORT TRACE ", Time.get_ticks_msec(), " ms ", phase)
@@ -67,6 +71,7 @@ func run():
         return
     await scene_changed
     root.disable_3d = true
+    root.size = Vector2i(1024, 768)
     root.grab_focus()
     await settle(2.0)
     var climb := current_scene.get_node("Climb")
@@ -118,11 +123,14 @@ func run():
     if not check(paused and focus_key() == "start-over" and line("continue") != null, "terminal report focus"):
         quit(1)
         return
-    var labels_fit := fits(badge) and fits(explanation) and fits(caption) and fits(action)
-    check(labels_fit, "localized badge, explanation, fall caption and Close report fit")
-    if labels_fit:
+    fits("badge", badge)
+    fits("explanation", explanation)
+    fits("fall caption", caption)
+    fits("Close report", action)
+    if caption != null:
         var count_labels := caption.get_parent().find_children("*", "Label", true, false)
         check(count_labels.any(func(l): return l.is_visible_in_tree() and l.text == "1"), "one unroped fall shown")
+    if action != null and explanation != null and badge != null:
         check(not action.get_global_rect().intersects(explanation.get_global_rect()) and not action.get_global_rect().intersects(badge.get_global_rect()), "Close report is unobscured")
     check(footer() == ["Enter", local("Select", "Выбрать"), "Esc", close], "localized keyboard action")
     await joy(JOY_BUTTON_DPAD_UP)
@@ -132,8 +140,13 @@ func run():
     await process_frame
     print("REPORT ADAPTER ", RenderingServer.get_video_adapter_name())
     var frame := root.get_texture().get_image()
-    var target := OS.get_environment("EVEREST_REPORT_FRAME")
-    check(target.is_absolute_path() and frame != null and frame.get_width() == 1024 and frame.get_height() == 768 and frame.save_png(target) == OK, "1024x768 rendered report")
+    var target := OS.get_environment("EVEREST_REPORT_FRAME").replace("\\", "/")
+    if frame != null:
+        print("REPORT FRAME pixels=", frame.get_size(), " window=", root.size, " viewport=", root.get_visible_rect())
+        check(target.is_absolute_path() and frame.save_png(target) == OK, "native report screenshot saved")
+        check(frame.get_size() == Vector2i(1024, 768), "1024x768 rendered report")
+    else:
+        check(false, "native report screenshot available")
     report_captured = true
     var before := FileAccess.get_file_as_string(SAVE)
     await joy(JOY_BUTTON_B)
