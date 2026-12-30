@@ -1,4 +1,4 @@
-name: Review the red provision jar and sample tray motion
+name: Compare matched counters and reimported windows
 on:
   push:
     branches: ["qa/887-goods"]
@@ -7,6 +7,10 @@ permissions:
   actions: read
 jobs:
   shop:
+    strategy:
+      fail-fast: false
+      matrix:
+        revision: ['76df139e3a8beb61d5edd2b641f483bd5de286ab','5cbef5b26466772e12d872ef02694c516b2ed432']
     runs-on: windows-2025
     timeout-minutes: 32
     defaults:
@@ -17,12 +21,21 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
+          ref: ${{ matrix.revision }}
+      - uses: actions/checkout@v7
+        with:
+          path: review-only
+          persist-credentials: false
+          sparse-checkout: godot/tools/inspect-887.gd
+          sparse-checkout-cone-mode: false
+      - name: Verify pinned checkout
+        run: |
+          if ((git rev-parse HEAD) -ne '${{ matrix.revision }}') { throw 'Wrong revision' }
+          Write-Host "REVISION $(git rev-parse HEAD)"
+          Copy-Item -LiteralPath "../review-only/godot/tools/inspect-887.gd" -Destination tools/inspect-887.gd
+          Get-FileHash textures/shop_windows.jpg
       - name: Find the last import
         uses: ./.github/actions/last-import
-      - name: Check jar topology
-        id: topology
-
-        run: python tools/goods/check_jars.py goods/ShopGoods.glb
       - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: "10.0.x"
@@ -49,18 +62,17 @@ jobs:
       - name: Import assets and build debug on Windows
         run: |
           $sha = (Get-FileHash goods/ShopGoods.glb).Hash
-          if ($sha -ne '056aaf31f0e16e74aaa9803d7f758b1fd700e6abc8562a1fe00287a2df120ef6') { throw "Unexpected source" }
           Write-Host "BAKE $sha"
           & $env:GODOT --headless --path . --import
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           dotnet build Everest.csproj -c Debug --nologo -warnaserror
 
-      - name: Red jar and tray motion
+      - name: Compare the same camera angles on both revisions
         timeout-minutes: 10
         run: |
-          & $env:GODOT --display-driver windows --rendering-method mobile --rendering-driver d3d12 --audio-driver Dummy --resolution 648x432 --fixed-fps 30 --script tools/inspect-887.gd
+          & $env:GODOT --display-driver windows --rendering-method mobile --rendering-driver d3d12 --audio-driver Dummy --resolution 780x520 --script tools/inspect-887.gd
       - uses: actions/upload-artifact@v6
         if: always()
         with:
-          name: movement
-          path: godot/motion*.png
+          name: density-${{ matrix.revision }}
+          path: godot/density*.png
