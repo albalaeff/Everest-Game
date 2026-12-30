@@ -136,6 +136,7 @@ public partial class City
             _yaw = yaw;
             _pitch = -.045f;
         }
+        float[]? priorSky = null;
         async Task View(string name, float yaw, float pitch, int settleTicks = 6)
         {
             _yaw = yaw;
@@ -146,9 +147,24 @@ public partial class City
             if (image.SavePng(Path.Combine(_probe, name + ".png")) != Error.Ok)
                 throw new IOException(name);
             GD.Print($"REVIEW VIEW {name} eye={_camera.Position} player={Player} yaw={yaw}");
+            // In the fixed upward view, measure away from roofs and the HUD.
+            // A field reset, flashing sky or failed shader must not pass on
+            // the strength of a valid looking street below it.
+            if (name == "skyBank" || name.StartsWith("skyDrift", StringComparison.Ordinal))
+            {
+                var pixels = new float[64 * 24];
+                for (int y = 0; y < 24; y++)
+                    for (int x = 0; x < 64; x++)
+                        pixels[y * 64 + x] = image.GetPixel(image.GetWidth() * (40 + x) / 120, image.GetHeight() * (6 + y) / 90).G;
+                float span = pixels.Max() - pixels.Min();
+                float delta = priorSky == null ? 0 : pixels.Zip(priorSky, (a, b) => Math.Abs(a - b)).Average();
+                GD.Print($"REVIEW SKY {name} span={span:F5} mean-step={delta:F6}");
+                if (span < .02f || delta > .04f) throw new InvalidOperationException("Blank or discontinuous sky");
+                priorSky = pixels;
+            }
             // Keep a compact visual sample alongside the measurements even
             // after the one-day full-resolution artifacts have expired.
-            if (name.StartsWith("taper", StringComparison.Ordinal) || name is "squareSun" or "squareFront" or "squareRain" or "squareAfter" or "wetStone"
+            if (name.StartsWith("sky", StringComparison.Ordinal) || name.StartsWith("taper", StringComparison.Ordinal) || name is "squareSun" or "squareFront" or "squareRain" or "squareAfter" or "wetStone"
                 or "poolRain" or "poolAfter" or "wetRings" or "wetStatue" or "afterStatue" or "dripline" or "underAwning" or "runFirst" or "runThird" or "hoodImpact")
             {
                 image.Resize(704, 396, Image.Interpolation.Lanczos);
@@ -399,6 +415,23 @@ public partial class City
                     throw new InvalidOperationException("Missing or abrupt evaporation across the last shower");
                 if (covered >= .005f || outside <= fading || fading <= 0 || dry != 0 || day.Puddles != 0)
                     throw new InvalidOperationException("Evaporation missed shelter, return or drying");
+                // Look across the roofline and then up, without changing the F7
+                // sequence, its exposure, or the timing of the drying checks.
+                StartAt(lens, 0);
+                const float roofs = 1.43f;
+                await View("skyClear", roofs, .53f, 24);
+                _life.ReviewClock(17 * 60 + 10);
+                await View("skyDusk", roofs, .53f, 18);
+                _life.ReviewClock(21 * 60);
+                await View("skyNight", roofs, .53f, 18);
+                // Next morning's bank reaches the city before the rain starts.
+                day.Advance((float)((24 - day.LocalHour + 7.65) * 300));
+                await View("skyBank", roofs, .53f, 18);
+                if (day.Rain != 0 || day.CloudCover is < .3f or > .37f)
+                    throw new InvalidOperationException("Expected broken cloud before the shower");
+                GD.Print($"REVIEW SKY hour={day.LocalHour:F4} cloud={day.CloudCover:F4} rain={day.Rain:F4}");
+                for (int i = 0; i < 3; i++) await View("skyDrift" + i, roofs, .53f, 0);
+                await View("skyOverhead", roofs, 1.25f, 12);
                 GD.Print("REVIEW WEATHER COMPLETE");
                 GD.Print("REVIEW COMPLETE");
                 GetTree().Quit();
