@@ -106,6 +106,8 @@ internal sealed partial class HouseKit
     internal float Depth => _depth;
     internal bool Street => _street;
     internal CityArchitecture Plan => _plan;
+    internal Elevation StreetFront => _square == null ? _elevation : Elevation.Original;
+    private readonly Elevation _elevation;
 
     /// <param name="street">Stands on a street, with everything that hangs on such a front.</param>
     internal HouseKit(HouseParts parts, StreetMesh mesh, CityArchitecture plan, Vector3 origin,
@@ -115,6 +117,7 @@ internal sealed partial class HouseKit
         if (!street)
             plan = plan with { Jetty = Min(plan.Jetty, .3f), Step = 0 };
         _plan = plan;
+        _elevation = plan.FrontAt(width);
         _front = new(origin, new Basis(Vector3.Up, yaw));
         _random = new Random(plan.Detail * 31 + (int)(width * 100));
         _seed = _random.NextSingle();

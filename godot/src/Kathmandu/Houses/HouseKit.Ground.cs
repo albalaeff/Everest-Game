@@ -301,6 +301,7 @@ internal sealed partial class HouseKit
         if (plain && _plan.Style is not Facade.Curtain && _plan.Detail % 3 != 0)
         {
             float x = (_plan.Detail % 2 == 0 ? -1 : 1) * (half - .16f);
+            if (_elevation == Elevation.StairScreen) x = -x;
             Put(Part.Downpipe, side, x, (First + .1f + top) / 2, 0, 1, top - First - .1f, 1, Pick(Iron, Slab, new Color("6a5a4a")), Iron, HouseParts.Near);
         }
         // Hotels and colleges letter their upper floors.
@@ -308,7 +309,10 @@ internal sealed partial class HouseKit
         {
             var above = _storeys[Math.Min(2, _storeys.Count - 1)];
             int[] upstairs = [103, 116, 120, 123, 132, 134, 141, 114];
-            Board(above.Middle, above.Y + .28f, above.Front + .16f, Min(above.Wide - .5f, 6), .62f, upstairs[_plan.Detail / 4 % upstairs.Length]);
+            float offset = _elevation == Elevation.StairScreen ? Min(2.24f, _width * .34f) / 2 : 0;
+            float face = offset > 0 ? .52f : .16f;
+            Board(above.Middle + offset, above.Y + .28f, above.Front + face, Min(above.Wide - .5f - 2 * offset, 6),
+                .62f, upstairs[_plan.Detail / 4 % upstairs.Length]);
         }
         _ = traded;
     }

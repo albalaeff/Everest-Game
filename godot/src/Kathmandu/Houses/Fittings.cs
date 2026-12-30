@@ -17,6 +17,7 @@ internal enum Part
     // A metre of rail, from its foot.
     Bars, Balusters, Panels, Pipes, Jali, GlassRail, RoundSlab, RoundRail,
     Column, Pilaster, Strut, BayWindow, GalleryBay,
+    CarvedRow, StairLight, WhiteCase, CladPier,
     // On roofs and walls.
     Tank, Stand, Heater, Starters, Aircon, Washing, Pots, Vine, Bush, Canopy, Dish, Aerial, Downpipe, Meters, Tulsi,
     Cable, Coil, Transformer,
@@ -76,6 +77,10 @@ internal static partial class Fittings
         Part.Strut => Strut(),
         Part.BayWindow => BayWindow(),
         Part.GalleryBay => GalleryBay(),
+        Part.CarvedRow => CarvedRow(),
+        Part.StairLight => StairLight(),
+        Part.WhiteCase => WhiteCase(),
+        Part.CladPier => CladPier(),
         Part.Tank => Tank(),
         Part.Stand => Stand(),
         Part.Heater => Heater(),
