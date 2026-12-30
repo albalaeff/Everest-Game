@@ -61,6 +61,10 @@ public sealed partial class FpsCounter : CanvasLayer
         }
     }
 
+    // Hide the label itself while the climb is being copied. F3 can still switch the layer
+    // and save the new preference in that same frame without painting it into the background.
+    internal void SetCapturing(bool capturing) => _reading.Visible = !capturing;
+
     internal void SetEnabled(bool enabled)
     {
         _settings.ShowFps = enabled;

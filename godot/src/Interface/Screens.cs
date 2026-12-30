@@ -554,11 +554,10 @@ public sealed partial class Screens : CanvasLayer
         Input.MouseMode = Input.MouseModeEnum.Visible;
         GetTree().Paused = true;
         SetHud(false);
-        // Leave the live counter out of the frozen picture, even if it is turned off in Pause.
-        Counter.Hide();
+        Counter.SetCapturing(true);
         await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
         _frozen.Freeze(GetViewport().GetTexture().GetImage(), 0.3);
-        Counter.Visible = _settings.ShowFps;
+        Counter.SetCapturing(false);
         GetViewport().Disable3D = true;
         _veil.Visible = true;
         _veil.Modulate = Colors.White;
