@@ -22,13 +22,19 @@ internal sealed partial class Traveller
             _lidTime = _blink switch { 1 => -4.3f, 2 => -3.1f, 3 => -5.6f, _ => -2.8f };
         }
         float shut = Mathf.SmoothStep(0, close, _lidTime) - Mathf.SmoothStep(held, held + open, _lidTime);
+        // The cornea stands proud of the socket. Carry the margin out over
+        // it on the way down. The two upper lids have different peak skin
+        // weights (68% left, 76% right) on this rig.
+        float arc = .08f * 4 * shut * (1 - shut);
+        if (_external) _skin.SetInstanceShaderParameter("lid_close", shut);
         foreach (var side in _sides)
         {
             var upper = _standing[side.UpperLid].Origin;
             var lower = _standing[side.LowerLid].Origin;
-            float span = (upper.X - lower.X) * shut;
-            _rig.SetBonePosePosition(side.UpperLid, upper + new Vector3(-.87f, .105f, 0) * span);
-            _rig.SetBonePosePosition(side.LowerLid, lower + new Vector3(.24f, .07f, 0) * span);
+            float span = upper.X - lower.X;
+            float drop = Mathf.Lerp(.057f, side.Side < 0 ? .95f : .88f, shut);
+            _rig.SetBonePosePosition(side.UpperLid, upper + new Vector3(-drop, .04f + .318f * shut + arc, 0) * span);
+            _rig.SetBonePosePosition(side.LowerLid, lower + new Vector3(.26f, .07f, 0) * (span * shut));
         }
     }
 }

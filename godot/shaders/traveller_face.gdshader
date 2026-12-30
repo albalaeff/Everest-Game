@@ -5,6 +5,7 @@ render_mode cull_disabled, diffuse_burley, specular_schlick_ggx;
 uniform sampler2D pigment : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform sampler2D relief : hint_normal, filter_linear, repeat_disable;
 uniform sampler2D pores : hint_default_black, filter_linear_mipmap, repeat_enable;
+instance uniform float lid_close = 0.;
 
 float oval(vec2 p, vec2 centre, vec2 radius) {
     vec2 q = (p - centre) / radius;
@@ -12,18 +13,19 @@ float oval(vec2 p, vec2 centre, vec2 radius) {
 }
 
 // Both globes use the same UV island. Preserve the sclera and tear corners,
-// replacing the two painted white reflections with the cornea's own gloss.
+// the radial fibres in the original iris and a soft reflection under the lid.
 vec3 eye(vec2 p, vec3 white, float pixel) {
     float r = length(p);
     float edge = clamp(pixel * .65, .025, .55);
     float angle = atan(p.y, p.x + .00001);
     float rays = sin(37. * angle + 1.7 * sin(13. * angle) + 4. * r);
     vec3 iris = mix(vec3(.13, .084, .038), vec3(.061, .088, .081), smoothstep(.34, .67, r));
-    iris *= 1. + .24 * rays * (1. - smoothstep(.022, .078, pixel));
+    iris *= 1. + .32 * rays * (1. - smoothstep(.06, .16, pixel));
     iris *= 1. - .69 * smoothstep(.76, .99, r);
     iris = mix(vec3(.004, .003, .003), iris, smoothstep(.35 - edge, .35 + edge, r));
-    float lid = 1. - smoothstep(-1., .15, p.y - .13 * p.x * p.x);
-    return mix(iris, white, smoothstep(1. - edge, 1. + edge, r)) * (1. - .4 * lid);
+    iris = mix(iris, white, .42);
+    float lid = 1. - smoothstep(-1., .4, p.y - .13 * p.x * p.x);
+    return mix(iris, white, smoothstep(1. - edge, 1. + edge, r)) * (.93 - .47 * lid);
 }
 
 float value_at(vec2 uv) {
@@ -69,6 +71,13 @@ void fragment() {
     float gloss = skin * (.14 * nose + .078 * forehead + .18 * lip);
     float rough = .62 - gloss + .15 * hair + .17 * grain * skin * (pore.b - .47);
     float spec = .32 + gloss * .54 - .11 * hair;
+
+    // Only a narrow strip of the open-eye atlas covers the unfolding lid.
+    // Ease the stretched crease into adjacent skin as it closes.
+    float cover = lid_close * oval(p, vec2(.07, .272), vec2(.038, .009));
+    vec3 lid_skin = textureLod(pigment, vec2(UV.x, .265), 1.5).rgb;
+    colour = mix(colour, lid_skin, cover * .74);
+    slope *= 1. - cover * .93;
 
     // The mouth atlas stops at u=.194, the globes start at .207.
     if (UV.y > .84 && UV.x > .2) {
