@@ -29,7 +29,7 @@ jobs:
         with:
           clean: false
           persist-credentials: false
-          ref: 98403ea932790a51639f2b0eadd9b017a0b2cc91
+          ref: 15a38ef999964836315b9847753cb7276edbdf37
 
       - uses: actions/setup-dotnet@v6
         with:
@@ -72,10 +72,44 @@ jobs:
 
       - name: Check the combined city
         run: |
-          test "$(git rev-parse 'HEAD^{tree}')" = "f6d2d7d62206abdb9fe364cd32ac139c3e199d24"
+          test "$(git rev-parse 'HEAD^{tree}')" = "89c2528ee373d511912c6f81de946fa9395e4f68"
           git rev-parse HEAD
           godot --headless --path . --import
           dotnet build Everest.csproj -c Debug --nologo -warnaserror
+      - name: Check room, street and display budgets
+        timeout-minutes: 6
+        run: |
+          set -eo pipefail
+          for probe in rooms street fronts; do
+            XDG_DATA_HOME="$(mktemp -d)" timeout 130s godot --headless --path . --script "res://tools/check-shop-$probe.gd" 2>&1 | tee "$probe.log"
+            if grep -E '^(SCRIPT |SHADER )?ERROR:' "$probe.log"; then exit 1; fi
+          done
+          grep -E '^ROOM CHECK layouts=63 .* failures=0$' rooms.log
+          grep -Fx 'SHOP STREET visited=24 failures=0' street.log
+          grep -E '^Shop fronts: .* 0 failures$' fronts.log
+      - name: Walk through Kathmandu's crowds
+        timeout-minutes: 8
+        run: |
+          set -eo pipefail
+          XDG_DATA_HOME="$(mktemp -d)" EVEREST_KTM_HOUR=10 EVEREST_KTM_CROWD=20,cases,talk,road,stupa timeout 460s godot --headless --fixed-fps 60 --path . res://scenes/kathmandu.tscn 2>&1 | tee "$RUNNER_TEMP/crowd.log" | grep '^KTM CROWD'
+          grep -Fxq 'KTM CROWD PASS' "$RUNNER_TEMP/crowd.log"
+
+      # A shy dog, a friendly one, a cow, and one that stands where E does something else (docs/kathmandu-animals.md).
+      - name: Go up to Kathmandu's dogs and cows and pet them
+        timeout-minutes: 7
+        env:
+          EVEREST_KTM_HERD_DO: >-
+            hour:10
+            near:shy:0:5:0 wait:1 to:1.2:9:or_not says: use until:is_wary:5 wait:1 off:1.6 hand:off
+            near:Dog:8:3:-30 wait:4 to:1.2:10 says:Pet use wait:3 is:petted hand:on:15 walk:150:2.5 hand:off off:2.5
+            near:Cow:2:2.5:40 wait:1 to:1.2:9 says:Touch use wait:3 is:petted hand:on:15 walk:150:2.5 hand:off
+            see:Dog16 study:3:120 says:Carved use page:Journal hand:off not:petted
+        run: |
+          set -eo pipefail
+          XDG_DATA_HOME="$(mktemp -d)" EVEREST_KTM_HERD="$(mktemp -d)" timeout 385s godot --headless --fixed-fps 60 --path . res://scenes/kathmandu.tscn 2>&1 | tee "$RUNNER_TEMP/herd.log" | grep '^HERD'
+          grep -Fxq 'HERD PASS' "$RUNNER_TEMP/herd.log"
+          if grep -E '^(SCRIPT )?ERROR:' "$RUNNER_TEMP/herd.log"; then exit 1; fi
+
       - name: Verify all the shop entrances and samples on the real clock
         timeout-minutes: 18
         run: |
