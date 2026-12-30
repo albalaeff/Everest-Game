@@ -1,4 +1,4 @@
-name: Shop 655 food service Windows visit
+name: Shop 655 food stock dimensions
 on:
   push:
     branches: [qa/655-food-visits]
@@ -61,50 +61,15 @@ jobs:
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           dotnet build Everest.csproj -c Debug --nologo -warnaserror
 
-      - name: Exercise all rooms and storefronts
-        timeout-minutes: 4
+      - name: Read existing shop model bounds in metres
         run: |
-          foreach ($probe in 'rooms','street') {
-            $log = "$env:RUNNER_TEMP/$probe.log"
-            & $env:GODOT --headless --path . --script "res://tools/check-shop-$probe.gd" 2>&1 | Tee-Object -FilePath $log
-            if ($LASTEXITCODE -or (Select-String -Quiet -Path $log -Pattern '^(SCRIPT |SHADER )?ERROR:') -or !(Select-String -Quiet -Path $log -Pattern '^(ROOM CHECK layouts=48 .*|SHOP STREET visited=24 )failures=0$')) { throw "Failed $probe" }
-          }
-      - name: Walk to each sample, inspect, return it and walk out
-        timeout-minutes: 46
-        run: |
-          Add-Type -AssemblyName System.Windows.Forms
-          $desktop = [System.Windows.Forms.SystemInformation]::VirtualScreen
-          if ([System.Windows.Forms.Cursor]::Clip -ne $desktop) { throw 'Unexpected cursor limits' }
-          $env:SHOP_VIEWS = (New-Item -ItemType Directory "$env:RUNNER_TEMP/views").FullName
-          $log = Join-Path $env:RUNNER_TEMP shops.log
-          & $env:GODOT --path . --display-driver windows --rendering-method mobile --rendering-driver d3d12 --audio-driver Dummy --windowed --resolution 960x540 --fixed-fps 10 --script res://tools/check-shop-visit.gd -- --quality=high 2>&1 | Tee-Object -FilePath $log
-          $result = $LASTEXITCODE
-          $after = [System.Windows.Forms.Cursor]::Clip
-          Write-Host "SHOP EXIT code=$result cursor=$after desktop=$desktop"
-          $lines = Get-Content $log
-          if ($result -or $after -ne $desktop -or (Get-Process 'Godot_v*' -ErrorAction SilentlyContinue)) { throw 'Shutdown failed' }
-          if ($lines -cnotcontains 'SHOP TOUR failures=0' -or ($lines -match '^SHOP VIEW ').Count -ne 15 -or ($lines -match '^SHOP EXIT ').Count -ne 3 -or ($lines -match '^(SCRIPT |SHADER )?ERROR:')) { throw 'Shop visit failed' }
-      - name: Read the hosted game captures for visual review
-        if: always()
-        run: |
-          Add-Type -AssemblyName System.Drawing
-          foreach ($img in Get-ChildItem "$env:RUNNER_TEMP/views/*.png") {
-            $bmp = [System.Drawing.Bitmap]::new($img.FullName)
-            $buf = [IO.MemoryStream]::new()
-            if ($bmp.Width -ne 960 -or $bmp.Height -ne 540) { throw 'Unexpected viewport' }
-            Write-Host "IMAGE $($img.Name) $($bmp.Width)x$($bmp.Height)"
-            $bmp.Save($buf,[System.Drawing.Imaging.ImageFormat]::Jpeg)
-            $data = [Convert]::ToBase64String($buf.ToArray())
-            for ($p=0; $p -lt $data.Length; $p+=8000) {
-              Write-Host "JPEG $($img.BaseName) $($data.Substring($p,[Math]::Min(8000,$data.Length-$p)))"
-            }
-            $bmp.Dispose()
-            $buf.Dispose()
-          }
-      - uses: actions/upload-artifact@v7
-        if: always()
-        with:
-          name: shop-views-${{ env.SUBJECT }}
-          path: ${{ runner.temp }}/views/*.png
-          retention-days: 7
-          if-no-files-found: error
+          @'
+          extends SceneTree
+          const Kit = preload("res://src/Kathmandu/ShopKit.gd")
+          func _initialize():
+              for name_ in "plates bowls jar_big bottle_drink bottle_oil biscuits radio tea_glass steamer kettle wok momo_plate thali tray_laddu tray_barfi tray_samosa tray_jalebi tray_peda tray_rasgulla scale sweet_box price_card cutlery cooker".split(" "):
+                  var box := Kit.bounds(name_)
+                  print("FOOD ",name_," ",box," tris=",Kit._goods[name_].mesh.get_faces().size()/3)
+              quit()
+          '@ | Set-Content tools/food-stock.gd
+          & $env:GODOT --headless --path . --script res://tools/food-stock.gd
