@@ -16,6 +16,9 @@ internal enum Roof { Tile, Tank, Solar, Garden, Extension, Sheet, Dish, Terrace 
 /// <summary>How the front is put together above the shops.</summary>
 internal enum Layout { Flush, Balconies, HalfBay, TwinBays, Round, Boxed }
 
+/// <summary>Street elevations fitted to the finished plot, after any subdivision.</summary>
+internal enum Elevation { Original, CarvedRow, Paired, TileBands, Hotel, Veranda, StairScreen }
+
 /// <summary>How the last storey sits on the one below.</summary>
 internal enum Crown { Level, Terrace, Left, Right }
 internal enum Opening { Slider, Casement, Leaves, Grille, Arch, French, Shuttered, Lattice }
@@ -41,6 +44,45 @@ internal readonly record struct CityArchitecture(District Area, Facade Style, Ro
     // Ignore variations the selected assembly never draws, including unused rail choices.
     internal (Facade, Layout, Crown, Opening, int, int, Roof, float) Shape =>
         (Style, Layout, Crown, Opening, Storeys, Bays, Top, Jetty + Step);
+
+    // A second choice within each local building tradition. Keep the layout seed and all
+    // subsequent draws for shop stock, roof, height and setbacks intact. See kathmandu-houses.md.
+    internal Elevation FrontAt(float width)
+    {
+        if (width < 4.6f || Storeys < 3) return Elevation.Original;
+        int pick = (Detail * 73 + 19) % 101;
+        if (Style == Facade.Lattice && Crown == Crown.Level && Top == Roof.Tile && pick < 44)
+            return Elevation.CarvedRow;
+        if (Style == Facade.Arcade && width >= 5.8f && pick < 55)
+            return Elevation.Paired;
+        if (Style == Facade.Shutters && Top != Roof.Tile && pick < 37 ||
+            Style == Facade.Ledge && Area == District.NewRoad && pick < 42)
+            return Elevation.TileBands;
+        if (Style is not (Facade.Plaster or Facade.Brickwork) || Top == Roof.Tile || Course < 2.8f)
+            return Elevation.Original;
+
+        // Only build deep reveals where the slab already projects and stays clear of the wires.
+        if (width >= 5.4f && Step == 0 && Jetty <= .15f &&
+            Layout is Layout.HalfBay or Layout.TwinBays or Layout.Round or Layout.Balconies)
+        {
+            if (Storeys >= 4 && Area is (District.Thamel or District.Lazimpat or District.Baneshwor) && pick < 51)
+                return Elevation.Hotel;
+            if (pick < 65) return Elevation.Veranda;
+        }
+        if (Layout is Layout.Flush or Layout.Boxed && Step == 0 && pick < 64 &&
+            Area is not (District.Basantapur or District.Indra or District.Patan or District.Asan))
+            return Elevation.StairScreen;
+        return Elevation.Original;
+    }
+
+    // Leave one side for a stack of smaller rooms. The rail and both its supporting
+    // piers are inside this span. Keep the other end clear of the neighbouring house.
+    internal (float Left, float Right) BalconySpan(float width)
+    {
+        float edge = width / 2 - .22f;
+        float span = Math.Clamp(width * (.54f + .045f * (Detail / 11 % 4)), 2.6f, width - 2.05f);
+        return Detail % 2 == 0 ? (-edge, -edge + span) : (edge - span, edge);
+    }
 
     internal static District At(float x, float z)
     {

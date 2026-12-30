@@ -93,4 +93,51 @@ public class ExpeditionHandlingTests
         float entering = ExpeditionHandling.RearGrip(loose, 5, .08f);
         Assert.True(slide < entering && entering < loose);
     }
+
+    [Theory]
+    [InlineData(2f)]
+    [InlineData(8f)]
+    [InlineData(14f)]
+    [InlineData(22f)]
+    public void CrossingCentreUsesTheRemainingTimeAtTheNewTurnRate(float speed)
+    {
+        // Same correction, sampled as a single tick or split exactly at neutral.
+        foreach (int hz in new[] { 30, 60, 120 })
+        foreach (int direction in new[] { -1, 1 })
+        {
+            float dt = 1f / hz;
+            float start = direction * .4f;
+            float halfUnwind = start - ExpeditionHandling.Steer(start, 0, speed, dt / 2);
+            float across = ExpeditionHandling.Steer(halfUnwind, -direction, speed, dt);
+            float fromCentre = ExpeditionHandling.Steer(0, -direction, speed, dt / 2);
+            Assert.Equal(fromCentre, across, 5);
+            Assert.Equal(0f, ExpeditionHandling.Steer(halfUnwind, 0, speed, dt));
+        }
+    }
+
+    [Theory]
+    [InlineData(30)]
+    [InlineData(60)]
+    [InlineData(120)]
+    public void LooseRearTyresBuildBreakawayIndependentlyAndReleaseImmediately(int hz)
+    {
+        float dt = 1f / hz;
+        const float dry = ExpeditionHandling.OffRoadGrip, wet = dry - .20f;
+        var left = new ExpeditionHandling.RearSlip();
+        var right = new ExpeditionHandling.RearSlip();
+        float first = left.Apply(wet, true, 14, .2f, dt);
+        Assert.Equal(wet * (1 - .13f * 6 * dt), first, 5);
+        for (int i = 1; i < hz / 6; i++) left.Apply(wet, true, 14, .2f, dt);
+        Assert.Equal(wet * .87f, left.Apply(wet, true, 14, .2f, dt), 5);
+        Assert.Equal(first, right.Apply(wet, true, 14, -.2f, dt));
+
+        // Same numerical grip on a paved contact must never imply loose ground.
+        Assert.Equal(dry, left.Apply(dry, false, 14, .2f, dt));
+        Assert.Equal(first, left.Apply(wet, true, 14, .2f, dt));
+        Assert.Equal(wet, left.Apply(wet, true, -6, .2f, dt));
+        Assert.Equal(first, left.Apply(wet, true, 14, .2f, dt));
+        Assert.Equal(wet, left.Apply(wet, true, 14, 0, dt));
+        Assert.Equal(first, left.Apply(wet, true, 14, .2f, dt));
+        Assert.Equal(wet, left.Apply(wet, false, 14, .2f, dt));
+    }
 }

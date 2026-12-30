@@ -25,7 +25,8 @@ public sealed record DebriefFacts(
     Kit Kit,
     string? Sherpa = null,
     IReadOnlyList<Injury>? Injuries = null,
-    ColdView? Cold = null);
+    ColdView? Cold = null,
+    double? LethalLanding = null);
 
 /// <summary>A line of the debrief: what it counts (its name in content/debrief.json, which the
 /// screen draws a glyph for), its label and its value in words, and how it went; its value short, a
@@ -182,6 +183,12 @@ public sealed class ClimbDebrief(Texts texts, double sunFrom)
             if (cold?.Froze == true)
             {
                 return Said("died.cold", Tone.Bad);
+            }
+            if (facts.LethalLanding is { } lethal
+                && facts.Falls.LastOrDefault() is { Held: true, Impact: { } impact } fatalFall
+                && impact >= lethal)
+            {
+                return Said("died.fall-held", Tone.Bad, ("drop", Round(fatalFall.Drop)));
             }
             Fall? worst = null;
             foreach (var fall in unroped)

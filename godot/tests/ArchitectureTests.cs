@@ -69,4 +69,61 @@ public class ArchitectureTests
             for (int i = 0; i < 300; i++)
                 Assert.DoesNotContain(CityArchitecture.Plan(district, i * 11, -i * 5, 8).Style, new[] { Facade.Villa, Facade.Curtain, Facade.Ledge });
     }
+
+    [Theory]
+    [InlineData("Basantapur", "CarvedRow")]
+    [InlineData("Asan", "CarvedRow")]
+    [InlineData("NewRoad", "Paired")]
+    [InlineData("NewRoad", "TileBands")]
+    [InlineData("Thamel", "Hotel")]
+    [InlineData("Boudha", "Veranda")]
+    [InlineData("Baneshwor", "StairScreen")]
+    [InlineData("Residential", "Veranda")]
+    [InlineData("Residential", "StairScreen")]
+    public void StreetsMixNewElevationsWithTheExistingHouses(string name, string expected)
+    {
+        var district = Enum.Parse<District>(name);
+        var rows = Enumerable.Range(0, 1000)
+            .Select(i => CityArchitecture.Plan(district, i * 13 - 700, i * 7 - 300, 8).FrontAt(8))
+            .ToArray();
+        Assert.InRange(rows.Count(a => a == Enum.Parse<Elevation>(expected)), 20, 500);
+        Assert.True(rows.Count(a => a == Elevation.Original) >= 250);
+    }
+
+    [Fact]
+    public void FrontsFitTheActualPlotAndKeepStructuralConstraints()
+    {
+        var seen = new HashSet<Elevation>();
+        foreach (District area in Enum.GetValues<District>())
+            for (int i = 0; i < 700; i++)
+            {
+                float width = 3.2f + i % 23 * .45f;
+                var lot = CityArchitecture.Plan(area, i * 19, i * 31, width);
+                var front = lot.FrontAt(width);
+                seen.Add(front);
+                Assert.Equal(front, CityArchitecture.Plan(area, i * 19, i * 31, width).FrontAt(width));
+                Assert.Equal(Elevation.Original, lot.FrontAt(3.5f));
+                if (front == Elevation.CarvedRow)
+                {
+                    Assert.Equal(Facade.Lattice, lot.Style);
+                    Assert.Equal(Roof.Tile, lot.Top);
+                    Assert.Equal(Crown.Level, lot.Crown);
+                }
+                if (front is Elevation.Hotel or Elevation.Veranda)
+                {
+                    Assert.True(lot.Layout is Layout.HalfBay or Layout.TwinBays or Layout.Round or Layout.Balconies);
+                    Assert.InRange(lot.Jetty, 0, .15f);
+                    Assert.Equal(0f, lot.Step);
+                    var (a, b) = lot.BalconySpan(width);
+                    Assert.InRange(a, -width / 2 + .15f, width / 2 - .15f);
+                    Assert.InRange(b, a + 2.5f, width / 2 - .15f);
+                    Assert.True(a + width / 2 >= 1.65f || width / 2 - b >= 1.65f);
+                }
+                if (front == Elevation.Hotel)
+                    Assert.True(area is District.Thamel or District.Lazimpat or District.Baneshwor);
+                if (front == Elevation.Paired)
+                    Assert.Equal(Facade.Arcade, lot.Style);
+            }
+        Assert.Equal(Enum.GetValues<Elevation>().Length, seen.Count);
+    }
 }

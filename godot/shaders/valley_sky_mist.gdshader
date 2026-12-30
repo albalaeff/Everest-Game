@@ -53,7 +53,10 @@ void fragment() {
             if (steam > 0.001) {
                 vec2 plume = uv * 2.0 + vec2(fine * 0.12, height * 0.12 - TIME * 0.043);
                 float vapour = textureLod(cloud_noise, plume, 0.0).r;
-                layer += steam * 0.015 * smoothstep(0.52, 0.84, vapour) * exp(-height * 2.0);
+                // Vapour rises from the lowest visible part of this segment.
+                // Its midpoint can be knee-high even when the ray ends on wet stone.
+                float low = max(0.0, height - 0.5 * abs(ray.y) * (finish - start));
+                layer += steam * 0.015 * smoothstep(0.52, 0.84, vapour) * exp(-low * 2.0);
             }
             float amount = min(0.13, layer * (finish - start) * (1.0 - smoothstep(0.0, 1.52, height)));
             veil += amount * (1.0 - veil);

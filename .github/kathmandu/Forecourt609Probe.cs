@@ -23,6 +23,14 @@ internal sealed partial class StreetLife
     internal bool Interaction609 => _facing609 >= 15 && _released609 && _braking609 == _dwell609 &&
         _signals609 >= 2 && _creep609 < .01f && _wait609 < 5.62;
 
+    // Detect a real loss of the active target before even the shortest scheduled look can end.
+    private Vector3? _breakAt609;
+    private bool _rearmed609;
+    internal bool Watching609 => _taxiWindow.HasValue;
+    internal bool Interrupted609 => _breakAt609.HasValue && !_rearmed609 && _safe609 && _rank609;
+    internal bool WalkedOn609 => _breakAt609 is { } at && _curbWalker is { } p &&
+        p.Body.Visible && p.Body.GlobalPosition.Z < at.Z - .70f && p.Going.Length() > .2f;
+
     internal int Samples609 { get; private set; }
     internal int Phase609 => _rankTaxi?.Get("_phase").AsInt32() ?? -1;
     internal ulong Id609 => _rankTaxi?.GetInstanceId() ?? 0;
@@ -65,7 +73,6 @@ internal sealed partial class StreetLife
     // Read once after the normal pedestrian, vehicle and lighting steps. No extra simulation tick.
     private void ObserveForecourt(Vector3 viewer)
     {
-        if (OS.GetEnvironment("EVEREST_FORECOURT_OBSERVE") != "reload") return;
         Samples609++;
         if (_rankTaxi is not { } taxi || _curbWalker is not { } w)
         {
@@ -102,7 +109,17 @@ internal sealed partial class StreetLife
         }
         if (phase == 3 && _facing609 > 0 && _taxiWindow == null && w.Going.Length() > .2f) _released609 = true;
         double look = taxi.Get("_look").AsDouble();
-        if (phase == 2 && _taxiWindow != null) _look609++;
+        if (phase == 2 && Watching609)
+        {
+            _look609++;
+            if (_breakAt609.HasValue) _rearmed609 = true;
+        }
+        else if (phase == 2 && _look609 is > 0 and < 60 && !_breakAt609.HasValue &&
+            w.Body.Visible && w.Back && viewer.DistanceTo(w.Body.GlobalPosition) < 2.5f)
+        {
+            _breakAt609 = w.Body.GlobalPosition;
+            GD.Print($"KTM609 INTERRUPT gap={viewer.DistanceTo(w.Body.GlobalPosition):F3} lookTicks={_look609} walker={_breakAt609}");
+        }
         if (_lastWheels609 is { } prior && (phase is 1 or 3))
             _turn609 += visual.Wheels.Select((wheel, i) => wheel.Basis.Y.AngleTo(prior[i].Y)).Min();
         _lastWheels609 = visual.Wheels.Select(wheel => wheel.Basis).ToArray();
@@ -281,6 +298,27 @@ public partial class City
             finally { KeyEvent(Key.Space, false); }
         }
 
+        async Task InterruptGlance()
+        {
+            // Walk through the cleared lane. Stay outside the passenger's path until they look.
+            Mark(ForecourtStage.TaxiWait);
+            await Walk(Key.W, p => p.X <= 660.55f);
+            Look(0);
+            await Tick();
+            await Walk(Key.W, p => p.Z <= 148.50f);
+            await Until(() => _life.Watching609, 1300, "curb glance started");
+            await View("before-approach");
+            await Walk(Key.W, p => p.Z <= 146.50f, 120);
+            Need(_life.Interrupted609, "no early release in player range", ForecourtFailure.Alignment);
+            await View("near-passenger");
+            await Walk(Key.S, p => p.Z >= 148.45f, 120);
+            await Until(() => _life.Phase609 == 3 && _life.WalkedOn609, 210, "passenger walked on");
+            Ground();
+            Need(_life.Id609 == id && _life.Interrupted609 && !_life.Watching609,
+                "passenger reacquired the cab or contact occurred", ForecourtFailure.Alignment);
+            await View("after-approach");
+        }
+
         async Task ReturnAndDrive()
         {
             Mark(ForecourtStage.Return);
@@ -288,6 +326,7 @@ public partial class City
             await Tick();
             Ground();
             Need(Math.Abs(Mathf.AngleDifference(_yaw, Mathf.Pi / 2)) < .025f, "west view missing");
+            await Walk(Key.D, p => p.Z <= 150);
             await Walk(Key.W, p => p.X <= 654.45f);
             await Walk(Key.S, p => p.X >= 662);
             await Walk(Key.W, p => p.X <= 651.38f);
@@ -392,6 +431,7 @@ public partial class City
                 Need(Everest.Core.Kathmandu.Arrival.Load(SaveFolder).Cleared,
                     "clearance missing after rereading the disposable save", ForecourtFailure.Save);
                 Mark(ForecourtStage.Saved);
+                await InterruptGlance();
                 GD.Print("KTM609 COMPLETE fresh");
                 exit = 0;
                 return;
@@ -404,11 +444,12 @@ public partial class City
                     "reload save missing", ForecourtFailure.Save);
                 Mark(ForecourtStage.Reload);
             }
-            // The pillar is west of the passenger. Keep both the walker and cab ahead of us.
+            // From the exit centre the pillar obscures the cab. Step south to see the bend.
             await Walk(Key.W, p => p.X <= 661.25f);
             Need(Mathf.Abs(_feet.Position.Z - 150) < .18f, "left the lane", ForecourtFailure.Move);
+            await Walk(Key.A, p => p.Z >= 152.80f);
             Mark(ForecourtStage.TaxiWait);
-            Look(.71f);
+            Look(.62f);
             var standing = _feet.Position;
             int previous = -1, frames = 0;
             bool resumed = false;
@@ -452,7 +493,7 @@ public partial class City
         }
         finally
         {
-            if (visit == "reload" && _life is not null) GD.Print($"KTM609 FINAL {_life.Result609()}");
+            if (_life is not null) GD.Print($"KTM609 {visit} FINAL {_life.Result609()}");
             foreach (var k in keys) KeyEvent(k, false);
             Input.MouseMode = Input.MouseModeEnum.Visible;
             tree.Quit(exit);

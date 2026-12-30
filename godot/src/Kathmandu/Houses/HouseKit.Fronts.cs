@@ -10,6 +10,19 @@ internal sealed partial class HouseKit
 {
     private void Dress(int j)
     {
+        // A reduced top room has its own terrace, coping, rail and access.
+        if (!Attic(j))
+        {
+            switch (_elevation)
+            {
+                case Elevation.CarvedRow: TimberStorey(j); return;
+                case Elevation.Paired: PairedStorey(j); return;
+                case Elevation.TileBands: TiledStorey(j); return;
+                case Elevation.Hotel:
+                case Elevation.Veranda: BalconyStorey(j); return;
+                case Elevation.StairScreen: ScreenedStorey(j); return;
+            }
+        }
         switch (_plan.Style)
         {
             case Facade.Lattice: NewarStorey(j); break;
@@ -356,11 +369,14 @@ internal sealed partial class HouseKit
         for (int i = 0; i <= n; i++)
             Put(Part.Pilaster, side, Math.Clamp(-half + w * i / n, -half + .2f, half - .2f), s.Y + s.High / 2 + .03f, 0, .38f, s.High - .2f, 1, _trim, _trim);
         Put(Part.Belt, side, 0, s.Y, 0, w, 1, 1, _trim, _trim);
-        if (j == 0)
-        {
-            Block(side, Tuck - half, half - Tuck, s.Y - .16f, s.Y - .02f, -.2f, .5f, _trim, Skin.Plaster);
-            Railing(side.Shift(0, s.Y - .02f, 0), -half + .05f, half - .05f, .42f, Part.Balusters, _trim, true, .52f);
-        }
+        if (j == 0) RanaBalustrade(s, side);
+    }
+
+    private void RanaBalustrade(in Storey s, in Side side)
+    {
+        float half = s.Wide / 2;
+        Block(side, Tuck - half, half - Tuck, s.Y - .16f, s.Y - .02f, -.2f, .5f, _trim, Skin.Plaster);
+        Railing(side.Shift(0, s.Y - .02f, 0), -half + .05f, half - .05f, .42f, Part.Balusters, _trim, true, .52f);
     }
 
     // Lime-washed town houses: shutters, thin string courses, a timber balcony on brackets.
@@ -419,6 +435,13 @@ internal sealed partial class HouseKit
                 i => j == 0 ? new(s.Y + .8f, .8f, Part.Lattice) : new(s.Y + .7f, 1.15f, Part.Lattice));
             Wall(side, -half, half, Foot(j), s.Top, _wall, _skin, holes, 1.9f);
         }
+        NewarBand(j, s, side);
+    }
+
+    private void NewarBand(int j, in Storey s, in Side side)
+    {
+        float half = s.Wide / 2;
+        var wood = _frame;
         if (j == 0)
         {
             Block(side, Tuck - half, half - Tuck, s.Y - .16f, s.Y + .06f, -.2f, .16f, wood, Skin.Carved);

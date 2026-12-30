@@ -1,0 +1,10 @@
+[gd_resource type="ShaderMaterial" load_steps=4 format=3]
+
+[ext_resource type="Shader" path="res://shaders/traveller_canvas.gdshader" id="1_canvas"]
+[ext_resource type="Texture2D" path="res://climbers/traveller/canvas.jpg" id="2_dye"]
+[ext_resource type="Texture2D" path="res://climbers/city/m001_body_normal.jpg" id="3_crease"]
+
+[resource]
+shader = ExtResource("1_canvas")
+shader_parameter/canvas = ExtResource("2_dye")
+shader_parameter/relief = ExtResource("3_crease")

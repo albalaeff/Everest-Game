@@ -60,6 +60,9 @@ public sealed partial class Walker : Node3D
     /// <summary>Whether the eyes go where the climb has the player, and look where it looks.</summary>
     private bool Climbing => _climb.Running && !Still;
 
+    // The posed carry eye survives Walker’s later orientation update in the same frame.
+    internal Vector3? CarriedEye { get; set; }
+
     public void Build(Route route, PrintMap prints, Climb climb, DrawnGround ground, Daylight daylight)
     {
         _route = route;
@@ -226,6 +229,10 @@ public sealed partial class Walker : Node3D
         {
             // Up a ladder on a wall: the eyes stand off it, a little lower than walking.
             eye += new Vector3((float)Math.Sin(heading), -0.25f, (float)Math.Cos(heading)) * 0.45f;
+        }
+        if (Climbing && CarriedEye is { } carriedEye)
+        {
+            eye = carriedEye;
         }
         var (pitch, yaw) = Climbing ? (_climb.Look.Pitch, _climb.Look.Yaw) : (Pitch, heading + Yaw);
         Camera.GlobalTransform = new Transform3D(Basis.FromEuler(new Vector3((float)pitch, (float)yaw, 0), EulerOrder.Yxz), eye);

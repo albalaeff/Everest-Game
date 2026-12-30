@@ -99,7 +99,7 @@ jobs:
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
 
       - name: Observe actual fresh visit and saved clearance reload
-        timeout-minutes: 68
+        timeout-minutes: 80
         run: |
           Add-Type -AssemblyName System.Windows.Forms
           $desktop=[System.Windows.Forms.SystemInformation]::VirtualScreen
@@ -124,7 +124,8 @@ jobs:
             $proc=Start-Process -FilePath $env:GODOT -ArgumentList $options -WorkingDirectory $PWD.Path -NoNewWindow -RedirectStandardOutput $log -RedirectStandardError $err -PassThru
             # The full reload reached the open trunk at ~2,880 physics ticks in 24 min
             # on D3D12 software rendering. Loading, boarding and both drives still follow.
-            $minutes = if ($visit -eq 'fresh') { 15 } else { 50 }
+            # The fresh visit now walks beyond passport control through the interrupted stop.
+            $minutes = if ($visit -eq 'fresh') { 27 } else { 50 }
             $elapsed = [Diagnostics.Stopwatch]::StartNew()
             $timeout = !$proc.WaitForExit($minutes * 60000)
             if ($timeout -and !$proc.HasExited) { $proc.Kill($true) }
@@ -140,7 +141,7 @@ jobs:
             Write-Host "KTM609 $visit child=$($proc.ExitCode) exited=$exited timeout=$timeout cursorFree=$cursorFree residue=$residue engineErrors=$errors"
             if ($timeout -or !$exited -or $proc.ExitCode -ne 0 -or !$cursorFree -or $residue -or $errors -or $trace -cnotcontains "KTM609 COMPLETE $visit") { throw "Incomplete $visit. See trace above." }
           }
-          "Saved clearance, taxi service, pause, luggage, forward and reverse, 60 Hz physics, fixed 10 fps Windows render at $env:GITHUB_SHA" >> $env:GITHUB_STEP_SUMMARY
+          "Saved clearance, interrupted glance, taxi service, pause, luggage, forward and reverse, 60 Hz physics, fixed 10 fps Windows render at $env:GITHUB_SHA" >> $env:GITHUB_STEP_SUMMARY
 
       # Only authored in-game telemetry and a visible game viewport, never profile/saves.
       - uses: actions/upload-artifact@v7

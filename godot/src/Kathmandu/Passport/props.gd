@@ -15,15 +15,75 @@ var progress: MeshInstance3D
 var status: Label3D
 var light: OmniLight3D
 
+# The desk pose keeps the hips stationary. At the lower belt edge the
+# traveller's right thigh reaches (105, 137) mm in the horizontal plane.
+# Follow that fuller section all the way round, including between rivets.
+static func waist(a: float, y: float, offset := 0.0) -> Vector3:
+	return Vector3(.010+(.148+offset)*cos(a),y,.002+(.183+offset)*sin(a))
+
+static func panel(strip: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3, dye: Color) -> void:
+	strip.set_color(dye)
+	for p in [a,b,c,a,c,d]:
+		strip.add_vertex(p)
+
+# The two tabs have different reaches. Each wraps down over the actual belt
+# before turning out to join the back panel, behind the passport slot.
+func hanger(strip: SurfaceTool, bag: Node3D, angle: float, x: float) -> void:
+	var left = angle+.072
+	var right = angle-.072
+	var rows = []
+	for y in [.943,.918]:
+		rows.append([waist(left,y,.004),waist(right,y,.004),
+			waist(right,y,-.001),waist(left,y,-.001)])
+	var end = Pair.Traveler.BAG_CENTER+Vector3(x,-.025,-.022)
+	rows.append([end+Vector3(-.012,0,0),end+Vector3(.012,0,0),
+		end+Vector3(.012,0,-.005),end+Vector3(-.012,0,-.005)])
+	for i in 2:
+		var top = rows[i]
+		var bottom = rows[i+1]
+		for j in 4:
+			var k = (j+1)%4
+			panel(strip,top[j],top[k],bottom[k],bottom[j],Color("81462b") if j == 0 else Color("432516"))
+	panel(strip,rows[0][3],rows[0][2],rows[0][1],rows[0][0],Color("965632"))
+	oval(bag,waist(angle,.933,.004),Vector3(.009,.009,.008),"c59c5e")
+
+func belt(bag: Node3D) -> void:
+	var strip := SurfaceTool.new()
+	strip.begin(Mesh.PRIMITIVE_TRIANGLES)
+	# Height and inset of the burnished edges, from the lining out and back.
+	var profile = [Vector2(.914,-.014),Vector2(.914,-.002),Vector2(.916,0),
+		Vector2(.946,0),Vector2(.948,-.002),Vector2(.948,-.014)]
+	var dyes = [Color("392016"),Color("442316"),Color("5e3422"),Color("8c5030"),Color("4b2a1e")]
+	var step_angle = TAU/144
+	for i in 144:
+		var a = step_angle*i
+		var b = step_angle*(i+1)
+		for j in dyes.size():
+			var p = profile[j]
+			var q = profile[j+1]
+			panel(strip,waist(a,p.x,p.y),waist(b,p.x,p.y),waist(b,q.x,q.y),waist(a,q.x,q.y),dyes[j])
+		for y in [.919,.943]:
+			var stop = a+step_angle*.62
+			panel(strip,waist(a,y,.0004),waist(stop,y,.0004),
+				waist(stop,y+.0009,.0004),waist(a,y+.0009,.0004),Color("bb8651"))
+	hanger(strip,bag,1.40,-.068)
+	hanger(strip,bag,.88,.031)
+	var hide := StandardMaterial3D.new()
+	hide.vertex_color_use_as_albedo = true
+	hide.vertex_color_is_srgb = true
+	hide.roughness = .61
+	strip.set_material(hide)
+	strip.generate_normals()
+	strip.index()
+	var band := MeshInstance3D.new()
+	band.mesh = strip.commit()
+	bag.add_child(band)
+
 func pouch(stage: Node3D) -> void:
 	var bag = Node3D.new()
 	stage.add_child(bag)
 	bag.transform = Pair.OPPOSITE
-	for i in 48:
-		var a = TAU*(i+.5)/48
-		var point = Vector3(.01+.136*cos(a),.933,.002+.174*sin(a))
-		var strap = box(bag,point,Vector3(.026,.036,.007),"512b21")
-		strap.rotation.y = atan2(-.174*cos(a),-.136*sin(a))
+	belt(bag)
 	var pocket = Node3D.new()
 	bag.add_child(pocket)
 	pocket.position = Pair.Traveler.BAG_CENTER
@@ -35,8 +95,6 @@ func pouch(stage: Node3D) -> void:
 		box(pocket,Vector3(x,-.03165,-.0065),Vector3(.006,.0633,.025),"532d21")
 	box(pocket,Vector3(0,-.0663,-.00825),Vector3(.172,.006,.0335),"532d21")
 	for x in [-.068,.031]:
-		var tab = box(pocket,Vector3(x,.009,-.041),Vector3(.024,.103,.007),"592e1d")
-		tab.rotation.x = -.26
 		oval(pocket,Vector3(x,-.017,.0085),Vector3(.008,.008,.0038),"c59c5e")
 	for i in 22:
 		box(pocket,Vector3(-.074+i*.007,-.054,.00869),Vector3(.004,.00085,.00031),"c09966")

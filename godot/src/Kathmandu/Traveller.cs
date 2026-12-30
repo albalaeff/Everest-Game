@@ -32,6 +32,8 @@ internal sealed partial class Traveller
     private sealed class Limb(Skeleton3D rig, string prefix, int side)
     {
         internal readonly int Side = side;
+        internal readonly int UpperLid = rig.FindBone(prefix.TrimEnd() + "EyeBlinkTop"),
+            LowerLid = rig.FindBone(prefix.TrimEnd() + "EyeBlinkBottom");
         internal readonly int Hip = rig.FindBone(prefix + "Thigh"), Knee = rig.FindBone(prefix + "Calf"),
             Foot = rig.FindBone(prefix + "Foot"), Collar = rig.FindBone(prefix + "Clavicle"),
             Arm = rig.FindBone(prefix + "UpperArm"), Elbow = rig.FindBone(prefix + "Forearm"),
@@ -75,17 +77,11 @@ internal sealed partial class Traveller
         mesh.GetParent().AddChild(shadow);
         shadow.Skeleton = mesh.Skeleton;
         mesh.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
-        // Surface zero alone carries the waxed canvas and trousers. Bind its
-        // imported maps on this instance, keeping the face, hands and caster.
-        if (mesh.GetActiveMaterial(0) is BaseMaterial3D { AlbedoTexture: { } dye, NormalTexture: { } relief } source)
-        {
-            var cloth = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/traveller_canvas.gdshader") };
-            cloth.SetShaderParameter("canvas", dye);
-            cloth.SetShaderParameter("relief", relief);
-            cloth.SetShaderParameter("depth", source.NormalScale);
-            cloth.SetShaderParameter("dry", source.Roughness);
-            mesh.SetSurfaceOverrideMaterial(0, cloth);
-        }
+        // Keep the moving hem in register with its shadow. Only the displayed
+        // face ever cuts away. The caster retains the complete original head.
+        mesh.SetSurfaceOverrideMaterial(0, _canvas);
+        shadow.SetSurfaceOverrideMaterial(0, _canvas);
+        _portrait.SetShaderParameter("pores", Asan.Complexion.Pores());
         mesh.SetSurfaceOverrideMaterial(FaceSurface, _hiddenFace = new StandardMaterial3D
         {
             Transparency = BaseMaterial3D.TransparencyEnum.AlphaScissor,
@@ -131,6 +127,7 @@ internal sealed partial class Traveller
 
     internal float Step(CharacterBody3D feet, Vector3 travel, float yaw, float dt, bool outside = false)
     {
+        _travelSpeed = new(travel.X / dt, travel.Z / dt);
         float speed = travel.Length() / dt;
         _run = Mathf.MoveToward(_run, Mathf.SmoothStep(2.6f, 5.55f, speed), dt * 6);
         float advance = travel.Length() * Mathf.Tau / (Mathf.Lerp(1.55f, 2.45f, _run) * Short);
@@ -181,7 +178,7 @@ internal sealed partial class Traveller
         if (!_walking)
         {
             (_walking, _root.Visible) = (true, !Away);
-            _skin.SetInstanceShaderParameter("in_cabin", 0f);
+            FreeClothing();
             _model.Basis = new Basis(Vector3.Up, Mathf.Pi);
             _model.Position = Vector3.Zero;
             _space = _bind;
@@ -346,13 +343,14 @@ internal sealed partial class Traveller
             if (hold.Weight < .01f) Narrow(limb);
             Yield(limb, dt, hold.Brush);
         }
+        Drape(dt, cue);
         for (int i = 0; i < 2; i++)
             (Legs[i * 3], Legs[i * 3 + 1], Legs[i * 3 + 2]) = (_root.Transform * Pose(_sides[i].Hip).Origin, _root.Transform * Pose(_sides[i].Knee).Origin, _root.Transform * Pose(_sides[i].Foot).Origin);
     }
 
     internal void Drive(ExpeditionCar car)
     {
-        if (_walking) _skin.SetInstanceShaderParameter("in_cabin", 1f);
+        SeatClothing(1);
         _walking = false;
         _root.Visible = true;
         _run = _blend = 0;
@@ -373,6 +371,7 @@ internal sealed partial class Traveller
             Orient(limb.Collar, new Basis(Vector3.Up, side * .51f) * Pose(limb.Collar).Basis);
             Grip(limb, car.WheelPose, 1);
         }
+        Flex();
     }
 
     private void Grip(Limb limb, Transform3D wheel, float weight)
