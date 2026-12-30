@@ -3,7 +3,8 @@ render_mode cull_disabled, diffuse_burley, specular_schlick_ggx;
 #include "res://shaders/city_weather.gdshaderinc"
 
 uniform sampler2D canvas : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
-uniform sampler2D relief : hint_normal, filter_linear, repeat_disable;
+uniform sampler2D relief : hint_normal, filter_linear_mipmap_anisotropic, repeat_disable;
+#include "res://shaders/cloth_scan.gdshaderinc"
 uniform float in_cabin = 0.;
 // Fold and free edge of each strip, in world XZ. The shadow caster shares
 // this material. At the passport desk the visitor wears it at rest.
@@ -94,11 +95,6 @@ void fragment() {
     slope.x += front * .15 * close * (piping(607. - px.x, aa) - piping(px.x - 658., aa));
     colour *= 1. + close * (.09 * edge - .27 * under);
 
-    // Twill runs diagonally across the jeans. Canvas has two crossing yarns.
-    // Retire the relief before individual threads alias during a turn.
-    float weave = 1. - smoothstep(.38, 1.05, footprint);
-    vec2 yarn = sin(px * vec2(2.21, 2.53));
-    slope += .044 * weave * (1. - leather) * mix(yarn, vec2(sin(2.28 * (px.x + px.y))), denim);
     // The low-frequency creases on the original body map still belong to
     // the legs and sleeves. Keep the old shirt front out of the field jacket.
     slope += (texture(relief, UV).rg * 2. - 1.) * (.49 * denim + .26 * sleeve) * fine;
@@ -122,6 +118,20 @@ void fragment() {
     float pull = tape * band(px.y - 670., 18., aa);
     float teeth = tape * smoothstep(689., 695., px.y) * (.54 + .2 * fine * cos(1.31 * px.y));
     float metal = clamp((stud + pull + teeth) * close, 0., 1.);
+    // 540 pattern pixels cover about 0.7 m of jacket. Sample in the pattern
+    // so the grain bends with the sleeves. The metalwork stays untextured.
+    vec2 pattern = px * vec2(.00130, -.00130);
+    vec2 dx = dFdx(pattern), dy = dFdy(pattern);
+    if (close > 0.) {
+        // Same packed slopes and relative lightness as the climbers' cloth.
+        int layer = leather > .5 ? 3 : (denim > .5 ? 1 : 2);
+        vec3 scan = fabric_detail(pattern, layer, dx, dy);
+        float strength = (1. - metal) * close;
+        float light = clamp(scan.b, -.55, .55) * strength;
+        colour *= 1. + .64 * light;
+        slope += scan.xy * (.85 * strength);
+        rough -= .16 * light;
+    }
     rough = mix(rough, .33, metal);
     METALLIC = .73 * metal;
     colour *= 1. + .38 * metal;

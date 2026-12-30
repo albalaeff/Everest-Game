@@ -15,6 +15,9 @@ render_mode cull_disabled, depth_draw_opaque;
 #endif
 
 #include "res://shaders/tent.gdshaderinc"
+#ifndef TENT_PLAIN
+#include "res://shaders/cloth_scan.gdshaderinc"
+#endif
 
 // How much of the light on it passes through.
 uniform float through = 0.36;
@@ -58,9 +61,10 @@ void fragment() {
 #ifndef TENT_PLAIN
 	vec2 cloth = by_own ? v_own.xz + vec2(v_own.y * 0.7) : vec2(v_on.x, v_on.y * 1.7);
 	vec4 crease = texture(creases, cloth * 0.53 + 0.13);
-	float weave = tent_ripstop(cloth);
-	colour *= 1.0 - 0.07 * (1.0 - crease.b) - 0.05 * weave;
-	NORMAL_MAP = crease.rgb;
+	// The scan includes the reinforced grid. Do not draw another grid on top.
+	vec3 nylon = scanned_fabric(cloth, 0);
+	colour *= 0.988 - 0.07 * (1.0 - crease.b) + 0.55 * nylon.b;
+	NORMAL_MAP = vec3(clamp(crease.rg + nylon.xy * 0.32, vec2(0.01), vec2(0.99)), 1.0);
 	NORMAL_MAP_DEPTH = 0.55;
 #else
 	// The creases' and the weave's darkening, as it averages out from afar.

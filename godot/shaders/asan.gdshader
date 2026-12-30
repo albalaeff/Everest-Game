@@ -6,9 +6,9 @@ render_mode cull_disabled, diffuse_burley;
 // how open to the sky the piece is. UV is in metres. UV2 is the surface type and its pattern.
 uniform sampler2D grain : repeat_enable, filter_linear_mipmap;
 uniform sampler2D brick : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
-uniform sampler2D plaster : source_color, repeat_enable, filter_linear_mipmap;
-uniform sampler2D shutter : source_color, repeat_enable, filter_linear_mipmap;
-uniform sampler2D slate : source_color, repeat_enable, filter_linear_mipmap;
+uniform sampler2D plaster : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2D shutter : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2D slate : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D signs : source_color, filter_linear_mipmap_anisotropic;
 uniform float dusk = 0.0;
 uniform float rain = 0.0;
@@ -88,9 +88,10 @@ void fragment() {
     } else if (kind == 1.) { // Dachi brick, tint shifts each house
         vec3 b = texture(brick, vec2(uv.x, uv.y) / 1.72).rgb;
         base = b * (.35 + tint * 1.9);
-        relief = dot(b, vec3(.4)) * .02;
+        float fired = smoothstep(.048, .175, b.r - b.g);
+        relief = .0035 * fired + .003 * b.r;
         base *= .72 + .45 * wide.g + .16 * mid.r;
-        rough = .88;
+        rough = .92 - .08 * fired + .22 * (.32 - b.r);
     } else if (kind == 2.) { // Lime or cement plaster, stained under every ledge
         vec3 lime = texture(plaster, uv / 3.4).rgb;
         base *= .5 + .95 * lime.g;
@@ -100,7 +101,7 @@ void fragment() {
         float flake = smoothstep(.70, .74, wide.b * .5 + mid.g * .5);
         base = mix(base, texture(brick, uv / 1.72).rgb * .62, flake * .85);
         relief = .006 * lime.g - .006 * flake;
-        rough = .92;
+        rough = .92 - .18 * (lime.g - .38) - .06 * flake;
     } else if (kind == 3.) { // Stone
         vec3 s = texture(slate, uv / 2.1).rgb;
         base *= .45 + 1.3 * s;
@@ -266,8 +267,12 @@ void fragment() {
         rough = .12;
         glow = vec3(1., .55, .22) * dusk * .5 * step(.5, hash(floor(world.xz * .4) + floor(world.y * .4)));
     } else if (kind == 12.) { // Rolled steel shutter
-        base = (tint * 1.9 + .1) * texture(shutter, uv / 2.1).rgb;
-        rough = .5;
+        vec2 roll = uv / vec2(2.1, 32. * .085);
+        vec3 enamel = texture(shutter, roll).rgb;
+        float rib = -cos(roll.y * 32. * TAU) * (1. - smoothstep(.02, .06, aa));
+        base = (tint * 1.9 + .1) * enamel;
+        relief = .0038 * rib + .002 * enamel.g;
+        rough = .54 - .24 * (enamel.g - .3) - .055 * rib;
     } else if (kind == 13.) { // Painted boards and price cards
         base = texture(signs, UV).rgb * tint;
         base *= .82 + .3 * wide.g;

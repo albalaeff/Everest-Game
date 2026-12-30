@@ -44,6 +44,8 @@ internal sealed class StreetMesh
         _surface.SetShaderParameter("facade_range", (float)range);
         _surface.SetShaderParameter("grain", Grain = Noise());
         _surface.SetShaderParameter("signs", Signs);
+        _surface.SetShaderParameter("fabric_scan", GD.Load<TextureLayered>("res://climbers/cloth/cloth.jpg"));
+        _surface.SetShaderParameter("stone_cut", GD.Load<Texture2D>("res://textures/rock_albedo.jpg"));
         _surface.SetShaderParameter("joinery", GD.Load<Texture2D>("res://textures/kt_joinery.svg"));
         _surface.SetShaderParameter("brick", GD.Load<Texture2D>("res://textures/kt_brick.jpg"));
         _surface.SetShaderParameter("asphalt", GD.Load<Texture2D>("res://textures/kt_asphalt.jpg"));

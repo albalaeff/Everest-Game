@@ -8,6 +8,7 @@ shader_type spatial;
 render_mode cull_disabled, depth_draw_opaque, shadows_disabled;
 
 #include "res://shaders/tent.gdshaderinc"
+#include "res://shaders/cloth_scan.gdshaderinc"
 
 // How much of the light on it passes through it, and through the fly over it.
 uniform float through = 0.42;
@@ -38,9 +39,9 @@ void vertex() {
 void fragment() {
 	vec2 cloth = vec2(v_on.x, v_on.y * 1.7);
 	vec4 crease = texture(creases, cloth * 0.53 + 0.13);
-	float weave = tent_ripstop(cloth);
+	vec3 nylon = scanned_fabric(cloth, 0);
 	vec3 colour = tent_linear(COLOR.rgb);
-	colour *= 1.0 - 0.07 * (1.0 - crease.b) - 0.03 * weave;
+	colour *= 0.993 - 0.07 * (1.0 - crease.b) + 0.38 * nylon.b;
 	// The bathtub floor's grey up its walls, its edge clean however near the eye.
 	colour = mix(tub.rgb, colour, smoothstep(tub.w - 0.006, tub.w + 0.006, v_own.y));
 	// The poles over it, their shadows through the fly sharp however near the eye.
@@ -48,7 +49,7 @@ void fragment() {
 	colour *= 1.0 - poles_on.z * pole;
 	ALBEDO = colour;
 	// An inner tent hangs smooth from its clips: its creases are a fly's, softly.
-	NORMAL_MAP = crease.rgb;
+	NORMAL_MAP = vec3(clamp(crease.rg + nylon.xy * 0.28, vec2(0.01), vec2(0.99)), 1.0);
 	NORMAL_MAP_DEPTH = 0.18;
 	ROUGHNESS = 0.8;
 	SPECULAR = 0.2;

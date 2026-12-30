@@ -41,6 +41,7 @@ internal sealed class HouseParts
         Surface = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/house.gdshader") };
         Surface.SetShaderParameter("facade_range", range);
         Surface.SetShaderParameter("grain", grain);
+        Surface.SetShaderParameter("fabric_scan", GD.Load<TextureLayered>("res://climbers/cloth/cloth.jpg"));
         Surface.SetShaderParameter("boards", GD.Load<Texture2D>("res://textures/city_signs.jpg"));
         Surface.SetShaderParameter("notices", GD.Load<Texture2D>("res://textures/boudha_signs.jpg"));
         Surface.SetShaderParameter("windows", GD.Load<Texture2D>("res://textures/shop_windows.jpg"));

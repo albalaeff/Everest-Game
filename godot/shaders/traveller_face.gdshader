@@ -3,7 +3,7 @@ render_mode cull_disabled, diffuse_burley, specular_schlick_ggx;
 
 // Approach's head, jaw fibres and moving eyes share one cutaway surface.
 uniform sampler2D pigment : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
-uniform sampler2D relief : hint_normal, filter_linear, repeat_disable;
+uniform sampler2D relief : hint_normal, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform sampler2D pores : hint_default_black, filter_linear_mipmap, repeat_enable;
 instance uniform float lid_close = 0.;
 

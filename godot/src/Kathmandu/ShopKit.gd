@@ -43,12 +43,18 @@ func _init(parent: Node3D, limit: float, near := NEAR) -> void:
     _shapes.assign([BoxMesh.new(), oval_mesh, drum])
     _shader = ShaderMaterial.new()
     _shader.shader = SURFACE
+    _shader.set_shader_parameter("fabric_scan", load("res://climbers/cloth/cloth.jpg"))
+    _shader.set_shader_parameter("lime_scan", load("res://textures/kt_plaster.jpg"))
+    _shader.set_shader_parameter("stone_colour", load("res://textures/rock_albedo.jpg"))
+    _shader.set_shader_parameter("stone_bump", load("res://textures/rock_normal.jpg"))
+    _shader.set_shader_parameter("stone_rough", load("res://textures/rock_rough.jpg"))
     _shader.set_shader_parameter("signs", load("res://textures/kt_signs.svg"))
 
 # The library of modelled goods, tools/goods. Its two materials are shared by every shop.
 static func _open_library() -> void:
     var solid := ShaderMaterial.new()
     solid.shader = load("res://shaders/shop_goods.gdshader")
+    solid.set_shader_parameter("fabric_scan", load("res://climbers/cloth/cloth.jpg"))
     solid.set_shader_parameter("prints", load("res://textures/shop_goods.jpg"))
     solid.set_shader_parameter("walls", load("res://textures/shop_walls.jpg"))
     var glass := ShaderMaterial.new()

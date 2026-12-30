@@ -10,6 +10,7 @@ public class SurfaceTextureTests
     [InlineData("textures/kt_plaster.jpg")]
     [InlineData("textures/kt_shutter.jpg")]
     [InlineData("climbers/city/m001_body_normal.jpg")]
+    [InlineData("climbers/city/m001_head_normal.jpg")]
     public void RecedingSurfacesKeepFullDetailAndHaveFilteredLevels(string image)
     {
         var settings = Repository.Text($"godot/{image}.import").Split('\n', StringSplitOptions.TrimEntries);
@@ -33,13 +34,13 @@ public class SurfaceTextureTests
     }
 
     [Fact]
-    public void InteriorMaterialsShareTheFourLayerFabricArray()
+    public void CityAndExpeditionMaterialsShareTheFourLayerFabricArray()
     {
         var settings = Repository.Text("godot/climbers/cloth/cloth.jpg.import");
         Assert.Contains("slices/vertical=4", settings);
         Assert.Contains("mipmaps/generate=true", settings);
-        foreach (var source in new[] { "ArrivalBay.cs", "ShopKit.gd" })
-            Assert.Contains("res://climbers/cloth/cloth.jpg", Repository.Text($"godot/src/Kathmandu/{source}"));
-        Assert.Contains("sampler2DArray fabric_scan", Repository.Text("godot/shaders/interior_surface.gdshaderinc"));
+        foreach (var source in new[] { "Kathmandu/ArrivalBay.cs", "Kathmandu/ShopKit.gd", "Camps/Camps.cs", "Camps/OwnTent.cs", "Kit/Kit.cs" })
+            Assert.Contains("res://climbers/cloth/cloth.jpg", Repository.Text($"godot/src/{source}"));
+        Assert.Contains("sampler2DArray fabric_scan", Repository.Text("godot/shaders/cloth_scan.gdshaderinc"));
     }
 }

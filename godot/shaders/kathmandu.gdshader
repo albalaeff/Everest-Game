@@ -2,11 +2,13 @@ shader_type spatial;
 render_mode cull_disabled, diffuse_burley;
 #include "res://shaders/city_weather.gdshaderinc"
 #include "res://shaders/shop_signs.gdshaderinc"
+#include "res://shaders/cloth_scan.gdshaderinc"
+uniform sampler2D stone_cut : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D grain : repeat_enable, filter_linear_mipmap;
 uniform sampler2D brick : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D asphalt : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
-uniform sampler2D plaster : source_color, repeat_enable, filter_linear_mipmap;
-uniform sampler2D shutter : source_color, repeat_enable, filter_linear_mipmap;
+uniform sampler2D plaster : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2D shutter : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D joinery : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
 uniform float dusk = 0.0;
 uniform float outage = 0.0;
@@ -60,6 +62,8 @@ void vertex() {
 float hash(vec2 p) { return fract(sin(dot(p,vec2(13.71,78.13))) * 1597.23); }
 void fragment() {
     vec2 uv = up > 0.6 ? world.xz : wall;
+    vec2 face_dx = dFdx(uv), face_dy = dFdy(uv);
+    float detail = 1. - smoothstep(.006, .036, max(length(face_dx), length(face_dy)));
     float grit = texture(grain,uv * 0.38).r;
     float patina = texture(grain,uv * 0.021).g;
     float cloud = texture(grain,uv * 0.003).b;
@@ -83,8 +87,11 @@ void fragment() {
         // Only the painted light portions of selected cases are translucent.
         EMISSION = paint * power * (fitting.x >= 40. ? 1.65 : .71) * smoothstep(.16,.71,max(paint.r,paint.g));
     } else if (kind == 1.0) {
-        paint = texture(brick,vec2(uv.x,-uv.y)/2.05).rgb*(0.33+paint*1.46);
-        relief = dot(paint, vec3(.32, .56, .12)) * .024;
+        vec3 fired = texture(brick, vec2(uv.x, -uv.y) / vec2(1.44, 1.64)).rgb;
+        paint = fired * (0.33 + paint * 1.46);
+        // Mortar is less saturated. Keep its depth independent of the wall tint.
+        float bond = smoothstep(.048, .175, fired.r - fired.g);
+        relief = .0038 * bond + .0028 * fired.r;
         wear *= 0.62+0.38*smoothstep(.04,.31,fract(wall.y/3.1));
     } else if (kind == 12.0) {
         // Unpaved ground. Between the built plots, dry winter grass takes over
@@ -106,7 +113,13 @@ void fragment() {
         float close = 1.0-smoothstep(0.24,0.9,length(fwidth(t)));
         wear *= mix(1.0,0.78 + 0.44*hash(floor(t)),close);
         paint = mix(paint, paint*0.34, edge * close * 0.72);
-        if (kind == 6.0) rough=0.36;
+        vec2 cut = uv / 2.1 + .53 * hash(floor(t));
+        vec3 stone = textureGrad(stone_cut, cut, face_dx / 2.1, face_dy / 2.1).rgb;
+        float grain_face = clamp(dot(stone, vec3(.3,.58,.12)) - .26, -.22, .33) * close;
+        float fired = kind == 6. ? .35 : 1.;
+        paint *= 1. + 1.22 * grain_face * fired;
+        relief = (.003 + .004 * grain_face * fired - .0027 * edge) * close;
+        rough = (kind == 6. ? .36 : .79) + .14 * edge * close - .31 * grain_face;
     } else if (kind == 2.0 || kind == 14.) {
         vec3 ray = reflect(-VIEW,NORMAL);
         float horizon = (INV_VIEW_MATRIX * vec4(ray,0.)).y;
@@ -125,6 +138,8 @@ void fragment() {
         }
     } else if (kind == 3.0 || kind == 11.0) {
         paint = mix(paint,texture(asphalt,uv/3.5).rgb,0.8);
+        relief = .006 * sqrt(max(.0, paint.g)) * detail;
+        rough = .79 - .31 * (paint.g - .14);
         wear *= 0.7 + 0.32*grit + 0.24*patina + 0.15*cloud;
         wear *= 1.0 - 0.32*smoothstep(0.82,0.91,texture(grain,uv*0.008).r);
         // Street UVs are in metres from the centre line and start junction.
@@ -146,22 +161,31 @@ void fragment() {
             }
         }
     } else if (kind == 4.0) {
-        paint = (paint*2.7+0.13)*texture(shutter,vec2(uv.x,-uv.y)/2.3).rgb;
-        wear *= 0.85 + 0.15*sin(wall.y*88.)*(1.0-smoothstep(8.,32.,length(VERTEX)));
+        vec2 roll = vec2(uv.x/2.3, -uv.y/(32.*.085));
+        vec3 enamel = texture(shutter, roll).rgb;
+        paint = (paint*2.7+0.13)*enamel;
+        float rib = .5 - .5 * cos(TAU * 32. * roll.y);
+        wear *= .85 + .17 * (rib - .5) * detail;
+        relief = (.006 * rib + .002 * enamel.g) * detail;
         float damp = Wetness;
         if (damp > 0. && length(VERTEX) < 24.) damp *= city_exposure(world);
-        rough = 0.56 - .16 * damp;
+        rough = .56 - .16 * damp - .22 * (enamel.g - .3);
         wear *= 1. - .12 * damp;
     } else if (kind == 7.0) {
         wear = 0.56 + 0.35*grit + 0.59*patina;
     } else if (kind == 8.0) {
         EMISSION = paint * (1.35 * power + .04);
     } else if (kind == 9.0) {
-        paint *= mix(vec3(.86), texture(plaster,uv/3.95,.7).rgb*2.7, .52);
-        relief = paint.g * .006;
+        paint *= mix(vec3(.86), texture(plaster,uv/3.95).rgb*2.7, .52);
+        float pores = detail * (texture(plaster, uv.yx * 1.1).g - .38);
+        paint *= 1. + .56 * pores;
+        relief = .001 + paint.g * .006 + pores * .002;
         wear *= 0.64+0.36*smoothstep(.03,.25,fract(wall.y/3.1));
     } else if (kind == 10.0) {
-        wear *= 0.8+0.2*cos(uv.x*76.)+0.15*step(0.82,fract(uv.y*5.));
+        vec3 fibres = scanned_fabric(uv, 2);
+        wear *= .83 + .2 * cos(uv.x * 76.) * detail + .15 * step(.82,fract(uv.y*5.)) + .47 * fibres.b;
+        relief = .0008 * (1. + fibres.b);
+        rough = .89 - .09 * fibres.b;
         paint += vec3(.32,.23,.09)*step(.76,fract(abs(uv.y*3.1)))*step(.59,fract(uv.x*19.));
     }
     // The Patan forecourt follows the existing graded ground. No extra
