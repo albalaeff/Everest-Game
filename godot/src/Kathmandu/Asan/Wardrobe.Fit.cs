@@ -41,7 +41,7 @@ internal sealed partial class Wardrobe
             _low = Brow - .152f;
             _skin = new float[(int)Ceiling((Top - _low) / Step) + 2][];
             for (int j = 0; j < _skin.Length; j++) _skin[j] = new float[Columns];
-            Cut(head.Index, w._body);
+            Cut(w._scalp ?? head.Index, w._body);
             // The helmet has room for the compressed groom. The deployed
             // ponytail must not set the diameter of a removable shell.
             // Some source meshes are split along the hairline. Fill only missing
@@ -79,8 +79,7 @@ internal sealed partial class Wardrobe
             {
                 for (int t = 0; t < triangles.Length; t += 3)
                 {
-                    // An omitted peak must not push the new crown out over empty air.
-                    if (w._hide[first + triangles[t]] && w._hide[first + triangles[t + 1]] && w._hide[first + triangles[t + 2]]) continue;
+                    if (triangles[t] == triangles[t + 1]) continue;
                     var p = w._v[first + triangles[t]].At;
                     var q = w._v[first + triangles[t + 1]].At;
                     var r = w._v[first + triangles[t + 2]].At;
