@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode cull_disabled, diffuse_burley;
+#include "res://shaders/shop_edge.gdshaderinc"
 
 // Asan's houses, temples, stalls and goods (src/Kathmandu/Asan/Craft.cs). COLOR is the tint and
 // how open to the sky the piece is. UV is in metres. UV2 is the surface type and its pattern.
@@ -40,6 +41,8 @@ void vertex() {
 }
 
 void fragment() {
+    // This material also draws loose fruit in the streamed shop windows.
+    if (beyond_front(CAMERA_POSITION_WORLD, FRAGCOORD.xy)) discard;
     vec3 tint = pow(COLOR.rgb, vec3(2.2));
     // Soffits and undersides see little of the lane's strip of sky.
     float open = COLOR.a * mix(.6, 1., smoothstep(-.8, .4, (INV_VIEW_MATRIX * vec4(NORMAL, 0.)).y));

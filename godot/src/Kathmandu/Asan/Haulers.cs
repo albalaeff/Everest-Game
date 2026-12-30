@@ -107,6 +107,9 @@ internal sealed partial class Crowd
         {
             if (_random.Next(4) == 0) for (int i = 1 + _random.Next(CartRound.Stack); i > 0; i--) stop.Stack.Add(Crated(stop.Fruit));
             else if (_random.Next(4) > 0) stop.Empties = new(Good.Empties, Plastic());
+            // Reserve the first delivery before the stall is visible. Keep the
+            // same random sequence for the merchandise at all following stops.
+            if (stop.Miras && stop.Stack.Count == CartRound.Stack) stop.Stack.RemoveRange(1, 2);
             stop.Since = -_random.NextSingle() * 60;
         }
     }
@@ -343,7 +346,7 @@ internal sealed partial class Crowd
     {
         if (h.Hari && h.Sent)
         {
-            if (_stops.Find(s => s.Miras) is not { Booked: false } hers) return null;
+            if (_stops.Find(s => s.Miras) is not { Booked: false } hers || !MakeRoom(hers)) return null;
             h.Sent = false;
             return hers;
         }
@@ -387,14 +390,23 @@ internal sealed partial class Crowd
         }
     }
 
+    // Keep the delivery pending while a full stack is in the picture. Enter
+    // retries from the lane without cancelling the errand or removing visible crates.
+    private bool MakeRoom(Stop stop)
+    {
+        if (stop.Stack.Count < CartRound.Stack) return true;
+        if (_time < stop.WatchedUntil || _troupe.Watched(stop.Full, 18)) return false;
+        stop.Stack.RemoveRange(1, 2);
+        return true;
+    }
+
     /// <summary>He is due at Mira's. If nobody could have seen him come, he is only a few steps away from it.</summary>
     internal bool Send(bool near)
     {
         var h = _hauls[^1];
         if (!Open || !h.Cart.Hidden || _stops.Find(s => s.Miras) is not { } stop) return false;
         (h.Sent, h.Cart.Gone) = (true, 0);
-        if (stop.Stack.Count == CartRound.Stack) stop.Stack.RemoveRange(1, 2);
-        if (!near || _troupe.Watched(stop.Bay) && _player.DistanceSquaredTo(stop.Bay) > 24 * 24) return true;
+        if (!near || !MakeRoom(stop) || _troupe.Watched(stop.Bay) && _player.DistanceSquaredTo(stop.Bay) > 24 * 24) return true;
         Lade(h);
         var line = stop.Axis * (stop.Axis.Dot(StreetLife.Tray.Basis.X) < 0 ? -1 : 1);
         h.Sent = false;

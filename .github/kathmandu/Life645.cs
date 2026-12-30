@@ -268,6 +268,7 @@ public partial class City
         var person = _life.Extra(place, place, _yaw + Mathf.Pi);
         GD.Print($"SIGHT ROUTE shoulder={shoulder} shop={shop.At} trade={shop.Trade} actor={place} end={end}");
         for (int i = 0; i < 5; i++) await Draw();
+        if (_showShoulder != shoulder) throw new InvalidOperationException("Wrong starting camera");
         var shape = _life.Sights().Single(f => f.Pass == person).Shape;
         int frame = 0, built = 0, over = 0, toggles = 0, transfers = 0, returned = 0;
         float closest = float.MaxValue;
@@ -326,6 +327,7 @@ public partial class City
             for (int i = 0; i < 6; i++) await Record("turn");
             Turn(-2.75f);
             for (int i = 0; i < 7; i++) await Record("return");
+            if (_showShoulder != shoulder) throw new InvalidOperationException("Wrong return camera");
             KeyDown(Key.W, true);
             while (Remaining() > 3) await Record("in");
             KeyDown(Key.W, false);
@@ -351,11 +353,12 @@ public partial class City
 
         var lane = Ason.DirectionTo(Durbar);
         var here = Ason + lane * 6;
-        var spot = _crowd.WareSpots.Where(s => !s.Offer && !s.Keeper && s.Available > 0 &&
+        var spot = _crowd.WareSpots.Where(s => !s.Offer && !s.Keeper && s.Available >= 2 &&
             s.At.DistanceTo(here) is > 42 and < 54)
             .OrderBy(s => Mathf.Abs((s.At - here).Dot(lane.Cross(Vector3.Up))) + (s.At - here).Length() - (s.At - here).Dot(lane))
             .First();
         Stage(here, spot.At);
+        int populated = 0;
         for (int i = 0; i < 22; i++)
         {
             await Draw();
@@ -364,12 +367,14 @@ public partial class City
             if (i < 2) continue;
             float range = _camera.GlobalPosition.DistanceTo(s.At);
             GD.Print($"SIGHT WARE {i} metres={range:F1} spot={s.Submitted}/{s.Available} requested={counts.Requested} submitted={counts.Submitted} dropped={counts.Dropped}");
-            if (range is < 40 or > 57 || !_camera.IsPositionInFrustum(s.At) || s.Available == 0 ||
+            if (s.Submitted > 0) populated++;
+            if (range is < 40 or > 57 || !_camera.IsPositionInFrustum(s.At) ||
                 s.Submitted != s.Available || counts.Dropped != 0 || counts.Submitted == 0)
                 throw new InvalidOperationException("Lost facing stall stock");
             using var image = GetViewport().GetTexture().GetImage();
             if (image.SaveJpg(Path.Combine(_probe, $"stall-{i:D2}.jpg"), .95f) != Error.Ok) throw new IOException(_probe);
         }
+        if (populated == 0) throw new InvalidOperationException("Empty test stall");
         var root = new Node3D();
         using var surface = new StandardMaterial3D();
         try
