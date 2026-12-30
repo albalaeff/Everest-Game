@@ -14,22 +14,17 @@ jobs:
         shell: pwsh
         working-directory: godot
     env:
-      SUBJECT: 837a3ed50028f8b16b1598be48d22a6c9271c31a
+      SUBJECT: c4a12dd6475c0f94e6a197a7ce2da530feee2fca
       DOTNET_CLI_TELEMETRY_OPTOUT: "1"
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
           ref: ${{ env.SUBJECT }}
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-          path: probe
       - name: Verify the shop source revision
         run: |
           if ((git rev-parse HEAD) -ne $env:SUBJECT) { throw 'Wrong subject' }
           Write-Host "SHOP SOURCE $env:SUBJECT"
-          Copy-Item ../probe/godot/tools/profile-shop-street.gd tools/profile-shop-street.gd
       - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: "10.0.x"
