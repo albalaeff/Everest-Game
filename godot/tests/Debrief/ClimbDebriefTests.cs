@@ -376,6 +376,31 @@ public class ClimbDebriefTests
     }
 
     [Theory]
+    [InlineData("en", false, "Injuries from this climb: a sprained ankle.")]
+    [InlineData("ru", true, "Тебя снесли вниз. Травмы за это восхождение: перелом ноги. Восхождение закончилось.")]
+    public void ItDoesNotBlameARecordedZeroImpactFallForAnInjury(string language, bool evacuated, string words)
+    {
+        var debrief = new ClimbDebrief(Words.In(Language.Of(language)!), 6);
+        var page = evacuated ? Page(arrived: null, evacuated: 5 * Hour) : Page();
+        var injury = evacuated ? Leg : Leg with { Kind = InjuryKind.Sprain, Tourniquet = false };
+        var said = debrief.Of(Facts(page, falls: [Unheld(1, 0), Held(4) with { Impact = 13 }], injuries: [injury]));
+
+        Assert.Equal(evacuated ? "verdict.evacuated" : "verdict.hurt", said.Verdict.Key);
+        Assert.Equal(words, said.Verdict.Text);
+        Assert.Equal("1", Assert.Single(said.Lines, line => line.Key == "unroped-falls").Value);
+    }
+
+    [Fact]
+    public void ItKeepsTheDropOfTheUnropedLandingWithAnImpact()
+    {
+        var injury = Leg with { Kind = InjuryKind.Sprain, Tourniquet = false };
+        var said = English.Of(Facts(falls: [Unheld(7, 0), Unheld(2, 6)], injuries: [injury]));
+
+        Assert.Contains("a fall of 2 m", said.Verdict.Text);
+        Assert.Equal("2", Value(said, "Falls with no rope to hold you"));
+    }
+
+    [Theory]
     [InlineData("en", "Injuries from this climb: a broken leg.", "Hurt")]
     [InlineData("ru", "Травмы за это восхождение: перелом ноги.", "Травма")]
     public void ItReportsTheRecordedArrivalEvenWithAPreviousFallAndFracture(
