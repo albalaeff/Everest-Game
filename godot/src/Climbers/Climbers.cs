@@ -533,6 +533,13 @@ public sealed partial class Climbers : Node3D
         // The head turned from the body as far as the look is, less what a hook turned the body.
         var headYaw = Math.Clamp(Wrap(gaze.Yaw - frame.Turn), -1.1, 1.1);
         var headPitch = Math.Clamp(gaze.Pitch, -1.25, 0.6);
+        var packGround = !walker.Still && !jumped && !onLine && through is null && frame.Eyes is null
+            && !_brace.Active && frame.Mode == GaitMode.Ground && _ownPath.Off;
+        var packLean = OwnPackLean(running, packGround, pose.Root.Ax.X, pace, seconds);
+        if (packLean != 0)
+        {
+            frame.Stance = frame.Stance with { PackLean = packLean };
+        }
         stance = frame.Stance;
         grips = frame.Grips;
         pose.Pose(stance, seconds, grips: grips, look: frame.Look ?? new Gaze(headYaw, headPitch));

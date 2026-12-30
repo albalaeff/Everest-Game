@@ -40,7 +40,11 @@ public sealed record Stance(
     double Phase,
     double Pace,
     Pair<V3>? Knees = null,
-    Pair<double>? Splay = null);
+    Pair<double>? Splay = null)
+{
+    /// <summary>Additional torso lean on grounded terrain in radians, positive to the right.</summary>
+    public double PackLean { get; init; }
+}
 
 /// <summary>Where a head looks: about the vertical from the way the chest faces, up from level,
 /// and how far it tips to its left, as a head flopping in a fall does.</summary>
