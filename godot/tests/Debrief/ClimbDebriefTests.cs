@@ -108,6 +108,22 @@ public class ClimbDebriefTests
         Assert.Equal("1", Value(said, "Falls with no rope to hold you"));
     }
 
+    [Theory]
+    [InlineData("en", false, "18 m while clipped in")]
+    [InlineData("ru", true, "18 м, оставаясь пристёгнутым")]
+    public void ItReportsTheFatalImpactWhenTheClimberWasClippedIn(string language, bool earlierUnroped, string words)
+    {
+        var clipped = new Fall(3, 18.4, 22, Impact: 22, Held: true);
+        Fall[] falls = earlierUnroped ? [Unheld(31.3, 5), clipped] : [clipped];
+        var debrief = new ClimbDebrief(Words.In(Language.Of(language)!), 6);
+        var said = debrief.Of(Facts(Page(arrived: null, died: 5 * Hour), falls: falls));
+
+        Assert.True(said.Dead);
+        Assert.Equal("died.fall-held", said.Verdict.Key);
+        Assert.Equal(Tone.Bad, said.Verdict.Tone);
+        Assert.Contains(words, said.Verdict.Text);
+    }
+
     [Fact]
     public void ItNamesTheColdAsWhatKilledAClimberWhoFroze()
     {
