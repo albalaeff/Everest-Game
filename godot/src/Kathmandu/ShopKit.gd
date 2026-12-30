@@ -63,7 +63,11 @@ static func _open_library() -> void:
     _far.shader = load("res://shaders/shop_far.gdshader")
     _far.set_shader_parameter("prints", load("res://textures/shop_goods.jpg"))
     _far.set_shader_parameter("walls", load("res://textures/shop_walls.jpg"))
-    var scene: Node = load(LIBRARY).instantiate()
+    for path in [LIBRARY, "res://goods/ValleyGoods.glb"]:
+        _read_goods(path, solid, glass)
+
+static func _read_goods(path: String, solid: ShaderMaterial, glass: ShaderMaterial) -> void:
+    var scene: Node = load(path).instantiate()
     for node in scene.find_children("*", "MeshInstance3D", true, false):
         var mesh: ArrayMesh = node.mesh
         for i in mesh.get_surface_count():

@@ -15,6 +15,9 @@ internal sealed partial class Valley
     private static readonly string[] LocalTrades = ["textile", "tea", "momo", "craft", "books", "mithai",
         "tailor", "produce", "barber", "pharmacy", "mobile", "cafe", "butcher"];
 
+    // Fill the old sequence first so a new trade never displaces an existing address or keeper.
+    private static readonly string[] ValleyTrades = ["pottery", "lokta", "khaja", "leaf", "utensils"];
+
     private void Room(Vector3 door, float yaw, float width, int index, string trade, int layout)
     {
         var node = _roomScript.New().As<Node3D>();
@@ -28,10 +31,12 @@ internal sealed partial class Valley
 
     // Only open an existing signed shop where a low sill can bridge the street grade.
     // Use the original foundation. Reject sloping lots, crossings and the bespoke Thamel block.
-    private bool OpenStore(Vector3 p, float w, float depth, float angle,
+    private bool OpenStore(Vector3 p, float w, float depth, float angle, bool signed,
         Func<float, float, float, Vector3> at)
     {
-        if (Stores.Count >= 3 * LocalTrades.Length || depth != 8 || w < 5.4f ||
+        int id = Stores.Count;
+        int extra = id - 3 * LocalTrades.Length;
+        if ((extra >= 0 && !signed) || extra >= 3 * ValleyTrades.Length || depth != 8 || w < 5.4f ||
             (Math.Abs(p.X + 469) < 20 && p.Z is > -370 and < -244)) return false;
         // At multi-way junctions the neighbouring row can cut across the back
         // of a shop. Reserve the corner for a closed shell, not a walk-in aisle.
@@ -48,10 +53,11 @@ internal sealed partial class Valley
         foreach (var other in Stores)
             if (other.Position.DistanceSquaredTo(at(0, 0, 0)) < 9.5f * 9.5f) return false;
 
-        int id = Stores.Count;
-        var trade = LocalTrades[id % LocalTrades.Length];
+        var trades = extra < 0 ? LocalTrades : ValleyTrades;
+        int slot = extra < 0 ? id : extra;
+        var trade = trades[slot % trades.Length];
         var door = at(0, 0, 0) with { Y = top + .009f };
-        Room(door, angle, w, Shops.Length + id, trade, id / LocalTrades.Length);
+        Room(door, angle, w, Shops.Length + id, trade, slot / trades.Length);
         // Keep the side and rear contacts in the bounds of the old solid house.
         for (int side = -1; side <= 1; side += 2)
             _m.Box(at(side * (w * .5f - .058f), 1.53f, -4), new(.116f, 3.06f, 8), Red, angle, Finish.Brick, 0, true);

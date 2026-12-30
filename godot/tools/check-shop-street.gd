@@ -75,7 +75,7 @@ func check_openings() -> void:
         var till := room.to_global(Vector3(0, .8, -4.88))
         if space.intersect_ray(PhysicsRayQueryParameters3D.create(enter, till, 1)).is_empty():
             aisles += 1
-    print("SHOP STREET trades=16 openings in frustum=", openings, "/", COUNT, " clear door rays=", clear, " clear aisles=", aisles)
+    print("SHOP STREET trades=", ROOM.TRADES.size(), " openings in frustum=", openings, "/", COUNT, " clear door rays=", clear, " clear aisles=", aisles)
     check(aisles == COUNT, "Blocked path to till")
     check(openings == COUNT and clear == COUNT, "Street does not expose every doorway")
 

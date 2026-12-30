@@ -76,6 +76,12 @@ def build(name):
         good = shelves()[name]()
     except Exception as e:
         raise RuntimeError(f"{name}: {traceback.format_exc()}") from e
+    return model(good)
+
+
+def model(good):
+    """Bake one finished object for a stock library."""
+    name = good.name
     if good.parts:
         base = np.cumsum([0] + [len(q["p"]) for q in good.parts])
         all_p = np.vstack([q["p"] for q in good.parts])
