@@ -29,7 +29,7 @@ def cast(name, statue, high, value=0.0):
             out = np.frombuffer(blob, KINDS[a["componentType"]], a["count"] * wide, start)
             return out.reshape(-1, wide)
 
-        node = next(n for n in doc["nodes"] if n["name"] == statue + "_1")
+        node = next(n for n in doc["nodes"] if n["name"] == statue + "_0")
         mesh = doc["meshes"][node["mesh"]]["primitives"][0]
         p, n, uv = (read(mesh["attributes"][a]) for a in ("POSITION", "NORMAL", "TEXCOORD_0"))
         p = p.astype(float)

@@ -129,6 +129,33 @@ public partial class City
             case "hand": // hand:on:12  lies on the coat, to within so many mm; hand:off
                 Must(a[1] == "on" ? _pets == _seen && _onFur > .95f && _traveller.GripError * 1000 < Num(a[2]) : _pets == null && _onFur <= 0, $"the hand is not {a[1]}");
                 return;
+            case "stroke": // From the walker's eye, follow a full cycle including the lift.
+                {
+                    _outsideView = false;
+                    await Live(.35f);
+                    float miss = 0;
+                    int touched = 0;
+                    for (int i = 0; i < Strokes * 60; i++)
+                    {
+                        await Live(1 / 60f);
+                        Must(_pets == _seen && !_seen.Self.Cow && _onFur == 1, "lost the dog");
+                        foreach (var p in new[] { _seen.Body.Nap(.08f).At, _seen.Body.Nose })
+                        {
+                            var point = new Vector3(p.X, p.Y, p.Z);
+                            var screen = _camera.UnprojectPosition(point) / GetViewport().GetVisibleRect().Size;
+                            Must(!_camera.IsPositionBehind(point) && screen.X is > .05f and < .95f &&
+                                screen.Y is > .05f and < .95f, $"dog out of view at {screen}");
+                        }
+                        if (_strokes >= Lies) continue;
+                        var at = _seen.Body.Nap(_span * Mathf.SmoothStep(0, 1, _strokes / Lies)).At;
+                        float gap = _cue.Right.Centre.DistanceTo(new(at.X, at.Y, at.Z));
+                        miss = Math.Max(miss, gap + _traveller.GripError);
+                        touched++;
+                    }
+                    GD.Print($"HERD stroke {touched} contact frames, maximum palm error {miss * 1000:F2} mm");
+                    Must(touched >= 65 && miss < .008f, "broken stroke");
+                    return;
+                }
             case "off": Must(Reach > Num(a[1]), $"nearer than {a[1]} m"); return; // off:2.5  so far from it, or further
             case "to": // to:1.2:12  walks up to it until so near, in so many seconds
                 Press(Key.W, true);
