@@ -147,7 +147,7 @@ public partial class City
                                 screen.Y is > .05f and < .95f, $"dog out of view at {screen}");
                         }
                         if (_strokes >= Lies) continue;
-                        var at = _seen.Body.Nap(Mathf.Lerp(.08f, _span, Mathf.SmoothStep(0, 1, _strokes / Lies))).At;
+                        var at = _seen.Body.Nap(_span * Mathf.SmoothStep(0, 1, _strokes / Lies)).At;
                         float gap = _cue.Right.Centre.DistanceTo(new(at.X, at.Y, at.Z));
                         miss = Math.Max(miss, gap + _traveller.GripError);
                         touched++;
