@@ -5,21 +5,46 @@ var probe: Node
 var climb: Node
 var camera: Camera3D
 
+func _initialize():
+    var home := OS.get_environment("XDG_DATA_HOME")
+    var args := OS.get_cmdline_user_args()
+    if home.is_empty() or not ProjectSettings.globalize_path("user://").begins_with(home + "/") or not FileAccess.file_exists(home + "/new-climb.fixture") or args != PackedStringArray(["--windowed", "--quality=low", "--scale=0.5"]) or OS.has_environment("EVEREST_SCREENS"):
+        push_error("Use the disposable profile with the specified windowed diagnostic options.")
+        quit(1)
+        return
+    if DirAccess.dir_exists_absolute("user://saves") or FileAccess.file_exists("user://settings.cfg"):
+        push_error("The diagnostic requires a fresh profile.")
+        quit(1)
+        return
+    language = "en"
+    mode = "mouse"
+    var config := ConfigFile.new()
+    config.set_value("interface", "language", language)
+    if config.save("user://settings.cfg") != OK:
+        quit(1)
+        return
+    run.call_deferred()
+
 func run():
+    print("TENT BOOT request main scene")
     if not check(DisplayServer.get_name() == "X11", "native X11 window"):
         quit(1)
         return
     if change_scene_to_file(ProjectSettings.get_setting("application/run/main_scene")) != OK:
         quit(1)
         return
-    await scene_changed
-    root.size = Vector2i(640, 360)
-    root.grab_focus()
+    while current_scene == null:
+        await process_frame
+    print("TENT BOOT scene ready; mode=", DisplayServer.window_get_mode())
     await settle(2.0)
+    print("TENT BOOT menu ready")
     await select("climb")
+    print("TENT BOOT climb selected")
     await select("next")
+    print("TENT BOOT choices opened")
     await select("set-off")
     await settle(2.0)
+    print("TENT BOOT set off")
     climb = current_scene.get_node("Climb")
     if not check(not paused and climb.Underway and FileAccess.file_exists(SAVE), "live climb with fresh save"):
         quit(1)

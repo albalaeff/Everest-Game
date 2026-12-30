@@ -1,5 +1,6 @@
 """Run the hosted window probe and verify the X11 pointer is free after the process."""
 import ctypes as c
+import os
 import subprocess
 
 x11 = c.CDLL("libX11.so.6")
@@ -33,11 +34,17 @@ def pointer_is_free():
 if not pointer_is_free():
     raise SystemExit("X11 pointer already grabbed before the game")
 
+renderer = ["--rendering-method", "gl_compatibility"]
+if os.environ.get("VK_ICD_FILENAMES"):
+    renderer = ["--rendering-method", "mobile", "--rendering-driver", "vulkan"]
+print(f"TENT RENDERER {renderer}", flush=True)
+
 child = subprocess.run(
     [
         "godot", "--path", ".", "--display-driver", "x11",
-        "--rendering-method", "gl_compatibility", "--resolution", "640x360", "--audio-driver", "Dummy",
+        *renderer, "--resolution", "640x360", "--audio-driver", "Dummy",
         "--max-fps", "30", "--script", "tools/check-tent-window.gd",
+        "--", "--windowed", "--quality=low", "--scale=0.5",
     ],
     check=False,
 )
