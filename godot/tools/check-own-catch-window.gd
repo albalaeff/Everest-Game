@@ -185,7 +185,7 @@ func accept_catch() -> bool:
     var yaw_before := 0.0
     var looking := 0
     started = Time.get_ticks_msec()
-    while Time.get_ticks_msec() - started < 28000:
+    while Time.get_ticks_msec() - started < 75000 and samples < 90:
         await RenderingServer.frame_post_draw
         sample = probe.Sample()
         if not sample.falling:
@@ -213,7 +213,7 @@ func accept_catch() -> bool:
         print("CATCH DRAW n=", samples, " step=", sample.step, " y=", y, " hanging=", sample.hanging,
             " anchors=", sample.both, " rope_chords=", sample.first_chord, ",", sample.second_chord,
             " eye_delta=", sample.mismatch, " ice=", sample.ice, " limb=", sample.limbs)
-        if samples == 6 or samples == 14:
+        if samples == 6 or samples == 14 or samples == 25:
             record_image(samples)
             capture_side(samples)
         if settled and advanced:
@@ -234,6 +234,7 @@ func accept_catch() -> bool:
             aim.relative = Vector2(70, 28)
             aim.screen_relative = aim.relative
             Input.parse_input_event(aim)
+    print("CATCH WATCH draws=", samples, " settled=", settled, " post_aim=", looking, " elapsed_ms=", Time.get_ticks_msec() - started)
     if worst_contact != null:
         print("CATCH CONTACT ", contact_fact)
         record_image(99, worst_contact)

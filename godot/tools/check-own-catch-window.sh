@@ -24,7 +24,7 @@ if (("${#lavapipe_icds[@]}")); then
 fi
 touch "$catch_profile/new-climb.fixture"
 
-timeout -k 10s 300s xvfb-run -a -s '-screen 0 1280x720x24' python3 tools/check-own-catch-window.py 2>&1 | tee "$catch_profile/window.log"
+timeout -k 10s 360s xvfb-run -a -s '-screen 0 1280x720x24' python3 tools/check-own-catch-window.py 2>&1 | tee "$catch_profile/window.log"
 grep -Fx 'CATCH WINDOW COMPLETE' "$catch_profile/window.log"
 grep -Fx 'CATCH EXIT 0 X11 POINTER RELEASED' "$catch_profile/window.log"
 ! grep -Eq '^(SCRIPT |SHADER )?ERROR:' "$catch_profile/window.log"

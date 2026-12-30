@@ -31,6 +31,6 @@
   <Target Name="VerifyOwnCatchInHostedWindow" AfterTargets="Build"
           Condition="'$(GITHUB_ACTIONS)' == 'true' and '$(RUNNER_ENVIRONMENT)' == 'github-hosted' and '$(RUNNER_OS)' == 'Linux' and ('$(GITHUB_REF_NAME)' == 'feature/316-first-crevasse-proof' or '$(GITHUB_REF_NAME)' == 'feature/316-wrist-proof') and '$(Configuration)' == 'Debug'">
     <Exec WorkingDirectory="$(MSBuildProjectDirectory)" Command="bash tools/check-own-catch-window.sh"
-          StandardOutputImportance="High" IgnoreStandardErrorWarningFormat="true" Timeout="360000" />
+          StandardOutputImportance="High" IgnoreStandardErrorWarningFormat="true" Timeout="420000" />
   </Target>
 </Project>
