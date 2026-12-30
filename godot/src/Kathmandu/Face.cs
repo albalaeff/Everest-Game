@@ -112,12 +112,12 @@ internal sealed class Face
         _moving = false;
     }
 
-    internal void Converse(float dt, Passer? who, float distanceSquared, bool talking, bool listening)
+    internal void Converse(float dt, Passer? who, float distanceSquared, bool talking, bool listening, VendorManner? seller = null)
     {
         _replyFor -= dt;
         if (_replyFor <= 0 || distanceSquared > 3.6f * 3.6f) _reply = null;
         _speech.Step(dt, talking || _reply is not null, listening && _reply is null, _reply,
-            who?.Voicing ?? Meant.None, who?.Lips ?? default);
+            who?.Voicing ?? Meant.None, who?.Lips ?? default, seller);
         if (distanceSquared >= 14 * 14) { Restore(); return; }
         _moving = true;
         var face = _speech;

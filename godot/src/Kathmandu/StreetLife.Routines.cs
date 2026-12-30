@@ -150,7 +150,7 @@ internal sealed partial class StreetLife
             }
             bool speaking = p.Chat > 0 && p.Telling;
             p.Expression!.Converse(dt, p.Pass, p.Body.Position.DistanceSquaredTo(viewer),
-                speaking, p.Chat > 0 && !speaking || p.Pass is { Heeds: true });
+                speaking, p.Chat > 0 && !speaking || p.Pass is { Heeds: true }, p.Seller);
         }
         if (_birds.Loft is not { } loft) return;
         loft.Walkers.Clear();

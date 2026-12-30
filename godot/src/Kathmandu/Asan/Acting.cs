@@ -20,6 +20,9 @@ internal enum Clip
     // one's own. Then up and down the stair of Swayambhu's hill, on its easy flights and on its steep ones, which the city
     // doesn't stage.
     WalkWheels, WalkBeads, WalkMani, Climb, ClimbSteep, Descend, DescendSteep,
+    // Short free-hand replies, staged for both the near rig and the street meshes.
+    SweepLeft, SweepRight, MarkLeft, MarkRight, DetailLeft, DetailRight,
+    DrawLeft, DrawRight, SettleLeft, SettleRight, ShowWidth,
     // Standing about: telling something and explaining it, listening, hands relaxed, looking in at a window,
     // a strap or a shawl set right, pointing the way, the palms together for a greeting, and both of them on
     // a counter as high as Acting.Counter. At the stupa also with the beads or the prayer wheel still going, and there one
@@ -307,6 +310,8 @@ internal sealed partial class Acting
     private static Vector3 Shaft(int side, float high) => V((side == 0 ? 1 : -1) * Station.Apart, high, -Station.Trail);
     private static Basis Shafted(int side) => Script.Grip(V(0, -1, -.12f), In(side));
 
+    internal static bool Sales(Clip clip) => clip is >= Clip.SweepLeft and <= Clip.ShowWidth;
+
     // A palm on each end of a crate, its fingers under the rim, for a base at some point.
     private static Vector3 End(int side, Vector3 at, float off = 0) => at + V((side == 0 ? 1 : -1) * (Station.Crate.X / 2 + .014f + off), Station.Grasp, 0);
     private static readonly Vector3 Along = V(0, -.32f, 1);
@@ -499,6 +504,9 @@ internal sealed partial class Acting
                     else Stop(clip == Clip.ScootDown, down, look, .01f * Wave(u, 2));
                     break;
                 }
+            case >= Clip.SweepLeft and <= Clip.ShowWidth:
+                Sell(clip, t, breath);
+                break;
             case >= Clip.Tell and <= Clip.Twirl:
                 Company(clip, t, breath);
                 break;

@@ -20,6 +20,9 @@ on:
       - "godot/src/Kathmandu/Face.cs"
       - "godot/src/Kathmandu/StreetLife.Social.cs"
       - "godot/src/Kathmandu/Asan/Acting.Company.cs"
+      - "godot/src/Kathmandu/Asan/Acting.Sales.cs"
+      - "godot/src/Kathmandu/Asan/Crowd.Talk.cs"
+      - "godot/src/Core/Kathmandu/Crowds/VendorManner.cs"
       - "godot/src/Core/Kathmandu/Crowds/*Viseme*.cs"
 permissions:
   contents: read
@@ -34,7 +37,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        scene: [stands, shop, stall+work, company+guide]
+        scene: [stands, shop+inside, stall+work, company+guide]
     timeout-minutes: 32
     defaults:
       run:
@@ -107,7 +110,7 @@ jobs:
         if: always()
         run: |
           $out = "$env:RUNNER_TEMP\conversations"
-          foreach ($shot in 'stands-006','stands-010','stands-025','stands-041','stands-068','shop-002','shop-005','shop-007','shop-009','shop-015','shop-022','shop-032','shop-040','shop-056','shop-078','company-002','company-016','company-030','guide-023','guide-030','guide-032','guide-035','guide-041','guide-048') {
+          foreach ($shot in 'stands-006','stands-010','stands-025','stands-041','stands-068','shop-002','shop-005','shop-007','shop-009','shop-015','shop-022','shop-032','shop-040','shop-056','shop-078','inside-008','inside-015','inside-023','inside-034','stall-034','stall-043','stall-057','work-032','company-002','company-016','company-030','guide-023','guide-030','guide-032','guide-035','guide-041','guide-048') {
             $path = Join-Path $out "$shot.jpg"
             if (!(Test-Path -LiteralPath $path)) { continue }
             $encoded = [Convert]::ToBase64String([IO.File]::ReadAllBytes($path))
@@ -127,7 +130,7 @@ jobs:
           from PIL import Image
 
           root = Path(environ['RUNNER_TEMP']) / 'conversations'
-          for name, minimum in [('stands', 110), ('shop', 110), ('stall', 110), ('work', 110), ('company', 30), ('guide', 25)]:
+          for name, minimum in [('stands', 110), ('shop', 110), ('inside', 55), ('stall', 110), ('work', 110), ('company', 30), ('guide', 25)]:
               if name not in environ['SCENE'].split('+'):
                   continue
               frames = []
@@ -152,6 +155,7 @@ jobs:
           path: |
             ${{ runner.temp }}/conversations/stands-*.jpg
             ${{ runner.temp }}/conversations/shop-*.jpg
+            ${{ runner.temp }}/conversations/inside-*.jpg
             ${{ runner.temp }}/conversations/stall-*.jpg
             ${{ runner.temp }}/conversations/work-*.jpg
             ${{ runner.temp }}/conversations/company-*.jpg
