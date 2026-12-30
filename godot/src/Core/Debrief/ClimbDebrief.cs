@@ -185,7 +185,8 @@ public sealed class ClimbDebrief(Texts texts, double sunFrom)
                 return Said("died.cold", Tone.Bad);
             }
             if (facts.LethalLanding is { } lethal
-                && facts.Falls.LastOrDefault(fall => fall.Impact >= lethal) is { Held: true } fatalFall)
+                && facts.Falls.LastOrDefault() is { Held: true, Impact: { } impact } fatalFall
+                && impact >= lethal)
             {
                 return Said("died.fall-held", Tone.Bad, ("drop", Round(fatalFall.Drop)));
             }

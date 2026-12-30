@@ -130,6 +130,19 @@ public class ClimbDebriefTests
     }
 
     [Fact]
+    public void ItDoesNotAttributeADeathToAnOlderClippedImpact()
+    {
+        var older = new Fall(1, 18.4, 22, Impact: 22, Held: true);
+        var latest = Unheld(4.4, 6);
+        var facts = Facts(Page(arrived: null, died: 5 * Hour), falls: [older, latest]) with { LethalLanding = 22 };
+
+        var said = English.Of(facts);
+
+        Assert.Equal("died.fall", said.Verdict.Key);
+        Assert.Contains("You fell 4 m,", said.Verdict.Text);
+    }
+
+    [Fact]
     public void ItNamesTheColdAsWhatKilledAClimberWhoFroze()
     {
         var said = English.Of(Facts(Page(arrived: null, died: 14 * Hour), cold: new ColdView(24, [FrostPart.Face], true)));
