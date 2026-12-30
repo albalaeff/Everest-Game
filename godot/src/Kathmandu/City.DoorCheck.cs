@@ -66,6 +66,8 @@ public partial class City
                 if (_boarding is { } play)
                 {
                     acted = true;
+                    if (Mathf.Abs(_traveller.CoatInCabin - play.Act.Sit.At(play.Time)) > .001f || _traveller.HemTravel > .0001f)
+                        throw new InvalidOperationException($"Coat lost the seat or door clearance at {play.Time:F3}");
                     if (_traveller.GripError > grip) (grip, late) = (_traveller.GripError, play.Time);
                     open = Mathf.Max(open, Vehicle.Door.Angle);
                 }

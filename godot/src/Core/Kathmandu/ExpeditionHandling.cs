@@ -20,8 +20,16 @@ internal static class ExpeditionHandling
         float angle = .586f / (1 + (.0078f + .015f * blend) * speed * speed);
         float wind = MathF.Min(1.34f, angle * 6);
         float unwind = MathF.Min(2.45f, angle * 10);
-        float rate = turn == 0 || turn * current < 0 ? unwind : wind;
-        float step = dt * rate;
+        // A correction may pass through neutral partway through a tick.
+        // Only spend the fast return rate on the old side of the rack.
+        if (turn * current < 0)
+        {
+            float toCentre = MathF.Abs(current) / unwind;
+            if (dt < toCentre) return current + turn * unwind * dt;
+            dt -= toCentre;
+            current = 0;
+        }
+        float step = dt * (turn == 0 ? unwind : wind);
         return current + Math.Clamp(turn * angle - current, -step, step);
     }
 
@@ -36,6 +44,8 @@ internal static class ExpeditionHandling
         return .71f + (available - .71f) * corner;
     }
 
+    private const float MaxLoss = .13f;
+
     // Space still brakes on every surface. Only a moving, steered low-grip
     // turn can request extra breakaway. Fade in over 3–7 m/s and the first
     // 0.16 rad of lock, fitted to the 14 m/s, 0.75 s handbrake turn (#606).
@@ -44,6 +54,21 @@ internal static class ExpeditionHandling
         if (grip != OffRoadGrip) return grip;
         float rolling = Math.Clamp((speed - 3) / 4, 0, 1);
         float turning = Math.Clamp(MathF.Abs(steer) / .16f, 0, 1);
-        return grip * (1 - .13f * rolling * turning);
+        return grip * (1 - MaxLoss * rolling * turning);
+    }
+
+    // #606, 2026-12-29. Let a tap use less of the 13% allowance than a hold.
+    // Match the 1/6 s steering build at road speed. Only limit the onset:
+    // release, straightening and better ground restore grip without a delay.
+    internal struct RearSlip
+    {
+        private float _loss;
+
+        internal float Apply(float grip, bool eligible, float speed, float steer, float dt)
+        {
+            float target = eligible ? 1 - RearGrip(OffRoadGrip, speed, steer) / OffRoadGrip : 0;
+            _loss = MathF.Min(target, _loss + 6 * MaxLoss * dt);
+            return grip * (1 - _loss);
+        }
     }
 }

@@ -8,7 +8,7 @@ Production guide for [#655](https://github.com/albalaeff/Everest-Game/issues/655
 
 The three expedition stores retain their original locations, seller rigs, prices and receipts. [ShopInteriors](../godot/src/Kathmandu/ShopInteriors.cs) also selects up to three eligible old-city sites per additional trade, subject to grade and space. These are walk-in showrooms. Press **E** near the centre of their counters to inspect and return a sliding sample. Only the original expedition shops take payment.
 
-[ShopRoom](../godot/src/Kathmandu/ShopRoom.gd) uses three modular arrangements within the existing shells. These are a first pass at the dimensional plans below. [ShopStock](../godot/src/Kathmandu/ShopStock.gd) supplies trade-specific displays from a library of [modelled goods](kathmandu-goods.md), and [ShopKit](../godot/src/Kathmandu/ShopKit.gd) batches them by good, and the joinery by primitive shape. One wall changes function with the trade. [Service furniture](../godot/src/Kathmandu/ShopService.gd) includes barber chairs, repair benches and pharmacy drawers. [Food service](../godot/src/Kathmandu/ShopDining.gd) includes a drinks cooler, tea bench and café bar. [Market fixtures](../godot/src/Kathmandu/ShopMarket.gd) include padded cloth platforms, tiered banks and chilled cases. Contact follows the work area in seven half-metre sections.
+[ShopRoom](../godot/src/Kathmandu/ShopRoom.gd) uses three modular arrangements within the existing shells. These are a first pass at the dimensional plans below. [ShopStock](../godot/src/Kathmandu/ShopStock.gd) supplies trade-specific displays from a library of [modelled goods](kathmandu-goods.md), and [ShopKit](../godot/src/Kathmandu/ShopKit.gd) batches them by good, and the joinery by primitive shape. One wall changes function with the trade. [Service furniture](../godot/src/Kathmandu/ShopService.gd) includes barber chairs, repair benches and pharmacy drawers. [Food service](../godot/src/Kathmandu/ShopDining.gd) includes a drinks cooler, tea bench and café bar. [Market fixtures](../godot/src/Kathmandu/ShopMarket.gd) include padded cloth platforms, tiered banks and chilled cases. Contact follows cabinet joints at the three market bays below and seven half-metre sections elsewhere.
 
 The [expedition fittings](../godot/src/Kathmandu/ShopExpedition.gd) occupy one 3.5 m wall bay in each of the original stores. Directions below face in from the street. The two window tables stay in place. An offset island on the opposite side leaves a 1.30 m browsing strip to the counter. The three stores each have one address and one placed layout.
 
@@ -21,6 +21,20 @@ The [expedition fittings](../godot/src/Kathmandu/ShopExpedition.gd) occupy one 3
 The [shop counters](../godot/src/Kathmandu/ShopCounter.gd) share one checkout height and footprint. From the street, look below the worktop for Khumbu's open helmet and headlamp shelves, Summit's case compartments above vented metal lockers, and Ason's jars and brass-handled drawers. The centre of each counter carries the existing shop sign. All merchandise in these recesses is display stock.
 
 The joinery and collision persist, small stock opens at 32 m and hides at 38 m, and non-expedition shelf stock releases beyond 55 m. The distant room switches to one 192-triangle batch at 60 m and returns to a full shell at 54 m. The separate window panes, moving shutters, labels and enclosing building are outside that count. The [city day](../godot/src/Core/Kathmandu/CityDay.cs) drives night lighting, rain and outages. Neighbourhood shutters open between 06:00 and 07:10 and close between 18:00 and 22:10, depending on trade and layout. Closing pauses for occupants. The three expedition shops stay accessible. Sellers glance at their work and acknowledge approaches. Detailed hand work, customer visits, breakage and the planned lighting bake remain production targets.
+
+### Books, produce and brasswork
+
+Three walk-in trades previously shared the same stepped bank or cloth platform. Each now has a separate [market bay](../godot/src/Kathmandu/ShopMarket.gd) within the existing 3.5 m side wall. Face in from the pavement. The first and third layouts put the bay on the right, the second on the left. Follow the middle aisle to inspect and return the sample.
+
+| Trade | Look across the aisle | Lighting and clearance |
+|---|---|---|
+| Books & Maps | Six shelves of spines and covers, flat files with label holders and three tiers of folded trekking maps. The map cabinet moves between the middle and the two ends. | The reading light follows the projecting cabinet. The shallower stacks leave room to approach from the side. |
+| Vegetable Market | Woven nanglo trays of loose produce in front of slatted crates, with a pan scale on the taller weigh stand. The low tarpaulin edges follow the boxes. | Two bulbs under the shade and a cool pool at crop height. The bank steps back at the scales. |
+| Courtyard Crafts | Cushioned singing bowls with strikers, smaller brass bowls, hanging masks and a suspended gong above a demonstration table. | Warm shelf lights above the two wings. The middle opens towards the demonstration bowl. |
+
+**Visual references.** The timber stacks draw on [Kathmandu bookshops](https://nepaltraveller.com/sidetrack/top-5-bookstores-in-kathmandu-valley) and [Pilgrims in Thamel](https://pilgrimsbooks.com/shops). The low grouped displays draw on [Asan and Indrachok in the morning](https://shilapatra.com/detail/172118) and [Asan market photographs](https://risingnepaldaily.com/news/42919). The bowl shelves and gong draw on the [Dabali Marg showroom](https://healingsingingbowls.com/blog/healing-singing-bowls-new-shop-at-dabali-marg-thamel-b42.html) and its [bowl displays](https://healingsingingbowls.com/brand/2-om-sajan). These are design references only. The furniture uses ShopKit finishes and the goods use the existing ShopGoods library and Asan produce meshes. All names and prints remain those of the game.
+
+Each room retains one local light, the fan, power transitions, window stock and distant proxy. Structural parts stay with the shell and small fittings use the existing near tier. The room check exercises all nine arrangements at 5.4 m width, tests the stock against the supporting surfaces and checks the contact sections against the visible edge. The street check still exercises 24 shops. For visual comparison, enter from the pavement, look across the bay, inspect the tray at the rear counter, return it, turn and walk out. The expedition save must stay unchanged.
 
 ## 1. Audit and quality target
 
@@ -196,7 +210,40 @@ The [Windows project](../godot/project.godot) uses Godot 4.8 .NET, Vulkan and th
 
 ## 6. Acceptance checklist
 
-The Godot workflow runs [all 48 dressings](../godot/tools/check-shop-rooms.gd) and the [24-shop street](../godot/tools/check-shop-street.gd) after the build. These check physical clearances, support, lighting, stock counts and streaming. The street fixture measures visibility and residency. Hardware frame times require a separate run.
+The Godot workflow runs [all 48 dressings](../godot/tools/check-shop-rooms.gd) and the [24-shop street](../godot/tools/check-shop-street.gd) after the build. These check physical clearances, support, lighting, stock counts and streaming. The headless checks count frustum coverage, rays, resident instances and scene visibility flags. Their full-mesh triangle budgets precede renderer culling and mesh LOD selection.
+
+### Rendered shop street
+
+Use [profile-shop-street.gd](../godot/tools/profile-shop-street.gd) on a hosted Windows desktop with the imported Godot 4.8 .NET debug build. From `godot/`, supply the console executable in `GODOT` and a new output directory. A headless run cannot supply these counters.
+
+```powershell
+$out = (New-Item -ItemType Directory (Join-Path $env:RUNNER_TEMP "shop-views")).FullName
+& $env:GODOT --path . --display-driver windows --rendering-method mobile --rendering-driver d3d12 --audio-driver Dummy --windowed --resolution 960x540 --fixed-fps 60 --script res://tools/profile-shop-street.gd -- "--shop-output=$out"
+```
+
+This is a staged daytime view of the 24 production rooms from the street check, covering 16 trades and three layouts. The original rows gave 24 clear centre rays but only [14 qualifying openings](https://github.com/albalaeff/Everest-Game/actions/runs/52703500744/job/163108335963) at the player's field of view. The profiling script alone moves the rows to x = ±14.6 m, starting at z = −13.7 m with 7.85 m spacing and ∓81.5° yaw towards the street. Each doorway retains its original width.
+
+- **Camera.** Standing eye at (0, 1.63, 0) facing −Z, zero pitch, no input, vertical FOV 71°, near/far 0.045/18,000 m, seed 655. The 960 × 540 window presents a 1920 × 1080 render target. The script checks the captured dimensions.
+- **Quality.** High viewport settings with native 3D scale, 4× MSAA, no FXAA, mesh LOD threshold 1 px and occlusion culling enabled. One sun at (−44°, −30°, 0°), four blended splits to 160 m, 4096 shadow atlas. Fixed filmic daylight isolates the shops from city scenery, traffic and weather.
+- **Matched views.** Enter from z = 100 m, call the existing room visitor once at the eye, wait eight drawn frames and read three consecutive frames after drawing. Unload at z = 100 m and repeat. Compare each room's active tier, resident stock and both render passes. The fixed 60 Hz step controls the clock. The room visitor advances only on the staged position changes.
+- **Aperture test.** After saving the clean frames, switch unshaded, depth-tested cards 13 cm behind the doors from red to green. Their projected spans must be disjoint. An opening counts only if both channels change in the expected directions by at least 0.55 over a continuous 2 × 6 pixel patch at eye height. The cards cast no shadows and appear only in the diagnostic frames. A visible opening does not imply a fully furnished interior at that distance.
+
+#### Windows baseline
+
+[Source `837a3ed5`](https://github.com/albalaeff/Everest-Game/tree/837a3ed50028f8b16b1598be48d22a6c9271c31a) · [Profiling script used for the run](https://github.com/albalaeff/Everest-Game/blob/a84fd3879331169b37e52bda6e706535437f13cd/godot/tools/profile-shop-street.gd) · [Windows log and frames](https://github.com/albalaeff/Everest-Game/actions/runs/52704028139/job/163110022880)
+
+Godot 4.8 .NET (`6b1d9928d`), Mobile, D3D12, Microsoft Basic Render Driver. **24 of 24 openings** passed. The four most distant openings each passed with a two-pixel strip. The three clean readings on approach and the three on return matched.
+
+| Viewport pass | Objects | Primitives | Draws reported |
+|---|---:|---:|---:|
+| Visible | 148 | 202,036 | 148 |
+| Shadow | 52 | 136,084 | 52 |
+
+Four rooms had fittings active, six had the full shell only and fourteen used the distant exterior. Two local lights were active. The [room visitor](../godot/src/Kathmandu/ShopRoom.gd) measures distance to the room centre at local (0, 1.5, −3.8). On approach the proxy yields to the shell at 54 m or less, fittings activate inside 32 m and lights inside 24 m. On departure the corresponding shell and fitting limits are 60 and 38 m. Non-expedition stock unloads beyond 55 m. The fitting instance count before renderer culling was 4,429, with 15,858 resident. Leaving returned residency to 12,811. The two exterior tiers were mutually exclusive at both observations. No duplicate batch was established, so the rendering policy stays unchanged.
+
+Interpret these as **Godot Mobile viewport counters**. In [the Windows build's renderer](https://github.com/godotengine/godot/blob/6b1d9928daae3867beddb1110a99468b4b09cf34/servers/rendering/renderer_rd/forward_mobile/render_forward_mobile.cpp#L982-L985), visible objects and draws both use the culled geometry list size. [Each shadow pass writes its own list size](https://github.com/godotengine/godot/blob/6b1d9928daae3867beddb1110a99468b4b09cf34/servers/rendering/renderer_rd/forward_mobile/render_forward_mobile.cpp#L1641-L1647), so only the last pass's draw value survives. It does not give a four-cascade draw total. The [primitive counter](https://github.com/godotengine/godot/blob/6b1d9928daae3867beddb1110a99468b4b09cf34/servers/rendering/renderer_rd/forward_mobile/render_forward_mobile.cpp#L2339-L2359) accumulates surface primitives, but the mesh LOD path does not multiply the selected count by the instance count. These fields cannot establish exact D3D12 calls, expanded triangle totals, visible fragments, or hardware frame times.
+
+### Remaining acceptance checks
 
 On a pull request the [grade check](../godot/tools/check-kathmandu-grade.gd) sweeps the player capsule through each new side aisle and uses normal input for entry, payment and exit. In the Windows scene artifact each seller sheet shows the doorway view, the seller and then the side bay at eye height. Compare the full sheets with their corresponding exterior views.
 

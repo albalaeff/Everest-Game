@@ -36,6 +36,14 @@ static func stopped(parent: Node3D, path: String, anchor: Transform3D) -> Node3D
 func build(parent: Node3D) -> bool:
 	employee = stopped(parent,Clerk.MODEL,Transform3D.IDENTITY)
 	visitor = stopped(parent,Clerk.PASSENGER,OPPOSITE)
+	if visitor == null:
+		return false
+	var skins := visitor.find_children("*", "MeshInstance3D", true, false)
+	if skins.size() != 1:
+		return false
+	var skin := skins[0] as MeshInstance3D
+	skin.set_surface_override_material(0, preload("res://climbers/traveller/canvas.tres"))
+	skin.set_surface_override_material(1, preload("res://climbers/traveller/portrait.tres"))
 	return clerk.bind(employee) and passenger.bind(visitor,OPPOSITE)
 
 func pose(t: float) -> void:

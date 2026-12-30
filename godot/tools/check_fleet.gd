@@ -63,6 +63,8 @@ func _initialize() -> void:
     for name in ["Rank", "Kite", "Crest", "Volt", "Ridge", "Local", "Tempo", "Bus", "Freight", "Moto", "Scooter", "Hero"]:
         check_vehicle(name, parts(name))
         check_lamps(name)
+        if name in ["Local", "Tempo"]:
+            check_transit(name)
     for name in ["Roadster", "Trishaw"]:
         check_vehicle(name, parts(name))
     # What stands at the kerb: a barrow, roadworks, and the drum the policeman stands on.
@@ -108,6 +110,32 @@ func check_vehicle(name: String, car: Dictionary) -> void:
     check(car.Proxy[0] < 1000, name + " silhouette")
     print("%-8s %6d / %5d / %3d triangles" % [name, near, far, car.Proxy[0]])
 
+# Local's rack supports its load. Tempo has an open rear but still has a floor
+# and a bulkhead when the detailed benches and inside surfaces drop away.
+func check_transit(name: String) -> void:
+    var root := (load("res://vehicles/" + name + ".glb") as PackedScene).instantiate()
+    var local := name == "Local"
+    var driver := Vector3(.42, .90, -1.16) if local else Vector3(0, .84, -.70)
+    var seat := root.find_child("SeatFR", true, false) as Node3D
+    check(seat != null and seat.position.is_equal_approx(driver), name + " driver anchor")
+    var seats := places(name, "Seat") if local else places(name, "Side")
+    check(seats.size() == (11 if local else 8), name + " seats")
+    for level in ["Distance", "Proxy"]:
+        var part := root.find_child(level, true, false) as MeshInstance3D
+        if level == "Proxy":
+            check(part.mesh.get_faces().size() <= 900 * 3, name + " transit silhouette budget")
+        var mesh := part.mesh.generate_triangle_mesh()
+        if local:
+            check(part.mesh.get_aabb().end.y > 2.12, level + " lost the roof load")
+            var support := mesh.intersect_segment(Vector3(-1, 2.01, 1.24), Vector3(1, 2.01, 1.24))
+            check(not support.is_empty(), level + " unsupported luggage")
+        else:
+            for x in [-.2, 0., .2]:
+                var rear := Vector3(x, 1.03, 2.1)
+                var hit := mesh.intersect_segment(rear, Vector3(x, 1.03, -.7))
+                check(not hit.is_empty() and hit.position.z < 1.55, level + " lost Tempo interior or opening")
+    root.free()
+
 # A clear lens has a lamp behind it: nobody looks through it into the empty body or at the road.
 func check_lamps(name: String) -> void:
     var root := (load("res://vehicles/" + name + ".glb") as PackedScene).instantiate()
@@ -152,7 +180,9 @@ func check_lamps(name: String) -> void:
                 where = from
         if seen > 0:
             print("%-8s %-10s %.1f %% of the looks into its lamps go through them" % [name, part.name, 100 * lost / seen])
-            check(lost < .03 * seen, "%s: you can see through a lamp near %s" % [name, where])
+            # Guard the corner divider and the two round lamps on these clear covers.
+            var limit := .001 if name in ["Local", "Tempo"] else .03
+            check(lost < limit * seen, "%s: you can see through a lamp near %s" % [name, where])
     root.free()
 
 func places(name: String, prefix: String) -> Array[Vector3]:

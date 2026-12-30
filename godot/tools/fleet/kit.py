@@ -52,7 +52,20 @@ class Build(Good):
         yield self
         self._far = before
 
-    def add(self, p, n, uv, tris, colour, stuff, value=0.0, glass=False, clear=0.0025, **_):
+    def add(
+        self,
+        p,
+        n,
+        uv,
+        tris,
+        colour,
+        stuff,
+        value=0.0,
+        glass=False,
+        clear=0.0025,
+        far_only=False,
+        **_,
+    ):
         p, n, uv = np.asarray(p, float), unit(np.asarray(n, float)), np.asarray(uv, float)
         c = colour(p, n, uv) if callable(colour) else rgb(colour)
         c = np.clip(np.broadcast_to(c, (len(p), 3)), 0, 1)
@@ -69,6 +82,7 @@ class Build(Good):
                 glass=glass,
                 both=self._both,
                 far=self._far,
+                far_only=far_only,
                 mesh=self.mesh,
                 bare=self.bare,
                 clear=np.full(len(p), clear),
@@ -228,7 +242,12 @@ class Build(Good):
     def whole(self, glass, far=False, mesh=...):
         """All opaque or all glass surfaces as one mesh, the left side with them. ``mesh`` picks
         one part that opens, or None for what stays."""
-        got = [q for q in self.parts if q["glass"] == glass and (q["far"] or not far)]
+        # A coarse interior can replace the liner that disappears at distance.
+        got = [
+            q
+            for q in self.parts
+            if q["glass"] == glass and (q["far"] if far else not q["far_only"])
+        ]
         out = []
         for q in got:
             if mesh is ... or q["mesh"] == mesh:
@@ -305,16 +324,24 @@ class Build(Good):
                 own = self.whole(kind, mesh=name)
                 if own:
                     out.mesh(name + ("Glass" if kind else ""), own)
-        level = lower(self.whole(False, True), self.whole(True, True), middle)
+        transit = self.name in ("Local", "Tempo")
+        rear_lenses = self.name == "Tempo"
+        level = lower(
+            self.whole(False, True),
+            self.whole(True, True),
+            middle,
+            lamps=transit,
+            rear_lenses=rear_lenses,
+        )
         out.mesh("Distance", level)
         size = [len(body["t"]), len(glass["t"]) if glass else 0, len(level["t"])]
         if self.wheels:
             last = with_wheels(level, self.wheels, hubs)
         else:
             last = level
-        # Keep the seams between paint and windows on the small cars in the traffic grid.
-        panels = self.name in ("Rank", "Kite", "Crest", "Ridge")
-        proxy = lower(last, None, far, proxy=True, panels=panels)
+        # Keep the seams between paint and windows on these traffic silhouettes.
+        panels = transit or self.name in ("Rank", "Kite", "Crest", "Ridge")
+        proxy = lower(last, None, far, proxy=True, panels=panels, rear_lenses=rear_lenses)
         out.mesh("Proxy", proxy)
         size.append(len(proxy["t"]))
         for name, wheel in self.wheels.items():
@@ -446,7 +473,7 @@ def finer(p, n, uv, who, t, longest, panel):
     return p, n, uv, who, t
 
 
-def lower(m, glass, faces, *, proxy=False, panels=False):
+def lower(m, glass, faces, *, proxy=False, panels=False, lamps=False, rear_lenses=False):
     """A mesh for further off: glass turned to dark paintwork, small parts gone."""
     meshoptimizer = _simplifier()
 
@@ -460,7 +487,16 @@ def lower(m, glass, faces, *, proxy=False, panels=False):
         m = {q: np.vstack([m[q], g[q] + (base if q == "t" else 0)]) for q in m}
     # Lettering is cheap and would not survive: it goes along as it is.
     print_ = np.isin(m["k"][m["t"][:, 0], 0], (STUFF["print"], STUFF["plate"]))
-    prints, t = m["t"][print_], m["t"][~print_]
+    keep = print_.copy() if not proxy else np.zeros_like(print_)
+    if rear_lenses:
+        # Four flat lenses on Tempo's rear panel. Reserve their eight triangles
+        # before simplification so neither diagonal can take the body colour.
+        first = m["t"][:, 0]
+        rear = (m["p"][first, 2] > 0) & np.isin(m["k"][first, 0], (STUFF["tail"], STUFF["amber"]))
+        keep |= rear
+        faces -= int(rear.sum())
+    fixed, t = m["t"][keep], m["t"][~(keep | print_)]
+    old = t
     p = m["p"]
     # Panels of different stuff share their edges here, so that the edges can be thinned too.
     _, first, back = np.unique(
@@ -495,7 +531,6 @@ def lower(m, glass, faces, *, proxy=False, panels=False):
     # Each triangle takes its stuff and colour from what lay under its middle.
     from scipy.spatial import cKDTree
 
-    old = m["t"][~print_]
     corner = p[old]
     area = np.linalg.norm(
         np.cross(corner[:, 1] - corner[:, 0], corner[:, 2] - corner[:, 0]), axis=1
@@ -519,12 +554,19 @@ def lower(m, glass, faces, *, proxy=False, panels=False):
     c = m["c"][src].copy()
     c[:, 3] = m["c"][first][corners][:, 3]
     v = dict(p=q[corners], n=n[corners], uv=np.zeros((len(corners), 2)), k=m["k"][src], c=c)
+    if lamps and glass:
+        # Apply the lamp finish after simplification. Weighting bright lenses like panels
+        # can change the extrema that FleetKind reads as axle-relative vehicle length.
+        covers = np.r_[np.zeros(base, dtype=bool), glass["k"][:, 0] == 1]
+        lens = covers[src]
+        v["k"][lens, 0] = STUFF["bowl"]
+        v["c"][lens, :3] = rgb("aeb3b5")
     # Join the corners that came out alike.
     key = np.c_[corners, np.round(v["k"] * 100), np.round(v["c"][:, :3] * 255)].astype(np.int64)
     _, one, back = np.unique(key, axis=0, return_index=True, return_inverse=True)
     out = {**{k: x[one] for k, x in v.items()}, "t": back.reshape(-1, 3)}
-    if len(prints) and not proxy:
-        used, back = np.unique(prints, return_inverse=True)
+    if len(fixed):
+        used, back = np.unique(fixed, return_inverse=True)
         own = {**{k: m[k][used] for k in v}, "t": back.reshape(-1, 3) + len(out["p"])}
         out = {k: np.vstack([out[k], own[k]]) for k in out}
     return out

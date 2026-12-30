@@ -100,7 +100,7 @@ public partial class City : Node3D
         _occupants = new Occupants(this, looks, _life.Vehicles);
         _traveller = new Traveller(this)
         {
-            Among = _passage.Press, Beside = _passage.Beside, PlantedPalm = _life.Contacts.Palm
+            Weather = _valley.Day, Among = _passage.Press, Beside = _passage.Beside, PlantedPalm = _life.Contacts.Palm
         };
         BuildLuggage();
         _rudi = new(this);
@@ -521,6 +521,7 @@ public partial class City : Node3D
             if (Trip.Stowed) _towYaw = _yaw;
             OnFootCamera(dt);
         }
+        _traveller.Blink(dt);
         EaseShot(dt);
         _valley.Step(dt, GetViewport().GetCamera3D()?.GlobalPosition ?? _camera.Position);
         if (GetViewport().GetCamera3D() is { } eye)
