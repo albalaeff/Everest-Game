@@ -1,4 +1,4 @@
-name: Kathmandu transit • Matched before and after views
+name: Kathmandu transit • Compare the original viewport sizes
 on:
   push:
     branches: ['test/654-transit-837a3ed']
@@ -88,7 +88,13 @@ jobs:
                   label(x,478,caption,13,"#52666C" if x==36 else "#087769","Helvetica-Bold")
                   img=ImageReader(str(Path(folder+("Motion" if motion else "Still"))/shot))
                   w,h=img.getSize()
-                  assert 1.65 < w/h < 1.82
+                  print("CAPTURE",shot,w,h)
+                  assert w > h >= 540
+                  if folder=="old":
+                      reference_size=(w,h)
+                  else:
+                      assert (w,h)==reference_size
+                  assert 324*w/h <= 577
                   c.drawImage(img,x,146,576,324,preserveAspectRatio=True,anchor="c")
               label(36,104,note,17)
               c.setStrokeColor(HexColor("#CBD5D3"))
@@ -106,7 +112,8 @@ jobs:
           assert len(doc)==len(pages)
           overview=pymupdf.open()
           for idx,page in enumerate(doc):
-              assert len(page.get_images())==2 and pages[idx][1] in page.get_text()
+              assert len(page.get_images())==2
+              assert pages[idx][1] in page.get_text()
               if idx%4==0:
                   sheet=overview.new_page(width=1240,height=1220)
               x,y=(idx%2)*620,((idx%4)//2)*305
