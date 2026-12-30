@@ -85,6 +85,14 @@ The speaker looks towards a named landmark before raising the nearer hand. When 
 
 The nearest 24 live poses share one texture. Three extra texels per pose carry mouth, expression and gaze controls. In the head mesh, six four-bit weights occupy the unused tint RGB bytes. Eye and lower lid weights use the fractional part of the part number. The source skeleton supplies these weights before facial joints are merged for batching. Hair tint, garment data and the skinning indices remain separate.
 
+### Vendor gestures
+
+A seller keeps a preferred hand, pace, head tilt and response to customers. Each has four or five takes from a sweep across the display, an edge-on beat, indicating a detail, a small inward invitation, a downward settling motion and showing a width. The last two choices sit out the next draw. Idle time has a separate sequence. The shop retains the seller’s place in the conversation sequence when the street streams back in.
+
+In a walk-in shop, approach the counter and pause. The keeper acknowledges one arrival, lets the customer browse and releases the pose on departure. At Boudha ask a keeper twice with E. Follow the glance towards the display and the return of the hand. In Asan try a free seller and someone busy with a pan or string. Busy hands finish their task, with the response visible in the face. Mira uses her right hand to quote a price, leaving the fruit and the scale to her left.
+
+The conversation workflow records `shop+inside`, `stall` and `work` on Windows. It samples the palm normal after live corrections and checks the staged sales frames on each build. In the replay look for a short, readable accent, relaxed fingers on return and room between the forearm and the counter. Check interrupted turns and verify that only the actor who was addressed responds.
+
 ## Who keeps the shops
 
 Every small shop whose goods are set out ([the shops](kathmandu-goods.md#the-small-shops-under-the-houses)) has somebody in it, if there is room to stand. [ShopFront.gd](../godot/src/Kathmandu/ShopFront.gd) looks for the place among the goods it has just laid out (`_tend`): behind the counter where both hands can lie on it, behind a lower one with their hands at their sides, or beside the goods. [Keepers](../godot/src/Kathmandu/Crowds/Keepers.cs) puts them there, dressed for the trade, and the same one every time. They come and go with the shop's hours. They look round their goods, watch whoever stops at the window, and ask the player in now and then. In the evening the shop's lamp hangs before them, so that their face is lit.

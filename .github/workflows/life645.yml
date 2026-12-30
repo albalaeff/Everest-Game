@@ -26,7 +26,7 @@ jobs:
   life:
     if: github.event.repository.private == false && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: windows-2025
-    timeout-minutes: 45
+    timeout-minutes: 85
     defaults:
       run:
         shell: pwsh
@@ -99,8 +99,9 @@ jobs:
           ($lines -match '^LIFE ') >> $env:GITHUB_STEP_SUMMARY
 
       - name: Observe arrivals, Boudha, Ason and Thamel in the Windows scene
-        # On different machines in December 2026 the same 333 frames took from 12 to 22 minutes.
-        timeout-minutes: 32
+        # Allow for software rendering of all four routes and the wait for
+        # the scale to clear before the price reply, plus the earlier import.
+        timeout-minutes: 58
         run: |
           Add-Type -AssemblyName System.Windows.Forms
           $desktop = [System.Windows.Forms.SystemInformation]::VirtualScreen
@@ -115,15 +116,15 @@ jobs:
           $lines = Get-Content $log
           if ($lines -cnotcontains 'LIFE COMPLETE' -or ($lines -match '^(SCRIPT )?ERROR:')) { throw 'Incomplete street life run' }
           "Fixed-step Windows scene at 60 physics ticks/s. Play frame sequences at 10 fps. No hardware speed measurement." >> $env:GITHUB_STEP_SUMMARY
-          ($lines -match '^LIFE (arrivals |trade |boudha 40 |ason 200 )') >> $env:GITHUB_STEP_SUMMARY
+          ($lines -match '^LIFE (arrivals |trade |boudha 40 |ason 200 |Mira )') >> $env:GITHUB_STEP_SUMMARY
 
-      - name: Verify all five frame sequences and keep only named game images
+      - name: Verify all six frame sequences and keep only named game images
         if: always()
         run: |
           Add-Type -AssemblyName System.Drawing
           $out = New-Item -ItemType Directory "$env:RUNNER_TEMP\views"
           $missing = 0
-          $ranges = @{ pickup = 40; arrivals = 60; boudha = 40; ason = 200; thamel = 30 }
+          $ranges = @{ pickup = 40; arrivals = 60; boudha = 40; ason = 200; mira = 17; thamel = 30 }
           foreach ($place in $ranges.Keys) {
             $last = $ranges[$place]
             $source = if ($place -eq 'pickup') { 'pickup' } else { 'life' }
@@ -143,6 +144,12 @@ jobs:
                 if ($colors.Count -lt 8) { throw "Blank view $name" }
               } finally { $frame.Dispose() }
               Copy-Item $file $out.FullName
+              if ($place -eq 'mira' -and $i -in 0,6,10,11,17) {
+                $data = [Convert]::ToBase64String([IO.File]::ReadAllBytes($file))
+                for ($k = 0; $k -lt $data.Length; $k += 6000) {
+                  Write-Host ("PHOTO mira-$i " + $data.Substring($k,[Math]::Min(6000,$data.Length-$k)))
+                }
+              }
             }
           }
           if ($missing) { throw "Missing $missing game frames" }

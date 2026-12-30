@@ -184,28 +184,40 @@ public sealed class ClimbDebrief(Texts texts, double sunFrom)
             {
                 return Said("died.cold", Tone.Bad);
             }
-            if (facts.LethalLanding is { } lethal
-                && facts.Falls.LastOrDefault() is { Held: true, Impact: { } impact } fatalFall
-                && impact >= lethal)
+            // The final recorded impact identifies a fatal landing independently of the drop.
+            var lethalFall = facts.LethalLanding is { } lethal
+                && facts.Falls.LastOrDefault() is { Impact: { } impact } latest
+                && impact >= lethal
+                    ? latest
+                    : null;
+            if (lethalFall is { Held: true })
             {
-                return Said("died.fall-held", Tone.Bad, ("drop", Round(fatalFall.Drop)));
+                return Said("died.fall-held", Tone.Bad, ("drop", Round(lethalFall.Drop)));
             }
-            Fall? worst = null;
-            foreach (var fall in unroped)
+            var causeFall = lethalFall is { Held: false } ? lethalFall : unroped.MaxBy(fall => fall.Drop);
+            if (causeFall is null)
             {
-                if (worst is null || fall.Drop > worst.Drop)
-                {
-                    worst = fall;
-                }
+                return Said("died.unknown", Tone.Bad);
             }
-            var drop = Round(worst?.Drop ?? 0);
-            var cause = worst?.Broke == true
-                ? worst.TwoOn == true ? "died.ladder-two-on" : "died.ladder"
-                : worst?.LooseCrampon == true ? "died.fall-crampon" : "died.fall";
+            var drop = Round(causeFall.Drop);
+            var cause = causeFall.Broke == true
+                ? causeFall.TwoOn == true ? "died.ladder-two-on" : "died.ladder"
+                : causeFall.LooseCrampon == true ? "died.fall-crampon" : "died.fall";
             return Said(cause, Tone.Bad, ("drop", drop));
         }
         if (injuries.Count > 0)
         {
+            if (unroped.Count == 0)
+            {
+                // An injury alone does not establish a fall without a rope.
+                var evacuated = page.Evacuated is not null;
+                var key = evacuated ? "verdict.evacuated" : "verdict.hurt";
+                return new DebriefVerdict(
+                    key,
+                    texts.Say($"{key}.recorded-injuries", ("injuries", Hurt(injuries))),
+                    evacuated ? Tone.Bad : Tone.Warn);
+            }
+
             // A hard landing: carried down with a bone broken, or on to the camp on a sprain (#241).
             var worst = unroped.Aggregate(0.0, (most, fall) => Math.Max(most, fall.Drop));
             var fills = new (string, object)[] { ("drop", Round(worst)), ("injuries", Hurt(injuries)) };

@@ -19,7 +19,12 @@ on:
       - "godot/src/Core/Kathmandu/Crowds/Expression.cs"
       - "godot/src/Kathmandu/Face.cs"
       - "godot/src/Kathmandu/StreetLife.Social.cs"
+      - "godot/src/Kathmandu/StreetLife.People.cs"
+      - "godot/src/Kathmandu/StreetLife.Market*.cs"
       - "godot/src/Kathmandu/Asan/Acting.Company.cs"
+      - "godot/src/Kathmandu/Asan/Acting.Sales.cs"
+      - "godot/src/Kathmandu/Asan/Crowd.Talk.cs"
+      - "godot/src/Core/Kathmandu/Crowds/VendorManner.cs"
       - "godot/src/Core/Kathmandu/Crowds/*Viseme*.cs"
 permissions:
   contents: read
@@ -34,8 +39,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        scene: [stands, shop, company+guide]
-    timeout-minutes: 32
+        # A stallholder may spend up to 15 simulated seconds putting goods
+        # down before the reply. Record the occupied worker independently.
+        scene: [stands, shop+inside, stall, work, company+guide]
+    timeout-minutes: ${{ matrix.scene == 'stall' && 55 || 45 }}
     defaults:
       run:
         shell: pwsh
@@ -85,7 +92,7 @@ jobs:
       # Real 60 Hz simulation under fixed time. The desktop renderer is allowed to
       # use WARP. Output is suitable for pose inspection and not hardware FPS claims.
       - name: Talk to a visitor and a keeper, watch a group, ask a guide and leave
-        timeout-minutes: 24
+        timeout-minutes: ${{ matrix.scene == 'stall' && 38 || 24 }}
         run: |
           $out = New-Item -ItemType Directory "$env:RUNNER_TEMP\conversations"
           $env:EVEREST_KTM_BAZAAR = $out.FullName
@@ -107,7 +114,7 @@ jobs:
         if: always()
         run: |
           $out = "$env:RUNNER_TEMP\conversations"
-          foreach ($shot in 'stands-006','stands-010','stands-025','stands-041','stands-068','shop-002','shop-005','shop-007','shop-009','shop-015','shop-022','shop-032','shop-040','shop-056','shop-078','company-002','company-016','company-030','guide-023','guide-030','guide-032','guide-035','guide-041','guide-048') {
+          foreach ($shot in 'stands-006','stands-010','stands-025','stands-041','stands-068','shop-002','shop-005','shop-007','shop-009','shop-015','shop-022','shop-032','shop-040','shop-056','shop-078','inside-008','inside-015','inside-023','inside-034','stall-034','stall-043','stall-057','work-032','company-002','company-016','company-030','guide-023','guide-030','guide-032','guide-035','guide-041','guide-048') {
             $path = Join-Path $out "$shot.jpg"
             if (!(Test-Path -LiteralPath $path)) { continue }
             $encoded = [Convert]::ToBase64String([IO.File]::ReadAllBytes($path))
@@ -127,7 +134,7 @@ jobs:
           from PIL import Image
 
           root = Path(environ['RUNNER_TEMP']) / 'conversations'
-          for name, minimum in [('stands', 110), ('shop', 110), ('company', 30), ('guide', 25)]:
+          for name, minimum in [('stands', 110), ('shop', 110), ('inside', 55), ('stall', 110), ('work', 110), ('company', 30), ('guide', 25)]:
               if name not in environ['SCENE'].split('+'):
                   continue
               frames = []
@@ -142,8 +149,49 @@ jobs:
                   raise ValueError(f'Incomplete {name} sequence: {len(frames)}')
               print(name, len(frames), 'frames, 10 frames per simulated second')
               frames[0].save(root / f'{name}.gif', save_all=True, append_images=frames[1:], duration=100, loop=0)
+              # A GIF encoder can combine identical frames. Check the decoded
+              # playback clock including holds, then print one strip per second
+              # for the four sellers so a reviewer can inspect every interval.
+              with Image.open(root / f'{name}.gif') as preview:
+                  elapsed = 0
+                  for i in range(preview.n_frames):
+                      preview.seek(i)
+                      duration = preview.info.get('duration', 0)
+                      if duration <= 0 or duration % 100:
+                          raise ValueError(f'Bad delay in {name} at frame {i}')
+                      elapsed += duration
+                  if elapsed != len(frames) * 100:
+                      raise ValueError(f'Bad playback duration for {name}')
+                  print(name, '1x playback duration (ms)', elapsed)
           '@ | python -
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
+
+      - name: Show the sellers in order at 100 ms intervals
+        if: matrix.scene == 'shop+inside' || matrix.scene == 'stall' || matrix.scene == 'work'
+        run: |
+          Add-Type -AssemblyName System.Drawing
+          foreach ($name in $env:SCENE.Split('+')) {
+            $files = @(Get-ChildItem "$env:RUNNER_TEMP\conversations\$name-*.jpg" | Sort-Object Name)
+            for ($i = 0; $i -lt $files.Count; $i += 10) {
+              $count = [Math]::Min(10,$files.Count - $i)
+              $sheet = [Drawing.Bitmap]::new(160 * $count,216)
+              $canvas = [Drawing.Graphics]::FromImage($sheet)
+              $bytes = [IO.MemoryStream]::new()
+              try {
+                for ($j = 0; $j -lt $count; $j++) {
+                  $frame = [Drawing.Image]::FromFile($files[$i+$j].FullName)
+                  $tile = [Drawing.Rectangle]::new(160 * $j,0,160,216)
+                  try { $canvas.DrawImage($frame,$tile,280,0,400,540,[Drawing.GraphicsUnit]::Pixel) }
+                  finally { $frame.Dispose() }
+                }
+                $sheet.Save($bytes,[Drawing.Imaging.ImageFormat]::Jpeg)
+                $data = [Convert]::ToBase64String($bytes.ToArray())
+                for ($k = 0; $k -lt $data.Length; $k += 6000) {
+                  Write-Host ("STRIP $name-$i " + $data.Substring($k,[Math]::Min(6000,$data.Length-$k)))
+                }
+              } finally { $bytes.Dispose(); $canvas.Dispose(); $sheet.Dispose() }
+            }
+          }
 
       - uses: actions/upload-artifact@v7
         if: always()
@@ -152,6 +200,9 @@ jobs:
           path: |
             ${{ runner.temp }}/conversations/stands-*.jpg
             ${{ runner.temp }}/conversations/shop-*.jpg
+            ${{ runner.temp }}/conversations/inside-*.jpg
+            ${{ runner.temp }}/conversations/stall-*.jpg
+            ${{ runner.temp }}/conversations/work-*.jpg
             ${{ runner.temp }}/conversations/company-*.jpg
             ${{ runner.temp }}/conversations/guide-*.jpg
             ${{ runner.temp }}/conversations/*.gif

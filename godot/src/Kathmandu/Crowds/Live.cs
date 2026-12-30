@@ -120,7 +120,9 @@ internal sealed partial class Live
         acting.Bear(poise);
         if (PointWeight > .001f) acting.Indicate(PointSide, _direction, PointWeight);
         acting.Nod((.09f * _brace + .11f * _bow + (f.Clip == Clip.Greet ? 0 : _face.Nod)) * ease);
-        if (_ack > .001f && f.Hand <= 0 && !Bound(f.Clip)) acting.Acknowledge(1, _ack * ease);
+        if (_ack > .001f && f.Hand <= 0 && !Bound(f.Clip)) acting.Acknowledge(f.Seller?.Side ?? 1, _ack * ease);
+        if (f.Seller is { } seller)
+            acting.Incline(seller.Tilt * ease * _heed);
         if (Strapped(f.Clip)) acting.Clutch(skull, palms);
         bool bound = Bound(f.Clip), held = bound || Strapped(f.Clip);
         // What they are at stays where it is, also when they have shifted out of somebody's way.
@@ -301,6 +303,11 @@ internal sealed partial class Live
             // Nobody looks over their own back: round as far as the neck goes, or not at all.
             if (Abs(look) > 2) at = null;
             look = Strapped(f.Clip) ? Math.Clamp(look, -.5f, .5f) : Math.Clamp(look, -1.35f, 1.35f);
+        }
+        if (at is not null && _display > .001f && f.Seller is { } seller)
+        {
+            up = Mathf.Lerp(up, -.44f, _display);
+            look = Mathf.Lerp(look, (seller.Side == 0 ? 1 : -1) * .21f, _display);
         }
         _heed = Mathf.MoveToward(_heed, at is null ? 0 : 1, dt * 3.2f);
         if (_heed <= 0) (_look, _up) = (default, default);

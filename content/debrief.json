@@ -50,6 +50,8 @@
     "died.cold": "The cold killed you. Stopped in a wind colder than your clothes keep out, a body cools hour by hour: first the shivering, then the clumsiness, then you can't go on. Keep moving, get into a tent, or go down while you still can.",
     "verdict.evacuated": "You fell {drop} m with no rope to hold you, and it left you with {injuries}. You were treated on the ice and carried down: the climb ends here. Clip in before the ice and the ladders: the rope turns a fall into a scare.",
     "verdict.hurt": "You made it on {injuries}: a fall of {drop} m with no rope to hold you. A little harder, and it's a broken leg.",
+    "verdict.evacuated.recorded-injuries": "You were carried down with {injuries}. The climb ends here.",
+    "verdict.hurt.recorded-injuries": "Injuries from this climb: {injuries}.",
     "verdict.clean": "A clean climb: clipped in wherever a slip would have been a fall.",
     "verdict.saved": "The rope caught you {count} times. That's what it's for.",
     "verdict.lucky": "You made it, but you were lucky: {time} unclipped where a slip was a fall.",
@@ -60,6 +62,7 @@
     "died.cornice": "A cornice broke under you.",
     "died.fall": "You fell {drop} m, with no rope to hold you. Clip in before the ice and the ladders: the rope turns a fall into a scare.",
     "died.fall-held": "You fell {drop} m while clipped in. The impact was fatal.",
+    "died.unknown": "You died during the climb. The log does not confirm the cause.",
     "died.fall-crampon": "You fell {drop} m, with no rope to hold you, on a crampon that had come loose. It began at Base Camp: check your crampons before you set off, and clip in before the ice and the ladders.",
     "died.ladder": "The ladder broke under you, and no rope held you: you fell {drop} m. Clip in before you step onto a ladder.",
     "died.ladder-two-on": "The ladder slid off its edge under two of you, and no rope held you: you fell {drop} m. Cross a ladder one at a time, and clip in before you step onto it."
@@ -115,6 +118,8 @@
     "died.cold": "Тебя убил холод. Если стоять на ветру холоднее, чем держит одежда, тело остывает час за часом: сначала дрожь, потом неловкость, потом нет сил идти. Двигайся, укройся в палатке или спускайся, пока можешь.",
     "verdict.evacuated": "Ты упал с высоты {drop} м, и никакая верёвка тебя не удержала. Итог: {injuries}. Тебе оказали помощь на льду и снесли вниз: восхождение на этом закончено. Пристёгивайся до льда и лестниц: верёвка превращает падение в испуг.",
     "verdict.hurt": "Ты дошёл, но заработал травму: {injuries}. Упал с высоты {drop} м, и никакая верёвка тебя не удержала. Чуть сильнее — и это перелом ноги.",
+    "verdict.evacuated.recorded-injuries": "Тебя снесли вниз. Травмы за это восхождение: {injuries}. Восхождение закончилось.",
+    "verdict.hurt.recorded-injuries": "Травмы за это восхождение: {injuries}.",
     "verdict.clean": "Чистое восхождение: ты был пристёгнут везде, где срыв стал бы падением.",
     "verdict.saved": "Верёвка удержала тебя {count} раз. Для этого она и нужна.",
     "verdict.lucky": "Ты дошёл, но тебе повезло: {time} без страховки там, где срыв — падение.",
@@ -125,6 +130,7 @@
     "died.cornice": "Под тобой обломился карниз.",
     "died.fall": "Ты упал с высоты {drop} м, и никакая верёвка тебя не удержала. Пристёгивайся до льда и лестниц: верёвка превращает падение в испуг.",
     "died.fall-held": "Ты упал с высоты {drop} м, оставаясь пристёгнутым. Удар оказался смертельным.",
+    "died.unknown": "Ты погиб во время восхождения. Журнал не подтверждает причину.",
     "died.fall-crampon": "Ты упал с высоты {drop} м на расстегнувшейся кошке, и никакая верёвка тебя не удержала. Всё началось в базовом лагере: проверяй кошки перед выходом и пристёгивайся до льда и лестниц.",
     "died.ladder": "Лестница сорвалась под тобой, и никакая верёвка не удержала: ты упал с высоты {drop} м. Пристёгивайся до того, как ступить на лестницу.",
     "died.ladder-two-on": "Лестница соскользнула с кромки под вами двоими, и никакая верёвка не удержала: ты упал с высоты {drop} м. По лестнице ходят по одному, и пристёгивайся до того, как ступить на неё."

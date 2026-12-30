@@ -11,6 +11,7 @@ internal sealed class Expression
     internal int Nods;
     private float _age, _nextBlink, _sinceBlink, _nextLook, _nextNod, _sinceNod, _lastVoice;
     private float _reading, _duration, _replyRate, _turn, _x, _y, _tone;
+    private float _emphasis, _replyMood;
     private int _blinks;
     private uint _random;
     private bool _talking, _listening, _second;
@@ -33,11 +34,11 @@ internal sealed class Expression
         _line = null;
         _talking = _listening = _second = false;
         _blinks = Nods = 0;
-        _x = _y = _tone = 0;
+        _x = _y = _tone = _emphasis = _replyMood = 0;
         Open = Round = Wide = Seal = Brow = Cheek = Blink = Squint = Nod = Across = Down = 0;
     }
 
-    internal void Step(float dt, bool speaking, bool listening, string? line, Meant voice, Viseme lips)
+    internal void Step(float dt, bool speaking, bool listening, string? line, Meant voice, Viseme lips, VendorManner? seller = null)
     {
         _age += dt;
         if (speaking != _talking || listening != _listening || line != _line)
@@ -45,6 +46,12 @@ internal sealed class Expression
             (_talking, _listening, _line) = (speaking, listening, line);
             _turn = _reading = 0;
             _nextNod = listening ? .5f + 1.2f * Draw() : .35f + .8f * Draw();
+            if (seller is not null)
+            {
+                _replyMood = Draw();
+                _emphasis = .28f + .43f * Draw();
+                _nextNod *= (1.18f - .35f * seller.Focus) / seller.Pace;
+            }
             _duration = line is null ? 0 : Viseme.Duration(line);
             _replyRate = line is null ? 1 : Math.Clamp(_duration / 4.2f, .9f, 1.55f);
             _tone = line?.Contains('?') == true ? .52f : line?.Contains('!') == true ? .38f : .15f;
@@ -76,10 +83,26 @@ internal sealed class Expression
         float accent = Max(Open, Round) * .45f;
         float interest = cross ? -.62f : friendly ? .4f : speaking ? _tone : listening ? .13f : 0;
         float warm = friendly ? .62f : speaking && _tone == .38f ? .48f : listening ? .15f : 0;
+        float narrow = 0;
+        if (seller is not null && !cross && (speaking || listening || friendly))
+        {
+            // Eyes lead a reply. A listening smile builds more slowly, then
+            // falls away. Leave lips, including the silences, to the recording.
+            float t = _turn * seller.Pace;
+            float pull = Math.Clamp(1 - Abs(t - _emphasis) / .54f, 0, 1);
+            float smile = Math.Clamp(1 - Abs(t - _emphasis - .26f) / .86f, 0, 1);
+            float weight = .3f + .7f * pull * pull;
+            float welcome = friendly ? .9f : listening ? .55f : .32f + .45f * _replyMood;
+            interest = interest * (.56f + .44f * seller.Focus) +
+                seller.Brow * (.18f + .48f * weight) + .24f * weight * (_replyMood - .5f);
+            warm = Math.Clamp(.42f * warm + seller.Warmth * welcome * (.32f + .68f * smile)
+                - .09f * seller.Focus * weight, -.12f, .94f);
+            narrow = seller.Focus * (.05f + .15f * weight) * (1 - .55f * seller.Warmth);
+        }
         float relax = 1 - Exp(-dt * 8);
         Brow += (interest * (.78f + accent) + (cross ? -.15f : .3f) * accent - Brow) * relax;
         Cheek += (warm + .14f * Wide - Cheek) * relax;
-        Squint += ((cross ? .28f : .16f * Cheek) - Squint) * relax;
+        Squint += ((cross ? .28f : Max(0, .16f * Cheek + narrow)) - Squint) * relax;
 
         _sinceNod += dt;
         if ((listening || speaking) && _turn >= _nextNod)
@@ -90,6 +113,8 @@ internal sealed class Expression
         }
         float beat = Clamp01(_sinceNod / .52f);
         Nod = .066f * Sin(PI * beat) * Sin(PI * beat) * (Nods % 3 == 1 ? -.55f : 1);
+        if (seller is not null)
+            Nod *= .56f + .66f * seller.Focus + .3f * _replyMood;
         Eyes(dt);
     }
 

@@ -130,6 +130,7 @@ internal sealed partial class Crowd
             };
             var soul = Add(look, spot.At, spot.Yaw);
             (soul.Keeper, soul.There, soul.Own, soul.Goal, soul.Spot, soul.Bagged) = (true, true, spot.Does, i, spot, false);
+            if (spot.Does != Clip.Rest) soul.Seller = new VendorManner(spot.At.X, spot.At.Z, spot.Trade);
             // Some have just sold out of the top of the heap.
             if (spot.Does is Clip.Tend or Clip.TendLow && _random.Next(2) == 0) spot.Kit!.Wares[0].Gone = spot.Kit.Wares[1].Gone = true;
             Play(soul, spot.Does is Clip.Fry or Clip.Polish or Clip.Thread ? spot.Does : Pause(spot.Does), true);
@@ -612,16 +613,16 @@ internal sealed partial class Crowd
 
     private void Animate(Soul s, float dt)
     {
-        var (_, count) = s.Look.Rows[s.Clip];
         s.Blend = Min(1, s.Blend + dt * 2.6f);
         if (s.Keeper) Heed(s, dt);
+        var (_, count) = s.Look.Rows[s.Clip];
         if (Acting.Gait(s.Clip)) { s.Stride(dt); return; }
         if (s.Clip == Clip.Pedal) { s.Frame = (s.Frame + (s.Ride?.Speed ?? 0) * dt * .42f * count) % count; return; }
         // On the way over from another clip whole frames are shown, which jerks whatever moves by then: he settles first.
         if (s.Blend < 1 && Acting.Once(s.Clip)) return;
         int before = (int)s.Frame;
         // Steps on the spot keep time with the turn.
-        s.Frame += dt * Acting.Rate * (s.Clip == Clip.Shuffle ? 1.15f : .93f + .14f * (s.Seed % 1));
+        s.Frame += dt * Acting.Rate * (s.Clip == Clip.Shuffle ? 1.15f : ConversationBeat.Pace(s));
         if (s.Frame < count)
         {
             Cues(s, before, (int)s.Frame);

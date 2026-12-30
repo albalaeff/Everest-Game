@@ -42,7 +42,7 @@ internal sealed partial class Crowd : IThrong
     {
         if (s.Haul is not null) return Acting.Gait(s.Clip) && s.Clip != Clip.Pull ? Busy.Walking : Busy.Fixed;
         // A seller who only waits for custom, or talks, can turn a shoulder.
-        if (s.Keeper) return s.Clip is Clip.Wait or Clip.Call or Clip.Greet or Clip.Tell or Clip.Explain ? Busy.Browsing : Busy.Fixed;
+        if (s.Keeper) return s.Clip is Clip.Wait or Clip.Call || ConversationBeat.Expressive(s.Clip) ? Busy.Browsing : Busy.Fixed;
         if (!s.There) return Busy.Walking;
         return s.Clip is Clip.Stand or Clip.Shuffle ? Busy.Idle : Busy.Browsing;
     }

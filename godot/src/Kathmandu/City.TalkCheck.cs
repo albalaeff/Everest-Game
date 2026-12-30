@@ -22,6 +22,7 @@ public partial class City
         bool Asked(string name) => only == "" || only.Split('+').Contains(name);
         _faults.Clear();
         CheckFaces();
+        if (Asked("shop")) CheckSellerHands();
         _hud.Visible = OS.GetEnvironment("EVEREST_KTM_BAZAAR") != "";
         if (Asked("street"))
         {
@@ -99,12 +100,48 @@ public partial class City
             GD.Print($"KTM CROWD {name}: trade {one.Trade}, {one.Own}, {one.Shape.At.DistanceTo(one.At):0.00} m off");
             await Talk(name, new(one.Who, $"trade {one.Trade}", one.Shape.At, one.Shape.Yaw, 0, one.Shape, one.Who, true, true, false, 0, 9), one.At, () => "sells", greets: name == "stall", works: name == "work");
         }
+        if (only != "" && Asked("inside")) await ShopWelcome();
         if (Asked("asan")) await Market();
         // Longer, separately selectable checks. The ordinary eight greetings also measure
         // the speaker's face and palms, including in the headless pull request run.
         if (only != "" && Asked("company")) await CompanyAtBoudha();
         if (only != "" && Asked("guide")) await DirectionsAndDeparture();
         return _faults;
+    }
+
+    // The staff in the walk-in rooms have no spoken prompt. See the greeting
+    // from the checkout, wait for it to finish, then step back down the aisle.
+    private async Task ShopWelcome()
+    {
+        var shop = Streets.Shops[0];
+        var basis = new Basis(Vector3.Up, shop.Yaw);
+        var seller = shop.Door + basis * new Vector3(1.02f, 0, -6.66f);
+        var customer = shop.Door + basis * new Vector3(1, 0, -4.88f);
+        var door = shop.Door - basis.Z * .6f;
+        string folder = OS.GetEnvironment("EVEREST_KTM_BAZAAR");
+        for (int i = 0; i < 75; i++) await Wait(door, seller);
+        var shape = _life.Sights().Select(f => f.Shape).FirstOrDefault(f => f.Seller is not null
+            && ((f.At - seller) with { Y = 0 }).LengthSquared() < .12f);
+        Must("inside", shape is not null, "no keeper at the checkout");
+        if (shape is null) return;
+        int welcomes = 0, samples = 0, up = 0;
+        bool active = false;
+        float brow = 0;
+        for (int i = 0; i < 336; i++)
+        {
+            await Wait(i < 288 ? customer : door, seller);
+            if (folder != "") await Film(folder, "inside", i, "own");
+            if (!active && Acting.Sales(shape.Clip)) welcomes++;
+            active = Acting.Sales(shape.Clip);
+            if (!active || shape.Live is not { Drawn: true } live) continue;
+            samples++;
+            brow = Math.Max(brow, Math.Abs(live.Brow));
+            foreach (var palm in live.Palms)
+                if (palm.Origin.Y > .97f && palm.Basis.Y.Y > .62f) up++;
+        }
+        GD.Print($"KTM CROWD inside welcomes={welcomes} samples={samples} brow={brow:F3} upturned={up} final={shape.Clip}");
+        Must("inside", welcomes == 1 && samples > 30 && up == 0 && brow > .001f, "missing or repeated welcome, blank face or upturned palm");
+        Must("inside", !active && !shape.Listening, "keeper still presenting to an empty aisle");
     }
 
     // Up to everybody who sells in Asan, one after the other: each of them looks up at somebody who stands before their goods.
@@ -196,6 +233,7 @@ public partial class City
         float turned = 9, spin = 0, last = shape.Yaw;
         var clips = new List<Clip>();
         float jaw = 0, rounded = 0, brow = 0, lids = 0, widest = 0, worstStep = 0;
+        int up = 0, longestUp = 0, sampled = 0;
         int near = 0, crossed = 0, spoken = 0, closed = 0, through = 0;
         Vector3 left = default, right = default;
         bool finite = true;
@@ -225,6 +263,7 @@ public partial class City
         Must(name, shape.Minds is { } eyes && eyes.DistanceTo(Player + Vector3.Up * 1.6f) < .5f, "they look somewhere else");
         clips.Clear();
         int said = _voices.Said;
+        var workClip = shape.Clip;
         bool others = false;
         Interact();
         for (int i = 0; i < (Round.Word + 4.5f) * 60; i++)
@@ -243,6 +282,18 @@ public partial class City
                 if (l.X < -.075f && r.X > .075f && l.Z > 0 && r.Z > 0) crossed++;
                 if (name == "shop" && (Inside(l) || Inside(r))) through++;
                 static bool Inside(Vector3 hand) => hand.Z > Acting.Edge + .04f && hand.Y < Acting.Counter - .06f;
+                if (name is "shop" or "stall")
+                {
+                    // Script.Grip stores the outward palm normal on Y. Sample after
+                    // counter clearance, cloth correction, and any crowd reaction.
+                    var a = live.Palms[0].Basis.Y;
+                    var b = live.Palms[1].Basis.Y;
+                    finite &= a.IsFinite() && b.IsFinite();
+                    bool raised = l.Y > .97f && a.Y > .62f || r.Y > .97f && b.Y > .62f;
+                    up = raised ? up + 1 : 0;
+                    longestUp = Math.Max(longestUp, up);
+                    sampled++;
+                }
                 brow = Math.Max(brow, Math.Abs(live.Brow));
                 lids = Math.Max(lids, live.Lid);
                 if (who.Pass.Voicing != Meant.None)
@@ -263,9 +314,18 @@ public partial class City
             }
         }
         // Whoever sits, or has their hands full, only looks up.
+        if (works)
+            Must(name, shape.Seller is not null && workClip is Clip.Fry or Clip.Thread or Clip.Polish
+                && clips.All(c => c == workClip), "conversation interrupted occupied hands");
         bool sits = works || shape.Clip is Clip.Sit or Clip.Rest;
         GD.Print($"KTM CROWD {name}: looked up and could be asked after {prompt / 60f:0.0} s, \"{_voices.Last}\", {line / 60f:0.0} s later \"{Notice}\", {Mathf.RadToDeg(turned):0}° off, {string.Join(" ", clips)}, then {doing()} again, {(shape.At - home).Length() * 1000:0} mm and {Mathf.RadToDeg(Mathf.AngleDifference(yaw, shape.Yaw)):0}° off");
         GD.Print($"KTM CROWD face {name} {shape.Look.Rig.Id}{shape.Look.Cut}: near={near} voiced={spoken} jaw={jaw:F3} round={rounded:F3} wide={widest:F3} closed={closed} brow={brow:F3} lid={lids:F3} crossed={crossed} inside={through} max palm step={worstStep * 1000:F1}mm");
+        if (name is "shop" or "stall")
+        {
+            GD.Print($"KTM CROWD seller {name} samples={sampled} longest upturned palm={longestUp} ticks");
+            Must(name, sampled > 180 && longestUp < 15, "missing seller or sustained palm-up pose");
+            Must(name, worstStep < .16f, "seller's hand jumped in conversation or release");
+        }
         Must(name, finite, "non-finite hands or expression");
         Must(name, spoken > 0 && jaw > .03f && closed > 0, "voice did not open and release this person's mouth");
         if (name == "shop") Must(name, crossed == 0, "both wrists crossed the body behind the counter");
@@ -275,10 +335,46 @@ public partial class City
         Must(name, !others, "the next one could be asked before the answer was read");
         Must(name, sits || turned < .65f, $"they turned their back or their side, {Mathf.RadToDeg(turned):0}° off");
         Must(name, sits || clips.Contains(Clip.Greet) == greets, greets ? "no greeting" : "a greeting of another country");
-        Must(name, clips.Any(c => c is Clip.Tell or Clip.Explain or Clip.Point) || sits, "they said it without moving a hand");
+        if (name is "shop" or "stall")
+            Must(name, shape.Seller is not null && clips.Any(Acting.Sales) && !clips.Any(c => c is Clip.Tell or Clip.Explain),
+                "seller fell back to the shared speech gesture");
+        else Must(name, clips.Any(c => c is Clip.Tell or Clip.Explain or Clip.Point) || sits, "they said it without moving a hand");
         Must(name, doing() == was, $"they were at {was} and are at {doing()} now");
         Must(name, (shape.At - home).Length() < .08f && Mathf.Abs(Mathf.AngleDifference(yaw, shape.Yaw)) < .3f, "they are not back in their place");
         Must(name, spin < 3.4f, $"they spun round at {spin:0.0} rad/s");
+    }
+
+    // The street meshes have no Live correction. Inspect every staged sales
+    // take, including the mirrored takes and the return to a hanging hand.
+    private void CheckSellerHands()
+    {
+        int builds = 0, frames = 0;
+        foreach (var moves in _troupe.Looks.Select(l => l.Moves).Distinct())
+        {
+            builds++;
+            foreach (var clip in Enum.GetValues<Clip>().Where(Acting.Sales))
+            {
+                var (from, count) = moves.Rows[clip];
+                bool raised = false, clean = true;
+                for (int i = 0; i < count; i++)
+                {
+                    frames++;
+                    for (int side = 0; side < 2; side++)
+                    {
+                        var hand = moves.Palms[(from + i) * 2 + side];
+                        var p = hand.Origin;
+                        raised |= p.Y > .97f && p.Z > .16f;
+                        clean &= p.IsFinite() && hand.Basis.Y.IsFinite() && hand.Basis.Y.Y < .62f
+                            && (side == 0 ? p.X : -p.X) > .03f;
+                        if (i == count - 1)
+                            clean &= p.DistanceTo(moves.Palms[from * 2 + side].Origin) < .015f;
+                    }
+                }
+                Must("shop", raised && clean, $"build {builds} {clip} failed lift, palm normal, midline or release");
+            }
+        }
+        Must("shop", frames > 0, "no staged sales gestures");
+        GD.Print($"KTM CROWD sales {builds} builds, {frames} frames");
     }
 
     // Verify the data that reaches the shader, after wardrobe packing and mesh reduction.

@@ -9,7 +9,7 @@ namespace Everest.Kathmandu.Crowds;
 internal sealed partial class Live
 {
     private readonly Everest.Core.Kathmandu.Crowds.Expression _face = new();
-    private float _ack, _bow, _refer, _shoulder, _space, _ease, _clear;
+    private float _display, _ack, _bow, _refer, _shoulder, _space, _ease, _clear;
     private Vector2 _fixation;
     private Vector3 _direction;
     internal float Jaw, Roundness, Brow, Lid, PointWeight, Room;
@@ -27,7 +27,7 @@ internal sealed partial class Live
     {
         _face.Reset(f.Seed);
         (_clip, _blend, _space, Room) = (f.Clip, false, 1, 1);
-        _ack = _bow = Jaw = Roundness = Brow = Lid = PointWeight = _refer = _shoulder = _ease = 0;
+        _display = _ack = _bow = Jaw = Roundness = Brow = Lid = PointWeight = _refer = _shoulder = _ease = 0;
         _clear = f.Clip == Clip.Lean ? 0 : 1;
         _direction = Vector3.Back;
         Eyes = _fixation = default;
@@ -53,6 +53,7 @@ internal sealed partial class Live
         else if (gesture && f.Clip != Clip.Greet)
         {
             float scale = (f.Look.Role & (Role.Monk | Role.Devotee)) != 0 ? .58f : .84f + .16f * (f.Seed * 13 % 1);
+            if (f.Seller is { } seller && Acting.Sales(f.Clip)) scale = seller.Energy;
             float quiet = (1 - scale * _space) * Mathf.SmoothStep(0, 1, In);
             if (quiet > .001f) acting.Toward(moves, moves.Rows[Clip.Stand].From, quiet);
         }
@@ -75,7 +76,18 @@ internal sealed partial class Live
         var voice = f.Passer?.Voicing ?? Meant.None;
         bool call = f.Calling && voice == Meant.None && f.Line is null;
         _face.Step(dt, f.Speaking, f.Listening, f.Line, call ? Meant.Come : voice,
-            call ? f.CallLips : f.Passer?.Lips ?? default);
+            call ? f.CallLips : f.Passer?.Lips ?? default, f.Seller);
+        // Briefly check the goods before the fingertip arrives. A customer
+        // stepping away or a physical reaction immediately takes priority.
+        float check = 0;
+        if (f.Seller is { } seller && f.Minds is not null && !ConversationBeat.Crowded(f)
+            && f.Clip is Clip.SweepLeft or Clip.SweepRight or Clip.DetailLeft or Clip.DetailRight or Clip.ShowWidth)
+        {
+            float phase = f.Frame / f.Look.Rows[f.Clip].Count;
+            check = (.48f + .52f * seller.Focus) * Mathf.SmoothStep(.05f, .19f, phase)
+                * (1 - Mathf.SmoothStep(.32f, .53f, phase));
+        }
+        _display += (check - _display) * (1 - Exp(-dt * 14));
         _ease = ease;
         (Jaw, Roundness, Brow, Lid) = (_face.Open * ease, _face.Round * ease, _face.Brow * ease, _face.Blink * ease);
         if (f.Clip != Clip.Greet) poise.Lean.X += _face.Nod * .25f;

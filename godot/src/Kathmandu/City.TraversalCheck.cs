@@ -233,7 +233,7 @@ public partial class City
             KeyDown(Key.W);
             KeyDown(Key.Shift);
             int splashes = 0;
-            int draws = 0, plants = 0;
+            int draws = 0, plants = 0, firstLoad = -1, lastLoad = -1;
             bool recording = false, picture = false, seen = false;
             float error = 0, highestLens = float.NegativeInfinity;
             void ObservePalm(VaultPlan path)
@@ -253,8 +253,10 @@ public partial class City
                 highestLens = Mathf.Max(highestLens, _camera.GlobalPosition.Y);
                 if (_traveller.PalmError >= 0)
                 {
+                    if (firstLoad < 0) firstLoad = draws;
+                    lastLoad = draws;
                     var point = _camera.UnprojectPosition(path.Hand) / viewport.GetVisibleRect().Size;
-                    GD.Print($"KTM CONTACT {name} eye={_camera.GlobalPosition} hand in view={point}");
+                    GD.Print($"KTM CONTACT {name} draw={draws} eye={_camera.GlobalPosition} hand in view={point}");
                 }
                 using var image = viewport.GetTexture().GetImage();
                 render($"traverse-{name}-support-{draws++:D2}", image);
@@ -281,7 +283,12 @@ public partial class City
                 }
                 recording = route.Height >= .55f && render != null;
                 if (recording) RenderingServer.FramePostDraw += PlantFrame;
-                Tap(Key.Space);
+                if (car == null) Tap(Key.Space);
+                else
+                {
+                    KeyDown(Key.Space);
+                    KeyDown(Key.Space, false);
+                }
                 bool active = false;
                 float end = 9, last = 0, peak = 0, landingSpeed = 0;
                 var previous = Player;
@@ -333,7 +340,9 @@ public partial class City
                 verify(_ignoredCar == null && _emergencyDeck == null, name + " restores car collision");
                 if (car != null)
                 {
-                    GD.Print($"KTM TRAVERSE {name} wetness={_valley.Day.Wetness:F2} palm splashes={splashes} support draws={draws}");
+                    GD.Print($"KTM TRAVERSE {name} wetness={_valley.Day.Wetness:F2} palm splashes={splashes} support draws={draws} load={firstLoad}..{lastLoad} grounded={_feet.IsOnFloor()}");
+                    if (render != null)
+                        verify(firstLoad > 0 && lastLoad < draws - 1, name + " rendered reach, load and release");
                     verify(_valley.Day.Wetness > .9f && splashes == 1, name + " one splash at the planted palm");
                 }
                 verify(end < .19f && landingSpeed > 1 && peak < .45f, name + " supported landing with momentum");
@@ -451,27 +460,48 @@ public partial class City
             _valley.Day.Advance(12);
             var row = FindChild("Kerbside", true, false) ?? throw new InvalidOperationException("No roadside parked vehicles");
             var cars = row.GetChildren().OfType<StaticBody3D>().Where(b => b.Name.ToString().StartsWith("Parked"))
-                .OrderBy(b => b.GlobalPosition.DistanceSquaredTo(Streets.Stupa)).Take(8).ToArray();
+                .OrderBy(b => b.GlobalPosition.DistanceSquaredTo(Streets.Stupa)).ToArray();
+            static Mesh Shell(StaticBody3D car) => car.GetNode<MeshInstance3D>("Body").Mesh;
+            Task<bool> Approach(StaticBody3D car, string name, int side, float angle, float depth, bool outside)
+            {
+                var box = car.GetChildren().OfType<CollisionShape3D>().First();
+                float width = ((BoxShape3D)box.Shape).Size.X;
+                float front = Shell(car).GetAabb().Position.Z;
+                var edge = car.ToGlobal(new(side * width * .5f, 0, front + depth));
+                var across = (-side * car.GlobalBasis.X) with { Y = 0 };
+                var way = across.Normalized().Rotated(Vector3.Up, angle);
+                return Crossing(name, edge, way, car, outside);
+            }
+
+            var used = new System.Collections.Generic.HashSet<StaticBody3D>();
             int passed = 0;
             foreach (float angle in new[] { 0f, .09f })
             {
                 bool found = false;
-                foreach (var car in cars)
+                foreach (var car in cars.Take(8))
                 {
-                    var box = car.GetChildren().OfType<CollisionShape3D>().First();
-                    float width = ((BoxShape3D)box.Shape).Size.X;
-                    float front = car.GetNode<MeshInstance3D>("Body").Mesh.GetAabb().Position.Z;
                     int side = passed == 0 ? -1 : 1;
-                    var edge = car.ToGlobal(new(side * width * .5f, 0, front + .37f));
-                    var across = (-side * car.GlobalBasis.X) with { Y = 0 };
-                    var way = across.Normalized().Rotated(Vector3.Up, angle);
-                    if (!await Crossing("hood-" + passed, edge, way, car, passed == 0)) continue;
+                    if (!await Approach(car, "hood-" + passed, side, angle, .37f, passed == 0)) continue;
+                    used.Add(car);
                     found = true;
                     passed++;
                     break;
                 }
                 verify(found, $"parked hood angle {angle:F2}");
             }
+
+            // A second angle can still hit the first SUV. Require another body
+            // with the fleet's actual hatchback mesh and aim nearer its short nose.
+            var kite = _life.ReviewKiteBody;
+            foreach (var car in cars.Where(c => !used.Contains(c) && Shell(c) == kite).Take(8))
+            foreach (int side in new[] { 1, -1 })
+            {
+                if (!await Approach(car, "hood-kite", side, 0, .29f, false)) continue;
+                GD.Print($"KTM TRAVERSE hatchback={car.Name} model=Kite at={car.GlobalPosition} side={side}");
+                verify(!used.Contains(car) && Shell(car) == kite, "distinct parked Kite hatchback");
+                return;
+            }
+            throw new InvalidOperationException("No clear crossing on a separate parked Kite hatchback");
         }
 
         async Task Crowded()
@@ -551,4 +581,10 @@ public partial class City
             viewport.Disable3D = disabled;
         }
     }
+}
+
+internal sealed partial class StreetLife
+{
+    // The parked and moving fleet share the same imported mesh per model.
+    internal Mesh ReviewKiteBody => _fleet.Kind("Kite").Parts["Body"].Mesh;
 }

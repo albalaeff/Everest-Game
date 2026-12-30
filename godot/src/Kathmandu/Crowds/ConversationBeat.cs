@@ -1,4 +1,5 @@
 using System;
+using Everest.Core.Kathmandu.Crowds;
 using Everest.Kathmandu.Asan;
 using Godot;
 
@@ -7,7 +8,32 @@ namespace Everest.Kathmandu.Crowds;
 // The street and the square use different social clocks. Only the visible response belongs here.
 internal static class ConversationBeat
 {
-    internal static bool Expressive(Clip clip) => clip is Clip.Greet or Clip.Tell or Clip.Explain or Clip.Point;
+    internal static Clip Sell(VendorManner seller, string? line)
+    {
+        bool left = seller.Side == 0;
+        return seller.Reply(line?.Contains('?') == true) switch
+        {
+            SalesBeat.Sweep => left ? Clip.SweepLeft : Clip.SweepRight,
+            SalesBeat.Mark => left ? Clip.MarkLeft : Clip.MarkRight,
+            SalesBeat.Detail => left ? Clip.DetailLeft : Clip.DetailRight,
+            SalesBeat.DrawIn => left ? Clip.DrawLeft : Clip.DrawRight,
+            SalesBeat.Settle => left ? Clip.SettleLeft : Clip.SettleRight,
+            SalesBeat.Width => Clip.ShowWidth,
+            _ => throw new InvalidOperationException()
+        };
+    }
+
+    internal static Clip Rest(VendorManner seller, bool listening, bool counter = false, bool open = false) =>
+        seller.Rest(listening, counter, open) switch
+        {
+            SalesRest.Easy => Clip.Ease, SalesRest.Listen => Clip.Listen, SalesRest.Lean => Clip.Lean,
+            SalesRest.Browse => Clip.Browse, _ => Clip.Stand
+        };
+
+    internal static float Pace(Figure f) => Acting.Sales(f.Clip) && f.Seller is { } seller
+        ? seller.Rate : .93f + .14f * (f.Seed % 1);
+
+    internal static bool Expressive(Clip clip) => Acting.Sales(clip) || clip is Clip.Greet or Clip.Tell or Clip.Explain or Clip.Point;
 
     // A new turn starts after the previous speaker has begun putting their hand down.
     internal static float Delay(Figure f, float variation) => .23f + .17f * (f.Seed % 1) + .14f * variation;
@@ -16,8 +42,9 @@ internal static class ConversationBeat
 
     // Keep the two-palm greeting at the shrine. Elsewhere some sellers give a brief
     // chin dip or lift one hand. All three start from the same resting pose.
-    internal static int Greeting(Figure f) => f.Clip != Clip.Greet || f.CounterHeight <= 0
-        ? 0 : ((int)(f.Seed * 71) + f.Greeting) % 3;
+    internal static int Greeting(Figure f) => f.Clip != Clip.Greet ? 0
+        : f.Seller is { Greeting: >= 0 } seller ? seller.Greeting
+        : f.CounterHeight > 0 ? ((int)(f.Seed * 71) + f.Greeting) % 3 : 0;
 
     internal static bool Crowded(Figure f) => f.Passer is { Jolt: > .22f } or { Tuck: > .55f };
 
