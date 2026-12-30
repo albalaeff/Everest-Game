@@ -21,10 +21,18 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-          ref: 18f3affda5adb97359f6292b79480a12de4bf161
+          ref: 76df139e3a8beb61d5edd2b641f483bd5de286ab
+          fetch-depth: 1
+      - name: Restore unchanged imports before adding the new library
+        uses: ./.github/actions/last-import
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          clean: false
+          ref: 03971a204b2ed42858b3527ec4438696d875fecc
       - name: Check the subject
         run: |
-          if ((git rev-parse HEAD) -ne '18f3affda5adb97359f6292b79480a12de4bf161') { throw 'Unexpected revision' }
+          if ((git rev-parse HEAD) -ne '03971a204b2ed42858b3527ec4438696d875fecc') { throw 'Unexpected revision' }
           git rev-parse HEAD
       - name: Connect the review to the debug controller in this VM only
         run: |
@@ -68,6 +76,10 @@ jobs:
                   await Walk(At(0,.91f));
                   GD.Print($"VISIT PASS {id}");
               }
+              var veg = _valley.Stores.First(r => r.Get("_trade").AsString() == "produce" && r.Get("_layout").AsInt32() == 0);
+              _feet.Velocity = Vector3.Zero;
+              _feet.Position = veg.ToGlobal(new Vector3(veg.Call("half_width").AsSingle()-1.87f,.09f,-3.3f));
+              await View("produce-close",veg.Rotation.Y-Mathf.Pi*.5f,-.72f,28);
               GD.Print("LOCAL VISITS COMPLETE");
               GetTree().Quit();
               return;
