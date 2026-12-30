@@ -471,11 +471,20 @@ public partial class City : Node3D
         float bend = .22f * _cue.Bend;
         // Bent over an animal the shoulders come forward too.
         lean += .11f * _low;
-        lean = Mathf.Lerp(lean, .10f, _traveller.Fold);
         float height = 1.63f + _eyeBob - _cue.Squat - bend - _traveller.EyeDip;
         var eyeOffset = new Vector3(.04f * glance, height, -lean - bend);
-        return new(Basis.FromEuler(new(Mathf.Max(-1.47f, _pitch - .06f * glance * _trail - .73f * _traveller.Fold), _yaw, 0)),
-            _feet.Position + eyeOffset.Rotated(Vector3.Up, _yaw));
+        var eye = _feet.Position + eyeOffset.Rotated(Vector3.Up, _yaw);
+        float pitch = _pitch - .06f * glance * _trail;
+        if (_traveller.Air is { Moving: true, Crossing: { Height: >= .55f } path } flight)
+        {
+            eye = eye.Lerp(_traveller.VaultEye, _traveller.Fold);
+            // Look towards the contact over the approach and recover towards
+            // the landing without overwriting the player's mouse input.
+            float look = Mathf.SmoothStep(0, .33f, flight.Progress) *
+                (1 - Mathf.SmoothStep(path.Plant + .055f, 1, flight.Progress));
+            pitch -= 1.18f * look;
+        }
+        return new(Basis.FromEuler(new(Mathf.Max(-1.47f, pitch), _yaw, 0)), eye);
     }
 
     public override void _Process(double delta)

@@ -11,6 +11,9 @@ internal sealed partial class Traveller
     internal float PalmError { get; private set; } = -1;
     internal float Fold { get; private set; }
     internal float EyeDip { get; private set; }
+    // The spine hinges forward and rolls over the supporting arm. Sample the
+    // posed head after reach correction to stay above and ahead of the collar.
+    internal Vector3 VaultEye => _root.GlobalTransform * (Pose(_head).Origin + new Vector3(0, .105f, -.125f));
 
     // Keep the shoe marks from the ground solver when crouching or absorbing a landing.
     // Once airborne, gather the trailing knee and pass both shoes outside the supporting hand.

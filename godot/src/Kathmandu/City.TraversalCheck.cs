@@ -235,7 +235,7 @@ public partial class City
             int splashes = 0;
             int draws = 0, plants = 0;
             bool recording = false, picture = false, seen = false;
-            float error = 0;
+            float error = 0, highestLens = float.NegativeInfinity;
             void ObservePalm(VaultPlan path)
             {
                 if (_traveller.PalmError < 0) return;
@@ -250,6 +250,12 @@ public partial class City
                 // The hand is solved once per draw. Waiting on another picture from
                 // the physics loop can skip the only fully loaded draw at 20 Hz.
                 ObservePalm(path);
+                highestLens = Mathf.Max(highestLens, _camera.GlobalPosition.Y);
+                if (_traveller.PalmError >= 0)
+                {
+                    var point = _camera.UnprojectPosition(path.Hand) / viewport.GetVisibleRect().Size;
+                    GD.Print($"KTM CONTACT {name} eye={_camera.GlobalPosition} hand in view={point}");
+                }
                 using var image = viewport.GetTexture().GetImage();
                 render($"traverse-{name}-support-{draws++:D2}", image);
                 if (!picture && _traveller.PalmError >= 0)
@@ -313,7 +319,10 @@ public partial class City
                 GD.Print($"KTM TRAVERSE {name} body={car?.Name} way={way} size={route.Height:F2}x{route.Width:F2} plant={route.Hand} samples={plants} palm={error * 1000:F2}mm progress={last:F3} landing={end:F3}m speed={landingSpeed:F2} max delta={peak:F3} support draws={draws}");
                 verify(active && last > .86f, name + " completed crossing");
                 if (seatTop is { } seat)
+                {
                     verify(route.Hand.DistanceTo(seat) < .12f, "linked seat barrier contact on the selected back");
+                    if (render != null) verify(highestLens < 3.6f && seen, "bench view below the arrivals crossbeams");
+                }
                 if (route.Height >= .55f)
                 {
                     verify(plants > 0 && error < .015f, name + " planted palm through crossing");

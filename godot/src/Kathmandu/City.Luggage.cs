@@ -155,6 +155,10 @@ public partial class City
     {
         float height = eye.Y;
         float across = Mathf.Abs(eye.Z - 150);
+        // ArrivalBay.Roof has exposed beams and downlights as low as 3.76 m.
+        // A vault lifts the whole boom above them even at the default pitch.
+        float hall = Mathf.Max(Mathf.Abs(eye.X - 677) - 11.5f, across - 12);
+        height = Mathf.Lerp(Mathf.Min(height, 3.48f), height, Mathf.SmoothStep(0, 1.5f, hall));
         float exit = Mathf.Max(Mathf.Abs(eye.X - 666) - 1, across - 2.3f);
         float passport = Mathf.Max(Mathf.Abs(eye.X - 676) - 1, across - 12);
         float clear = Mathf.SmoothStep(0, 2.8f, Mathf.Min(exit, passport));
