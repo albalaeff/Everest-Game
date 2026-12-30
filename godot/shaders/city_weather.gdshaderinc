@@ -19,13 +19,6 @@ float city_exposure(vec3 world_point) {
     return mix(wx_open,1.,smoothstep(289.,400.,wx_dist));
 }
 
-// The same low spots drive the close stone normal, shoe impacts and spatial audio.
-float city_pool(vec2 wx_p) {
-    float wx_a = sin(wx_p.x * 1.69 + sin(wx_p.y * .87)) * cos(wx_p.y * 1.31 - wx_p.x * .54);
-    float wx_b = sin(dot(wx_p,vec2(3.5,2.3))) * sin(dot(wx_p,vec2(-2.3,4.1)));
-    return smoothstep(.54,.83,.48 + .39*wx_a + .15*wx_b) * smoothstep(.035,.82,city_weather.y);
-}
-
 // A drop expands into two damped waves. Keep the envelope inside the cell
 // so an adjacent stone never shows a clipped ring.
 vec2 city_ring(vec2 wx_p, float wx_t) {
@@ -36,9 +29,11 @@ vec2 city_ring(vec2 wx_p, float wx_t) {
     vec2 wx_off = fract(wx_p) - .5 - .24*(wx_seed.xy-.5);
     float wx_r = max(.001,length(wx_off));
     float wx_age = fract(wx_t + wx_seed.z);
-    float wx_wave = wx_r - .36*wx_age;
+    // Even the widest wave plus its .103 envelope fits the .38 cell margin.
+    float wx_energy = fract(dot(wx_seed, vec3(5.13, 7.71, 11.39)));
+    float wx_wave = wx_r - (.19 + .085*wx_energy)*wx_age;
     float wx_band = (1.-smoothstep(.005,.103,abs(wx_wave))) * smoothstep(0.,.15,wx_age) * (1.-wx_age);
-    return wx_off * (sin(82.*wx_wave) * (.089 * wx_band/wx_r));
+    return wx_off * (sin(82.*wx_wave) * ((.05 + .052*wx_energy) * wx_band/wx_r));
 }
 
 vec2 city_ripples(vec2 wx_p) {

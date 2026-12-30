@@ -293,13 +293,22 @@ public partial class City
                 Verify(room.FindChildren("*", "OmniLight3D", true, false).OfType<OmniLight3D>()
                     .Count(light => light.IsVisibleInTree() && light.LightEnergy > 0) == 1, "shop light " + shop.Name);
 
+                // Look across the open side aisle from the player's eye height.
+                // The boot bench is on the right, the return rack and grain steps on the left.
+                int workSide = shop == Streets.Shops[0] ? 1 : -1;
+                Stand(shop.Door + basis * new Vector3(workSide * .99f, 0, -3.37f),
+                    shop.Yaw - workSide * Mathf.Pi * .5f);
+                _pitch = -.18f;
+                using var workBay = await View();
+
                 Stand(shop.Door + basis * new Vector3(1, .01f, -4.88f), shop.Yaw);
                 using var seller = await View();
-                // Both full-size camera views travel in the existing per-shop review image.
+                // Keep the first two views in place and append the work bay at full size.
                 var size = seller.GetSize();
-                using var sheet = Image.CreateEmpty(size.X, size.Y * 2, false, seller.GetFormat());
+                using var sheet = Image.CreateEmpty(size.X, size.Y * 3, false, seller.GetFormat());
                 sheet.BlitRect(aisle, new Rect2I(Vector2I.Zero, size), Vector2I.Zero);
                 sheet.BlitRect(seller, new Rect2I(Vector2I.Zero, size), new Vector2I(0, size.Y));
+                sheet.BlitRect(workBay, new Rect2I(Vector2I.Zero, size), new Vector2I(0, size.Y * 2));
                 SaveView("seller" + name, sheet);
                 await Frames(4);
                 var space = GetWorld3D().DirectSpaceState;
@@ -326,7 +335,7 @@ public partial class City
             for (int i = 0; i < 120; i++) await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
             GD.Print($"KTM Thamel 120 frames {120000000d / (Time.GetTicksUsec() - start):F1} FPS, viewport {GetViewport().GetVisibleRect().Size}");
             // Keep the original street view, a reverse angle on the blades and a close
-            // look at the three market boards together, like the two seller views above.
+            // look at the three market boards together, like the shop views above.
             using (var street = await View())
             {
                 var size = street.GetSize();

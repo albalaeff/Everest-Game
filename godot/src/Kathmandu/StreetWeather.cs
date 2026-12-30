@@ -6,10 +6,11 @@ namespace Everest.Kathmandu;
 
 /// <summary>Street presentation follows CityDay. The active city owns the shader globals
 /// and their CPU counterparts. Other scenes start with neutral uniforms.</summary>
-internal sealed class StreetWeather
+internal sealed partial class StreetWeather
 {
     private static StreetWeather? _active;
     private readonly RainCover _roof;
+    private readonly PuddleField _pools;
     private readonly RoadGrade _grade;
     private readonly StreetWear _wear = new();
     private readonly Viewport _view;
@@ -36,6 +37,7 @@ internal sealed class StreetWeather
         _view = root.GetViewport();
         _grade = valley.Grade;
         _roof = valley.Roofs;
+        _pools = new PuddleField(valley.Sky.ReliefNoise);
         _centre = valley.Boudhanath.Centre;
         _roof.Build(root, _centre);
         var ground = root.GetNode<StaticBody3D>("CityGround");
@@ -51,6 +53,7 @@ internal sealed class StreetWeather
                 stone.Mesh.GetAabb().Size.LengthSquared() > 9)
                 stone.Layers |= Monument;
         _pavement = (ShaderMaterial)ground.GetChild<MeshInstance3D>(0).MaterialOverride;
+        _pavement.SetShaderParameter("pool_noise", valley.Sky.NoiseTexture);
         // Fixed GPU seeds. Instances wrap in world space and are shaded in one draw.
         var mesh = new MultiMesh
         {
@@ -93,10 +96,7 @@ internal sealed class StreetWeather
     internal static float WaterAt(Vector3 at)
     {
         if (_active is not { } active || active._water < .035f || CoverAt(at) > 0) return 0;
-        float x = at.X, z = at.Z;
-        float a = MathF.Sin(x * 1.69f + MathF.Sin(z * .87f)) * MathF.Cos(z * 1.31f - x * .54f);
-        float b = MathF.Sin(3.5f*x + 2.3f*z) * MathF.Sin(-2.3f*x + 4.1f*z);
-        return Mathf.SmoothStep(.54f, .83f, .48f + .39f*a + .15f*b) * Mathf.SmoothStep(.035f, .82f, active._water);
+        return active._pools.Coverage(at.X, at.Z, active._water);
     }
 
     internal void Splash(Vector3 at, float power) => _impacts.Foot(at, power, OnHood(at) ? _car : null);
@@ -143,18 +143,24 @@ internal sealed class StreetWeather
             return;
         }
         float light = day.Daylight - .52f * day.CloudCover;
-        if (near && (!_probe.Visible || _refresh <= 0 &&
-            (eye.DistanceSquaredTo(_probe.Position) > 13 * 13 || Math.Abs(light - _light) > .38f)))
-        {
-            var origin = _centre + radial.Normalized() * BoudhaPlan.KoraOut;
-            // UPDATE_ONCE needs a transform change even if only the light moved.
-            _lift = -_lift;
-            _probe.Position = origin with { Y = _grade.Height(origin) + .62f + _lift };
-            _probe.Visible = true;
-            _refresh = 9;
-            _light = light;
-        }
         _probe.Intensity = _gloss;
+        if (!near || _probe.Visible && _refresh > 0) return;
+
+        // Compare capture sites on the circuit. Near the end of a radial lane
+        // even a stationary eye can be more than 13 m from its own capture.
+        var origin = _centre + radial.Normalized() * BoudhaPlan.KoraOut;
+        if (_probe.Visible && Math.Abs(light - _light) <= .38f)
+        {
+            var shift = (origin - _probe.Position) with { Y = 0 };
+            if (shift.LengthSquared() < 2 * 2 || eye.DistanceSquaredTo(_probe.Position) <= 13 * 13)
+                return;
+        }
+        // UPDATE_ONCE needs a transform change even if only the light moved.
+        _lift = -_lift;
+        _probe.Position = origin with { Y = _grade.Height(origin) + .62f + _lift };
+        _probe.Visible = true;
+        _refresh = 9;
+        _light = light;
     }
 
     internal void Dispose()

@@ -21,6 +21,8 @@ internal sealed class ValleySky
     private readonly MeshInstance3D _peaks, _pool;
     private static readonly DateOnly Winter = new(2026, 1, 3);
     private readonly CityDay _day;
+    internal CloudNoise ReliefNoise { get; }
+    internal ImageTexture NoiseTexture { get; }
     private readonly Viewport _view;
     private float _elapsed, _cirrus, _direct, _ambient, _openExposure, _shelter;
     private Vector2 _drift;
@@ -53,13 +55,13 @@ internal sealed class ValleySky
         _view = root.GetViewport();
         _sky.SetShaderParameter("valley_slices", graphics.ShadowSplits >= 4 ? 6 : graphics.ShadowSplits >= 2 ? 4 : 3);
         // The cloud deck and high cirrus use the same noise channels as Everest's weather.
-        var noise = new CloudNoise(256, 738);
-        using var image = Image.CreateFromData(256, 256, false, Image.Format.Rgba8, noise.Rgba8());
+        ReliefNoise = new CloudNoise(256, 738);
+        using var image = Image.CreateFromData(256, 256, false, Image.Format.Rgba8, ReliefNoise.Rgba8());
         image.GenerateMipmaps();
-        var texture = ImageTexture.CreateFromImage(image);
-        _sky.SetShaderParameter("cloud_noise", texture);
-        _snow.SetShaderParameter("ridges", texture);
-        _mist.SetShaderParameter("cloud_noise", texture);
+        NoiseTexture = ImageTexture.CreateFromImage(image);
+        _sky.SetShaderParameter("cloud_noise", NoiseTexture);
+        _snow.SetShaderParameter("ridges", NoiseTexture);
+        _mist.SetShaderParameter("cloud_noise", NoiseTexture);
         _heavens = new Heavens(_sky, LightTable.Parse(FileAccess.GetFileAsString("res://level/light.json")));
         _air = new Godot.Environment
         {
@@ -90,7 +92,7 @@ internal sealed class ValleySky
         };
         _peaks = new MeshInstance3D
         {
-            Name = "Himalaya", Mesh = Himalaya(noise), MaterialOverride = _snow,
+            Name = "Himalaya", Mesh = Himalaya(ReliefNoise), MaterialOverride = _snow,
             CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
         };
         _pool = new MeshInstance3D

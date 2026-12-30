@@ -10,8 +10,9 @@ public enum Ending { Arrived, Died, Evacuated }
 /// after <see cref="SettleSeconds"/> at the most; and once they're set down in the camp they set off
 /// from, carried down hurt. A climb resumed in the camp says nothing of the arrival it already had; a
 /// climb resumed dead or carried down has its debrief again, since there's nothing left but to start
-/// over. The camp's banner has time to be read before the report can appear. A report stays ready
-/// until it is presented, and a death or evacuation takes priority over an unshown arrival.
+/// over. The camp's banner has time to be read before the report can appear. An unshown arrival is
+/// cancelled if the player leaves camp. A death or evacuation takes priority over an arrival, and
+/// its report stays ready until presented.
 /// </summary>
 /// <param name="campFrom">How far along the ground the camp's stretch begins.</param>
 public sealed class ClimbEnd(double campFrom)
@@ -62,6 +63,10 @@ public sealed class ClimbEnd(double campFrom)
                 _pending = Ending.Evacuated;
             }
             return _pending;
+        }
+        if (!arrived && _pending == Ending.Arrived)
+        {
+            _pending = null;
         }
         if (arrived && !_inside && _pending is null)
         {

@@ -6,6 +6,8 @@ const Kit := preload("res://src/Kathmandu/ShopKit.gd")
 const Stock := preload("res://src/Kathmandu/ShopStock.gd")
 const Dining := preload("res://src/Kathmandu/ShopDining.gd")
 const Service := preload("res://src/Kathmandu/ShopService.gd")
+const Counter := preload("res://src/Kathmandu/ShopCounter.gd")
+const Expedition := preload("res://src/Kathmandu/ShopExpedition.gd")
 const Market := preload("res://src/Kathmandu/ShopMarket.gd")
 const TRADES := {
     "trek":["ALPINE WORKSHOP","BOOTS   /   GAITERS","DOWN   /   SHELLS","94362e",32],
@@ -248,15 +250,24 @@ func _fixtures(k: Kit) -> void:
     var length := 4.94 if _anchor else _half*2-3.20
     var center := Vector3(0,.495,TABLE_Z)
     _block(center,Vector3(length,.99,.94))
-    k.box(center,Vector3(length-.08,.99,.87),DARK,"wood")
-    var strips := floori(length/.14)
-    for i in strips:
-        k.box(Vector3((i-(strips-1)*.5)*.136,.51,-5.245),Vector3(.127,.83,.04),
-            OAK if i%4 else "865437","wood")
-    k.box(Vector3(0,.983,TABLE_Z),Vector3(length,.074,.94),"553327","wood")
-    k.box(Vector3(0,.93,-5.226),Vector3(length,.024,.021),BRASS,"brass")
-    k.board(Vector3(0,.57,-5.195),Vector3(1.91,.28,.056),_colour,sign_slot())
-    # Keep one display wall opposite the work area. Mirror the whole plan for layout 1.
+    if _anchor:
+        var detail := Kit.new(_fittings,38.)
+        k.bay(Vector3(0,0,TABLE_Z))
+        detail.bay(Vector3(0,0,TABLE_Z))
+        Counter.new().build(k,detail,_trade)
+        detail.flush()
+        k.bay()
+    else:
+        k.box(center,Vector3(length-.08,.99,.87),DARK,"wood")
+        var strips := floori(length/.14)
+        for i in strips:
+            k.box(Vector3((i-(strips-1)*.5)*.136,.51,-5.245),Vector3(.127,.83,.04),
+                OAK if i%4 else "865437","wood")
+        k.box(Vector3(0,.983,TABLE_Z),Vector3(length,.074,.94),"553327","wood")
+        k.box(Vector3(0,.93,-5.226),Vector3(length,.024,.021),BRASS,"brass")
+    var badge := .67 if _anchor and _trade != "trek" else .57
+    k.board(Vector3(0,badge,-5.195),Vector3(1.91,.28,.056),_colour,sign_slot())
+    # The workstation replaces a rack. Preserve the facing wall for retail stock.
     for side in [-1,1]:
         var x: float = side * (_half-.52)
         if _work_side(side):
@@ -284,11 +295,11 @@ func _fixtures(k: Kit) -> void:
     elif _anchor:
         _table(k,Vector3(wx,.54,-.84))
     if _anchor:
-        var dx := [2.22,2.42,2.05][_layout] as float
-        var dz := [-3.34,-2.62,-2.06][_layout] as float
-        _table(k,Vector3(-dx,.74,dz))
-        if _layout == 2:
-            _table(k,Vector3(dx,.63,-3.66))
+        # Keep the island across from the workstation. Leave a through route
+        # between the island and the remaining stock wall as well.
+        var x := -2.05 if _work_side(1) else 2.05
+        var z: float = [-3.34,-2.62,-3.66][_layout]
+        _table(k,Vector3(x,.74,z))
     elif _layout == 1:
         _table(k,Vector3(wx,.76,-1.03))
     if _trade in ["tea","momo","cafe"]:
@@ -299,14 +310,21 @@ func _fixtures(k: Kit) -> void:
     _backbar(k)
 
 func _work_side(side: int) -> bool:
-    return not _anchor and side == (-1 if _layout == 1 else 1)
+    if _anchor:
+        return side == (1 if _trade == "trek" else -1)
+    return side == (-1 if _layout == 1 else 1)
 
 func _workstation(side: int, x: float) -> void:
     var work := Kit.new(_fittings,38.)
     var yaw := -side*PI*.5
     var centre := Vector3(x,0,-3.37)
     work.bay(centre,yaw)
+    var frame: Kit
     match _trade:
+        "trek","oxygen","kirana":
+            frame = Kit.new(_shell,105.)
+            frame.bay(centre,yaw)
+            Expedition.new().build(frame,work,_trade,_layout)
         "momo","cafe","tea":
             Dining.new().build(work,_trade,_layout)
         "mobile","tailor","barber","pharmacy":
@@ -327,6 +345,11 @@ func _workstation(side: int, x: float) -> void:
     # Follow the usable edge of a refrigerated case, bench or chair. Recesses
     # either side of the main working position stay open to the shopper.
     var depths := work.front_depths()
+    if frame:
+        var supports := frame.front_depths()
+        for i in depths.size():
+            depths[i] = maxf(depths[i],supports[i])
+        frame.flush()
     for i in depths.size():
         var z := -3.37+side*(i-3)*.5
         var d := depths[i]+.30

@@ -173,6 +173,7 @@ public partial class City
         {
             if (condition) return;
             failure = reason;
+            GD.Print($"KTM609 ASSERT stage={stage} check={message} tick={Engine.GetPhysicsFrames()}");
             throw new InvalidOperationException(message);
         }
         static void KeyEvent(Key k, bool press)
@@ -249,23 +250,34 @@ public partial class City
 
         async Task DriveLeg(Key pedal, Func<bool> reached, string leg)
         {
+            void CheckDrive(Key held)
+            {
+                Need(Focus() && Driving && Panel == Page.Play && Input.IsPhysicalKeyPressed(held),
+                    "driving input lost", ForecourtFailure.InputDispatch);
+                Need(!Vehicle.GetCollidingBodies().OfType<CollisionObject3D>().Any(b => (b.CollisionLayer & (1 | 8)) != 0)
+                    && Math.Abs(Vehicle.Position.Z - 153) < 1.25f, "driveway contact", ForecourtFailure.SideContact);
+            }
             KeyEvent(pedal, true);
             try
             {
                 for (int i = 0; i < 480; i++)
                 {
                     await Tick();
-                    Need(Focus() && Driving && Panel == Page.Play && Input.IsPhysicalKeyPressed(pedal),
-                        "driving input lost", ForecourtFailure.InputDispatch);
-                    Need(!Vehicle.GetCollidingBodies().OfType<CollisionObject3D>().Any(b => (b.CollisionLayer & (1 | 8)) != 0)
-                        && Math.Abs(Vehicle.Position.Z - 153) < 1.25f, "driveway contact", ForecourtFailure.SideContact);
+                    CheckDrive(pedal);
                     if (reached()) break;
                 }
                 Need(reached(), "driveway waypoint missed", ForecourtFailure.Move);
             }
             finally { KeyEvent(pedal, false); }
             KeyEvent(Key.Space, true);
-            try { await Until(() => Vehicle.LinearVelocity.Length() < .35f, 300, leg); }
+            try
+            {
+                await Until(() =>
+                {
+                    CheckDrive(Key.Space);
+                    return Vehicle.LinearVelocity.Length() < .35f;
+                }, 300, leg);
+            }
             finally { KeyEvent(Key.Space, false); }
         }
 
@@ -291,7 +303,10 @@ public partial class City
             Need(Everest.Core.Kathmandu.Arrival.Load(SaveFolder).Stowed, "case save absent", ForecourtFailure.Save);
             Mark(ForecourtStage.Board);
             await Tap(Key.E);
-            await Until(() => Driving && !AtDoor && !Vehicle.Held, 420, "seated");
+            Need(AtDoor || Driving, "boarding did not start", ForecourtFailure.InputDispatch);
+            // The approach and Rudi use physics ticks. PlayDoor advances at most
+            // 67 ms per rendered frame and waits for Rudi to clear the doorway.
+            await Until(() => Driving && !AtDoor && !Vehicle.Held, 25 * Engine.PhysicsTicksPerSecond, "seated");
             Mark(ForecourtStage.Drive);
             await DriveLeg(Key.W, () => Vehicle.Position.X < 640, "westbound");
             await DriveLeg(Key.S, () => Vehicle.Position.X > 645, "reversed east");
@@ -432,6 +447,8 @@ public partial class City
         catch (Exception e)
         {
             GD.Print($"KTM609 FAILED visit={visit} stage={stage} reason={failure} type={e.GetType().Name}");
+            if (stage == ForecourtStage.Board)
+                GD.Print($"KTM609 BOARD approach={_walksUp} door={_boarding?.Time} rudi={_rudiAboard} crossing={_rudiCrossing}");
         }
         finally
         {

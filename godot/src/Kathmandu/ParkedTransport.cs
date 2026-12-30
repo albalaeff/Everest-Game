@@ -68,12 +68,28 @@ internal static class ParkedTransport
         foreach (var model in bikes.GroupBy(b => b.Scooter))
         {
             var kind = fleet.Kind(model.Key ? "Scooter" : "Moto");
-            var near = Levels(Whole(kind));
-            var far = Levels(kind.Parts["Distance"].Mesh);
+            var near = Levels(Whole(kind, false));
+            var far = Levels(Whole(kind, true));
+            // Godot measures range from the centre of the batch. Switch both rows at the same point.
+            var shape = near.GetAabb().Merge(far.GetAabb());
             foreach (var block in model.GroupBy(b => (Mathf.FloorToInt(b.At.Origin.X / cell), Mathf.FloorToInt(b.At.Origin.Z / cell))))
             {
-                Draw(near, block, 0, 26, true);
-                Draw(far, block, 26, 120, false);
+                var row = block.ToArray();
+                var close = Draw(near, row.Length, 0, 26, true);
+                var distant = Draw(far, row.Length, 26, 120, false);
+                var bounds = new Aabb();
+                float wear = .3f + .5f * (row.Length * 7 % 10) / 10f;
+                for (int i = 0; i < row.Length; i++)
+                {
+                    var pose = row[i].At * Leaning;
+                    var finish = CityFleet.BatchFinish(row[i].Paint, wear);
+                    bounds = i == 0 ? pose * shape : bounds.Merge(pose * shape);
+                    close.SetInstanceTransform(i, pose);
+                    distant.SetInstanceTransform(i, pose);
+                    close.SetInstanceCustomData(i, finish);
+                    distant.SetInstanceCustomData(i, finish);
+                }
+                close.CustomAabb = distant.CustomAabb = bounds;
             }
         }
 
@@ -86,23 +102,17 @@ internal static class ParkedTransport
             return made.GetMesh();
         }
 
-        void Draw(Mesh mesh, IEnumerable<ParkedBike> block, float from, float to, bool shadow)
+        MultiMesh Draw(Mesh mesh, int count, float from, float to, bool shadow)
         {
-            var row = block.ToArray();
-            var many = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseCustomData = true, Mesh = mesh, InstanceCount = row.Length };
-            for (int i = 0; i < row.Length; i++)
-            {
-                many.SetInstanceTransform(i, row[i].At * Leaning);
-                many.SetInstanceCustomData(i, row[i].Paint.SrgbToLinear());
-            }
+            var many = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, UseCustomData = true, Mesh = mesh, InstanceCount = count };
             var node = new MultiMeshInstance3D
             {
                 Multimesh = many, MaterialOverride = paint, VisibilityRangeBegin = from, VisibilityRangeEnd = to,
                 CastShadow = shadow ? GeometryInstance3D.ShadowCastingSetting.On : GeometryInstance3D.ShadowCastingSetting.Off
             };
-            node.SetInstanceShaderParameter("wear", .3f + .5f * (row.Length * 7 % 10) / 10f);
-            node.SetInstanceShaderParameter("plate", (float)(row.Length % 6));
+            node.SetInstanceShaderParameter("plate", (float)(count % 6));
             root.AddChild(node);
+            return many;
         }
     }
 
@@ -110,17 +120,21 @@ internal static class ParkedTransport
     private static readonly Transform3D Leaning = new(new Basis(Vector3.Back, Mathf.DegToRad(5)), Vector3.Zero);
     private const float Lock = .45f;
 
-    // Everything of a parked bike but the lamp's cover in one mesh.
-    private static ArrayMesh Whole(FleetKind kind)
+    // Distance includes the straight fork, but only Proxy has its wheels baked in.
+    private static ArrayMesh Whole(FleetKind kind, bool far)
     {
         using var whole = new SurfaceTool();
         whole.Begin(Mesh.PrimitiveType.Triangles);
-        var turned = kind.Turned(Lock);
-        whole.AppendFrom(kind.Parts["Body"].Mesh, 0, Transform3D.Identity);
-        whole.AppendFrom(kind.Parts["Stand"].Mesh, 0, Transform3D.Identity);
-        whole.AppendFrom(kind.Parts["Fork"].Mesh, 0, turned);
-        whole.AppendFrom(kind.Parts["Wheel"].Mesh, 0, turned * new Transform3D(Basis.Identity, kind.Hubs[0]));
-        whole.AppendFrom(kind.Parts["Wheel"].Mesh, 0, new(Basis.Identity, kind.Hubs[1]));
+        var turned = far ? Transform3D.Identity : kind.Turned(Lock);
+        whole.AppendFrom(kind.Parts[far ? "Distance" : "Body"].Mesh, 0, Transform3D.Identity);
+        if (!far)
+        {
+            whole.AppendFrom(kind.Parts["Stand"].Mesh, 0, Transform3D.Identity);
+            whole.AppendFrom(kind.Parts["Fork"].Mesh, 0, turned);
+        }
+        var wheel = kind.Parts[far ? "WheelFar" : "Wheel"].Mesh;
+        whole.AppendFrom(wheel, 0, turned * new Transform3D(Basis.Identity, kind.Hubs[0]));
+        whole.AppendFrom(wheel, 0, new(Basis.Identity, kind.Hubs[1]));
         return whole.Commit();
     }
 
@@ -153,9 +167,9 @@ internal static class ParkedTransport
         for (int i = 0; i < kind.Hubs.Length; i++)
         {
             var at = new Transform3D(FleetKind.Facing(kind.Hubs[i]), kind.Hubs[i]);
+            Show(kind.Parts["WheelFar"].Mesh, at, "WheelFar" + i, false);
             if (kind.Bike && i == 0) at = kind.Turned(Lock) * at;
             Show(kind.Parts["Wheel"].Mesh, at, "Wheel" + i, true);
-            Show(kind.Parts["WheelFar"].Mesh, at, "WheelFar" + i, false);
         }
     }
 

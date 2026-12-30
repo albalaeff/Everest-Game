@@ -10,6 +10,8 @@ namespace Everest.Kathmandu;
 // This partial is compiled into the disposable inspection build only.
 internal sealed partial class StreetLife
 {
+    internal void ReviewReflection() => _weather.ReviewReflection();
+
     internal void ReviewClock(int minute)
     {
         if (_day.Minute > minute) throw new InvalidOperationException("The city has passed this inspection time");
@@ -18,11 +20,105 @@ internal sealed partial class StreetLife
     }
 }
 
+// Run after the last view. Advance only the capture scheduler, without
+// adding 30 seconds of slow software draws to the measured transition.
+internal sealed partial class StreetWeather
+{
+    internal void ReviewReflection()
+    {
+        var day = new Everest.Core.Kathmandu.CityDay(1) { Monsoon = true };
+        day.Advance(12);
+        var south = _centre + new Vector3(0, 1.7f, 68);
+        var east = _centre + new Vector3(54, 1.7f, 0);
+        Reflect(10, south, day);
+        var initial = _probe.Position;
+        if (!_probe.Visible || initial.DistanceSquaredTo(south) <= 13 * 13)
+            throw new InvalidOperationException("Expected a wet lane outside the recapture radius");
+        foreach (float bob in new[] { 0f, .025f })
+        {
+            Reflect(10, south + Vector3.Up * bob, day);
+            if (_probe.Position != initial) throw new InvalidOperationException("Repeated stationary capture");
+        }
+
+        Reflect(.02f, east, day);
+        var moved = _probe.Position;
+        if (moved.DistanceSquaredTo(east) > 9)
+            throw new InvalidOperationException("Reflection did not follow the circuit");
+        day.Monsoon = false;
+        day.Advance(7);
+        Reflect(7, east, day);
+        if (_probe.Position != moved) throw new InvalidOperationException("Reflection ignored cooldown");
+        Reflect(3, east, day);
+        if (_probe.Position == moved) throw new InvalidOperationException("Reflection ignored clearing sky");
+        GD.Print($"REVIEW REFLECTION stationary=0 intervals=2 moved={moved} relit={_probe.Position}");
+    }
+}
+
 // Copied into the disposable Windows build only. A waypoint supplies the forward
 // axis to the stock on-foot controller. Physics, contacts and the camera stay live.
 public partial class City
 {
     private bool _reviewForward, _reviewRun;
+
+    // Sample the post-filter rain and the complete game mix on the same
+    // output clock. Only the isolated rain bus leaves the VM as a WAV.
+    private async Task<double> ReviewRainAudio(int bus, string name)
+    {
+        int rate = (int)AudioServer.GetMixRate();
+        int rainSlot = AudioServer.GetBusEffectCount(bus), masterSlot = AudioServer.GetBusEffectCount(0);
+        using var rain = new AudioEffectCapture { BufferLength = 2 };
+        using var master = new AudioEffectCapture { BufferLength = 2 };
+        AudioServer.AddBusEffect(bus, rain);
+        AudioServer.AddBusEffect(0, master);
+        try
+        {
+            for (int i = 0; i < 20 && Math.Min(rain.GetFramesAvailable(), master.GetFramesAvailable()) < rate; i++)
+                await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+
+            Vector2[] Read(AudioEffectCapture tap, string channel)
+            {
+                if (tap.GetFramesAvailable() < rate) throw new InvalidOperationException($"Short {channel} sample");
+                var frames = tap.GetBuffer(rate);
+                double left = 0, right = 0;
+                float peak = 0;
+                foreach (var frame in frames)
+                {
+                    left += frame.X * frame.X;
+                    right += frame.Y * frame.Y;
+                    peak = Math.Max(peak, Math.Max(Math.Abs(frame.X), Math.Abs(frame.Y)));
+                }
+                double l = Math.Sqrt(left / rate), r = Math.Sqrt(right / rate);
+                GD.Print($"REVIEW PCM {name} {channel} frames={frames.Length} hz={rate} rmsL={l:F7} rmsR={r:F7} peak={peak:F5}");
+                if (frames.Length != rate || !float.IsFinite(peak) || Math.Min(l, r) < .00001 || peak >= 1)
+                    throw new InvalidOperationException($"Invalid, silent or clipped {channel} at {name}");
+                return frames;
+            }
+
+            Read(master, "master");
+            var samples = Read(rain, "rain");
+            var pcm = new byte[rate * 4];
+            double energy = 0;
+            for (int i = 0; i < samples.Length; i++)
+            {
+                var frame = samples[i];
+                energy += frame.LengthSquared();
+                BitConverter.TryWriteBytes(pcm.AsSpan(4 * i), (short)(frame.X * 32767));
+                BitConverter.TryWriteBytes(pcm.AsSpan(4 * i + 2), (short)(frame.Y * 32767));
+            }
+            using var clip = new AudioStreamWav
+            {
+                MixRate = rate, Stereo = true, Format = AudioStreamWav.FormatEnum.Format16Bits, Data = pcm
+            };
+            if (clip.SaveToWav(Path.Combine(_probe, $"rain-{name}.wav")) != Error.Ok)
+                throw new IOException($"Rain recording at {name}");
+            return Math.Sqrt(energy / (2 * rate));
+        }
+        finally
+        {
+            AudioServer.RemoveBusEffect(0, masterSlot);
+            AudioServer.RemoveBusEffect(bus, rainSlot);
+        }
+    }
 
     private async void ReviewCity()
     {
@@ -153,6 +249,7 @@ public partial class City
                     throw new InvalidOperationException("Missing rain, pools or probe");
                 await View("squareRain", 0, .23f);
                 Meter("open");
+                double outsideRms = await ReviewRainAudio(bus, "open");
                 float openDb = bed.VolumeDb;
                 if (lowPass.CutoffHz < 15000) throw new InvalidOperationException("Muffled outdoor rain");
                 await View("wetStone", 0, -.55f);
@@ -173,6 +270,7 @@ public partial class City
                 StartAt(underneath, front.Yaw + Mathf.Pi);
                 await View("underAwning", front.Yaw + Mathf.Pi, -.12f, 78);
                 Meter("awning");
+                double shelteredRms = await ReviewRainAudio(bus, "awning");
                 if (lowPass.CutoffHz > 2400 || bed.VolumeDb > openDb - 8)
                     throw new InvalidOperationException("Rain mix did not follow the listener under cover");
 
@@ -182,6 +280,9 @@ public partial class City
                 StartAt(stone, bearingFromCentre);
                 await View("poolRain", bearingFromCentre, -.49f, 84);
                 Meter("return");
+                double returnedRms = await ReviewRainAudio(bus, "return");
+                if (shelteredRms >= .5 * Math.Min(outsideRms, returnedRms))
+                    throw new InvalidOperationException("Rain output did not fall under cover and return outside");
                 if (lowPass.CutoffHz < 15000 || Math.Abs(openDb - bed.VolumeDb) > 1)
                     throw new InvalidOperationException("Rain stayed muffled after leaving the shop");
 
@@ -247,6 +348,7 @@ public partial class City
                 await View("afterStatue", angle, -.23f, 16);
                 StartAt(stone, bearingFromCentre);
                 await View("poolAfter", bearingFromCentre, -.49f, 78);
+                _life.ReviewReflection();
                 GD.Print("REVIEW WEATHER COMPLETE");
                 GD.Print("REVIEW COMPLETE");
                 GetTree().Quit();

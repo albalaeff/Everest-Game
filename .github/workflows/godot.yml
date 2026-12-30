@@ -103,6 +103,18 @@ jobs:
       - name: Build the C#
         run: dotnet build Everest.csproj --nologo -warnaserror
 
+      - name: Check 48 shop layouts and stream a street of 24 shops
+        timeout-minutes: 4
+        run: |
+          set -eo pipefail
+          for probe in rooms street; do
+            log="$RUNNER_TEMP/shop-$probe.log"
+            XDG_DATA_HOME="$(mktemp -d)" timeout 100s godot --headless --path . --script "tools/check-shop-$probe.gd" 2>&1 | tee "$log"
+            if grep -E '^(SCRIPT |SHADER )?ERROR:' "$log"; then exit 1; fi
+          done
+          grep -E '^ROOM CHECK layouts=48 .* failures=0$' "$RUNNER_TEMP/shop-rooms.log"
+          grep -Fx 'SHOP STREET visited=24 failures=0' "$RUNNER_TEMP/shop-street.log"
+
       - name: Check grounded standing poses in Kathmandu
         if: github.event_name == 'pull_request'
         timeout-minutes: 2

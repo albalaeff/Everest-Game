@@ -312,7 +312,9 @@ class Build(Good):
             last = with_wheels(level, self.wheels, hubs)
         else:
             last = level
-        proxy = lower(last, None, far, sloppy=True)
+        # Keep the seams between paint and windows on the small cars in the traffic grid.
+        panels = self.name in ("Rank", "Kite", "Crest", "Ridge")
+        proxy = lower(last, None, far, proxy=True, panels=panels)
         out.mesh("Proxy", proxy)
         size.append(len(proxy["t"]))
         for name, wheel in self.wheels.items():
@@ -444,7 +446,7 @@ def finer(p, n, uv, who, t, longest, panel):
     return p, n, uv, who, t
 
 
-def lower(m, glass, faces, sloppy=False):
+def lower(m, glass, faces, *, proxy=False, panels=False):
     """A mesh for further off: glass turned to dark paintwork, small parts gone."""
     meshoptimizer = _simplifier()
 
@@ -472,7 +474,7 @@ def lower(m, glass, faces, sloppy=False):
     size = float((p.max(0) - p.min(0)).max())
     out = np.zeros(t.size, np.uint32)
     fp, ft = np.ascontiguousarray(q, np.float32), t.astype(np.uint32).ravel()
-    if sloppy:
+    if proxy and not panels:
         count = meshoptimizer.simplify_sloppy(
             out, ft, fp, target_index_count=faces * 3, target_error=1.0
         )
@@ -486,7 +488,7 @@ def lower(m, glass, faces, sloppy=False):
             ),
             np.array([0.02] * 3 + [0.05] * 4, np.float32),
             target_index_count=faces * 3,
-            target_error=0.06 / size,
+            target_error=(0.35 if proxy else 0.06) / size,
             options=1 << 3,
         )
     t = out[:count].reshape(-1, 3).astype(np.int64)
@@ -521,7 +523,7 @@ def lower(m, glass, faces, sloppy=False):
     key = np.c_[corners, np.round(v["k"] * 100), np.round(v["c"][:, :3] * 255)].astype(np.int64)
     _, one, back = np.unique(key, axis=0, return_index=True, return_inverse=True)
     out = {**{k: x[one] for k, x in v.items()}, "t": back.reshape(-1, 3)}
-    if len(prints) and not sloppy:
+    if len(prints) and not proxy:
         used, back = np.unique(prints, return_inverse=True)
         own = {**{k: m[k][used] for k in v}, "t": back.reshape(-1, 3) + len(out["p"])}
         out = {k: np.vstack([out[k], own[k]]) for k in out}

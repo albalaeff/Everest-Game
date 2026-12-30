@@ -355,6 +355,20 @@ public class ExpeditionSavesTests
     }
 
     [Fact]
+    public void RefusesANegativeSavedStepBeforeLoadingRules()
+    {
+        var scenario = TestSlope.Scenario(1, ["anna"], TestSlope.Calm);
+        var slope = new TestSlope();
+        var live = Expedition.Start(scenario, [slope]);
+        live.Advance([Played.Walk("anna", Direction.Up)]);
+        var before = live.Save();
+        var invalid = Expedition.Start(scenario, [new TestSlope()]).Save() with { Step = -1 };
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => Expedition.Resume(invalid, [slope]));
+        Expect.SameJson(before, live.Save());
+    }
+
+    [Fact]
     public void KeepsASaveAsItWasWhileTheExpeditionGoesOn()
     {
         var expedition = Expedition.Start(TestSlope.Scenario(13, ["anna", "boris"]), [new TestSlope()]);

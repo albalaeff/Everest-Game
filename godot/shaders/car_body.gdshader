@@ -8,7 +8,7 @@ render_mode diffuse_burley, specular_schlick_ggx;
 
 uniform sampler2D prints : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform float dust : hint_range(0.0, 1.0) = 0.35;
-// Cars far away share one MultiMesh, which carries their paint.
+// Shared draws carry linear paint RGB and wear in INSTANCE_CUSTOM.
 uniform bool many = false;
 instance uniform vec4 paint : source_color = vec4(1.0);
 // How dirty (0..1) and how old this one is; a hair either way makes each car its own.
@@ -47,7 +47,7 @@ varying vec3 local;
 varying vec3 facing;
 varying flat int stuff;
 varying flat float extra;
-varying flat vec3 coat;
+varying flat vec4 coat;
 
 vec3 linear(vec3 c) {
     return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(vec3(0.04045), c));
@@ -58,7 +58,7 @@ void vertex() {
     facing = NORMAL;
     stuff = int(UV2.x + 0.5);
     extra = UV2.y;
-    coat = many ? INSTANCE_CUSTOM.rgb : paint.rgb;
+    coat = many ? INSTANCE_CUSTOM : vec4(paint.rgb, wear);
     COLOR.rgb = linear(COLOR.rgb);
 }
 
@@ -91,8 +91,8 @@ void fragment() {
     float side = sign(local.x);
 
     if (stuff == PAINT || stuff == LACQUER) {
-        c = stuff == PAINT ? coat * c : c;
-        rough = 0.07 + 0.16 * wear;
+        c = stuff == PAINT ? coat.rgb * c : c;
+        rough = 0.07 + 0.16 * coat.a;
         shine = 0.62;
         // The clear coat is never quite flat: the reflections swim a little.
         tilt = (vec3(cloud(local * 9.0), cloud(local * 9.0 + 7.1), cloud(local * 9.0 + 3.7)) - 0.5) * 0.014;
@@ -128,7 +128,7 @@ void fragment() {
             tilt.x += 0.1 * rib * near;
         }
     } else if (stuff == CHROME) {
-        rough = 0.09 + 0.2 * wear;
+        rough = 0.09 + 0.2 * coat.a;
         metal = 1.0;
         dirt = 0.6;
     } else if (stuff == STEEL) {
@@ -180,13 +180,13 @@ void fragment() {
         vec2 st = UV;
         if (stuff == PLATE) st.y += plate * extra;
         vec4 ink = texture(prints, st);
-        rough = 0.2 + 0.2 * wear;
+        rough = 0.2 + 0.2 * coat.a;
         shine = 0.55;
         dirt = stuff == PLATE ? 0.5 : 1.0;
         if (extra < 0.0) {
             // Lettering on the panel itself, under the same clear coat.
-            c = mix(coat, ink.rgb, ink.a) * mix(0.72, 1.06, clamp(dot(NORMAL, VIEW), 0.0, 1.0));
-            rough = 0.07 + 0.16 * wear;
+            c = mix(coat.rgb, ink.rgb, ink.a) * mix(0.72, 1.06, clamp(dot(NORMAL, VIEW), 0.0, 1.0));
+            rough = 0.07 + 0.16 * coat.a;
             shine = 0.62;
         } else {
             c = mix(c, ink.rgb, ink.a);
@@ -227,7 +227,7 @@ void fragment() {
     float low = 1.0 - smoothstep(0.12, 0.85, local.y);
     float flat_ = smoothstep(0.55, 0.98, facing.y);
     float patchy = cloud(local * vec3(3.1, 5.0, 3.1) + 11.0) * 0.6 + cloud(local * 17.0) * 0.4;
-    float soil = dust * (0.35 + 1.1 * wear) * dirt;
+    float soil = dust * (0.35 + 1.1 * coat.a) * dirt;
     float film = soil * (0.05 + 0.75 * low * low + 0.16 * flat_ + 0.30 * (1.0 - open)) * (0.45 + 1.1 * patchy);
     film = clamp(film * (1.0 - 0.7 * damp), 0.0, 0.85);
     c = mix(c, vec3(0.27, 0.215, 0.155), film);

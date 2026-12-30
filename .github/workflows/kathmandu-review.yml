@@ -166,12 +166,21 @@ jobs:
             } finally { $frame.Dispose() }
             Copy-Item $file $out.FullName
           }
+          if ($env:EVEREST_KTM_WEATHER_CHECK -eq '1') {
+            foreach ($place in 'open', 'awning', 'return') {
+              $wav = "$env:RUNNER_TEMP\review\rain-$place.wav"
+              if (Test-Path -LiteralPath $wav) { Copy-Item -LiteralPath $wav -Destination $out.FullName }
+              else { $missing += "rain-$place.wav" }
+            }
+          }
           if ($missing.Count) { throw "Missing $missing" }
 
       - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: kathmandu-${{ matrix.build }}
-          path: ${{ runner.temp }}/views/*.png
+          path: |
+            ${{ runner.temp }}/views/*.png
+            ${{ runner.temp }}/views/rain-*.wav
           retention-days: 1
           if-no-files-found: warn

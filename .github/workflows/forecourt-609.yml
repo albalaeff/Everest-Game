@@ -21,7 +21,8 @@ jobs:
   motion:
     if: github.repository == 'albalaeff/Everest-Game' && github.event.repository.private == false
     runs-on: windows-2025
-    timeout-minutes: 57
+    # Allow for a cold import, both bounded visits and the artifact upload.
+    timeout-minutes: 90
     defaults:
       run:
         shell: pwsh
@@ -98,7 +99,7 @@ jobs:
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
 
       - name: Observe actual fresh visit and saved clearance reload
-        timeout-minutes: 41
+        timeout-minutes: 68
         run: |
           Add-Type -AssemblyName System.Windows.Forms
           $desktop=[System.Windows.Forms.SystemInformation]::VirtualScreen
@@ -121,10 +122,15 @@ jobs:
             $err=Join-Path $env:RUNNER_TEMP "forecourt-$visit.err"
             $options='--path . --display-driver windows --rendering-method mobile --rendering-driver d3d12 --audio-driver Dummy --resolution 960x540 --fixed-fps 10 res://scenes/kathmandu.tscn -- --quality=medium --windowed'
             $proc=Start-Process -FilePath $env:GODOT -ArgumentList $options -WorkingDirectory $PWD.Path -NoNewWindow -RedirectStandardOutput $log -RedirectStandardError $err -PassThru
-            $limit = if ($visit -eq 'fresh') { 900000 } else { 1440000 }
-            $timeout = !$proc.WaitForExit($limit)
+            # The full reload reached the open trunk at ~2,880 physics ticks in 24 min
+            # on D3D12 software rendering. Loading, boarding and both drives still follow.
+            $minutes = if ($visit -eq 'fresh') { 15 } else { 50 }
+            $elapsed = [Diagnostics.Stopwatch]::StartNew()
+            $timeout = !$proc.WaitForExit($minutes * 60000)
             if ($timeout -and !$proc.HasExited) { $proc.Kill($true) }
             $exited=$proc.WaitForExit(10000)
+            $elapsed.Stop()
+            Write-Host "KTM609 $visit elapsed=$($elapsed.Elapsed) limitMinutes=$minutes"
             $trace=@(Get-Content -LiteralPath $log | Where-Object { $_ -cmatch '^KTM609 ' })
             $trace | Set-Content (Join-Path $env:EVEREST_FORECOURT_OUTPUT 'trajectory.log')
             $trace | ForEach-Object { Write-Host $_ }
