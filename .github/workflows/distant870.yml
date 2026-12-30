@@ -1,0 +1,123 @@
+name: Kathmandu distant walkers (evidence for 871 only)
+
+on:
+  push:
+    branches: ["test/870-distant-sight"]
+    paths: [".github/kathmandu/Distant870.cs", ".github/workflows/distant870.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  sight:
+    if: github.repository == 'albalaeff/Everest-Game' && github.event.repository.private == false
+    runs-on: windows-2025
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - visit: stock
+            revision: ecbfe49deb55c97d236a25cdf604b1669f0bb17f
+          - visit: sight
+            revision: db70dcbff735609728f9b2d382ac40c5941b1f0c
+    defaults:
+      run:
+        shell: pwsh
+        working-directory: godot
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+      DOTNET_NOLOGO: "1"
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          ref: ${{ matrix.revision }}
+
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          path: probe
+          sparse-checkout-cone-mode: false
+          sparse-checkout: .github/kathmandu/Distant870.cs
+
+      - name: Check the exact game revision and install the identical disposable probe
+        run: |
+          if ((git rev-parse HEAD) -ne '${{ matrix.revision }}' -or (git -C ../probe rev-parse HEAD) -ne '${{ github.sha }}') { throw 'Wrong revision' }
+          Write-Host "GAME $(git rev-parse HEAD) PROBE $(git -C ../probe rev-parse HEAD)"
+          $probe = Get-Content -Raw ../probe/.github/kathmandu/Distant870.cs
+          if ('${{ matrix.visit }}' -eq 'stock') { $probe = "#define STOCK`n" + $probe }
+          Set-Content src/Kathmandu/City.Check.cs $probe
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Verify and install Godot for Windows
+        run: |
+          $release = '4.8-stable'
+          $url = "https://github.com/godotengine/godot/releases/download/$release"
+          $archive = "Godot_v${release}_mono_win64.zip"
+          $zip = Join-Path $env:RUNNER_TEMP $archive
+          $sums = Join-Path $env:RUNNER_TEMP SHA512-SUMS.txt
+          Invoke-WebRequest "$url/SHA512-SUMS.txt" -OutFile $sums -MaximumRetryCount 3
+          Invoke-WebRequest "$url/$archive" -OutFile $zip -MaximumRetryCount 3
+          $hash = (Get-FileHash $zip -Algorithm SHA512).Hash
+          $pattern = '^' + $hash + '\s+\*?' + [regex]::Escape($archive) + '$'
+          if (!(Select-String -Quiet -Path $sums -Pattern $pattern)) { throw 'Editor checksum mismatch' }
+          $dir = Join-Path $env:RUNNER_TEMP editor
+          Expand-Archive -Path $zip -DestinationPath $dir
+          $editors = @(Get-ChildItem $dir -Recurse -Filter '*_console.exe')
+          if ($editors.Count -ne 1) { throw 'Expected one Godot console executable' }
+          "GODOT=$($editors[0].FullName)" >> $env:GITHUB_ENV
+          git rev-parse HEAD
+
+      - name: Import assets and build debug on Windows
+        run: |
+          & $env:GODOT --headless --path . --import
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          dotnet build Everest.csproj -c Debug --nologo -warnaserror
+
+      - name: Approach two moving pedestrians on a clear street in first person
+        timeout-minutes: 48
+        run: |
+          Add-Type -AssemblyName System.Windows.Forms
+          $desktop = [System.Windows.Forms.SystemInformation]::VirtualScreen
+          if ([System.Windows.Forms.Cursor]::Clip -ne $desktop) { throw 'Unexpected cursor limits' }
+          $env:EVEREST_KTM_CHECK = (New-Item -ItemType Directory "$env:RUNNER_TEMP\sight").FullName
+          $log = Join-Path $env:RUNNER_TEMP sight.log
+          & $env:GODOT --path . --display-driver windows --rendering-method mobile --rendering-driver d3d12 --audio-driver Dummy --resolution 2560x1440 --fixed-fps 10 res://scenes/kathmandu.tscn -- --quality=medium --windowed 2>&1 | Tee-Object -FilePath $log
+          $code = $LASTEXITCODE
+          $after = [System.Windows.Forms.Cursor]::Clip
+          Write-Host "SIGHT EXIT $code cursor $after desktop $desktop"
+          if ($code -or $after -ne $desktop -or (Get-Process 'Godot_v*' -ErrorAction SilentlyContinue)) { throw 'Scene or shutdown failed' }
+          $lines = Get-Content $log
+          if ($lines -cnotcontains 'SIGHT COMPLETE' -or ($lines -match '^((SCRIPT|SHADER) )?ERROR:')) { throw 'Incomplete crossing' }
+          if (@($lines -match '^SIGHT RAY ').Count -ne 160 -or @(Get-ChildItem "$env:EVEREST_KTM_CHECK/moving-[0-9][0-9].png").Count -ne 11) { throw 'Incomplete evidence' }
+          ($lines -match '^SIGHT (ROUTE|MOTION|EXIT) ') >> $env:GITHUB_STEP_SUMMARY
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: distant-${{ matrix.visit }}
+          path: |
+            ${{ runner.temp }}/sight/*.png
+            ${{ runner.temp }}/sight/*.jpg
+            ${{ runner.temp }}/sight.log
+          compression-level: 0
+          retention-days: 5
+          if-no-files-found: error
+
+      - name: Supply the projected crops and four overview JPEGs to log-only reviewers
+        if: always()
+        run: |
+          $dir = Join-Path $env:RUNNER_TEMP sight
+          foreach ($name in 'moving-strip.png','moving-4x.png','overview-00.jpg','overview-32.jpg','overview-64.jpg','overview-79.jpg') {
+            $file = Join-Path $dir $name
+            if (!(Test-Path -LiteralPath $file)) { continue }
+            $view = [Convert]::ToBase64String([IO.File]::ReadAllBytes($file))
+            for ($i = 0; $i -lt $view.Length; $i += 4096) {
+              Write-Host "VIEW $name $i $($view.Substring($i,[Math]::Min(4096,$view.Length-$i)))"
+            }
+          }
