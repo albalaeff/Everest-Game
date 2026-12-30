@@ -1,6 +1,8 @@
 shader_type spatial;
 render_mode diffuse_burley, cull_disabled;
 #include "square_light.gdshaderinc"
+#include "fired_clay.gdshaderinc"
+#include "field_cover.gdshaderinc"
 #include "city_weather.gdshaderinc"
 
 // Ground only. Road vertices carry material, local water depth, stamp weight and
@@ -9,9 +11,11 @@ uniform sampler2D pool_noise : repeat_enable, filter_linear_mipmap;
 uniform sampler2D grain : repeat_enable, filter_linear_mipmap;
 uniform sampler2D asphalt : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D gravel : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
-uniform sampler2D slate : source_color, repeat_enable, filter_linear_mipmap;
-uniform sampler2D brick : source_color, repeat_enable, filter_linear_mipmap;
-uniform sampler2D pebbles : hint_normal, repeat_enable, filter_linear_mipmap;
+uniform sampler2D slate : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2D slate_normal : hint_normal, repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2D slate_rough : hint_roughness_r, repeat_enable, filter_linear_mipmap;
+uniform sampler2D brick : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2D pebbles : hint_normal, repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D near_wear : repeat_disable, filter_linear;
 uniform sampler2D far_wear : repeat_disable, filter_linear;
 uniform sampler2D lanes : repeat_disable, filter_linear;
@@ -121,8 +125,17 @@ void fragment() {
     float wash = (1.-smoothstep(.06,1.08,margin + .37*(drift.g-.5) + .22*(fleck.b-.5))) * inner;
     float wheel = abs(abs(lateral - UV2.x*.5 - .13*(drift.r-.5)) - .82);
     float traffic = (1.-smoothstep(.04,.39,wheel)) * inner;
-    vec3 chips = texture(gravel, p/2.95 + macro.rg*.067).rgb;
-    float height = texture(pebbles,p/2.95).g;
+    // The three kinds of relief are independent. Work in plan metres so
+    // the pattern continues through road intersections and grade changes.
+    vec2 plan_dx = dFdx(p), plan_dy = dFdy(p);
+    vec2 rubble_uv = p/2.95 + macro.rg*.067;
+    vec3 chips = texture(gravel, rubble_uv).rgb;
+    float height = smoothstep(.035, .29, dot(chips, vec3(.3,.56,.14)));
+    float gravel_weight = 0.;
+    float slate_weight = 0.;
+    vec2 slate_uv = vec2(0.);
+    float slate_scale = 1.;
+    float texture_height = 0.;
     float scuff = smoothstep(.14,.83,.44*drift.b+.22*grit+.34*fleck.r);
     float basin = COLOR.g * smoothstep(.22,.69,drift.b*.78+fleck.g*.22);
     // Standing water breaks at the high points of the ruts.
@@ -139,8 +152,10 @@ void fragment() {
         float bank = max(abs(p.x-477.)-9.5,abs(p.y-80.)-225.);
         float green = smoothstep(.28,.78,macro.g*.52+drift.g*.48+.23*(1.-smoothstep(0.,22.,bank)));
         vec3 grass = mix(vec3(.244,.181,.074), vec3(.061,.115,.03), green);
+        grass = field_cover(grass, p, aa, green);
         float fringe = smoothstep(-34.,110.,max(abs(p.x)-745.,abs(p.y)-560.)+(macro.b-.5)*35.);
         base = mix(vec3(.236,.165,.099)*.76 + chips*.29,grass,max(fringe,.54*green));
+        gravel_weight = 1.;
         relief = .35;
         rough = .94;
         // Paving between the houses, worn through to the earth in places: Valley.Lanes.cs.
@@ -159,9 +174,23 @@ void fragment() {
             float close = 1.-smoothstep(clay ? .02 : .05,clay ? .09 : .2,aa);
             float gap = clay ? .004 : .009;
             float seam = (1.-smoothstep(gap-aa,gap+aa+.002,min(e.x,e.y)))*close;
-            vec3 slab = clay ? vec3(.29,.10,.054)*.8+texture(brick,p/2.12).rgb*.4 :
-                flag ? mix(vec3(.30,.265,.215),texture(slate,p/2.9).rgb,.42) :
-                mix(vec3(.335,.31,.275),texture(asphalt,p/4.3).rgb*1.7,.3);
+            vec3 slab;
+            gravel_weight = 1. - laid;
+            if (clay) {
+                vec3 face = clay_face(brick, q / size, tint, aa);
+                slab = mix(vec3(.352,.121,.056), face, .46 * close);
+                texture_height = .0035 * fired_grain(face) * close * laid;
+            } else if (flag) {
+                slate_scale = 1. / 2.9;
+                slate_uv = p * slate_scale + tint * .57;
+                slate_weight = laid;
+                vec3 face = textureGrad(slate, slate_uv, plan_dx * slate_scale, plan_dy * slate_scale).rgb;
+                slab = mix(vec3(.30,.265,.215), face, .46);
+            } else {
+                vec3 cement = texture(asphalt,p/4.3).rgb;
+                slab = mix(vec3(.335,.31,.275),cement*1.7,.3);
+                texture_height = .004 * cement.g * laid;
+            }
             slab *= 1.+(tint-.5)*(clay ? .3 : flag ? .42 : .2)*close;
             // Patched, stained and swept with mud.
             slab = mix(slab,slab*.62,smoothstep(.45,.75,macro.r*.35+drift.b*.5+fleck.b*.2)*.7);
@@ -185,6 +214,9 @@ void fragment() {
         float around = length(stupa);
         bool ring = around < 67. || (min(abs(stupa.x),abs(stupa.y)) < 4. && around > 55. && max(abs(stupa.x),abs(stupa.y)) < 88.);
         if (ring) {
+            gravel_weight = 0.;
+            slate_weight = 0.;
+            texture_height = 0.;
             // Paved side by side, as the wheel wall stands: grey flags along it, then bricks on edge in a herringbone
             // between rows of soldiers. What the pilgrims' feet keep clean and smooth, dust and moss have elsewhere.
             const float brick_high = .0575;
@@ -213,7 +245,10 @@ void fragment() {
                 float close = 1.-smoothstep(.03,.14,aa);
                 float id = block_hash(vec2(floor(x)+side*31.,row));
                 seam = (1.-smoothstep(gap+.002-aa*.7,gap+.006+aa*.7,min(min(e.x,e.y),corner.y)))*close;
-                vec3 face = texture(slate,p/2.7+id*.37*close).rgb;
+                slate_scale = 1. / 2.7;
+                slate_uv = p * slate_scale + id * .37;
+                slate_weight = 1.;
+                vec3 face = textureGrad(slate, slate_uv, plan_dx * slate_scale, plan_dy * slate_scale).rgb;
                 vec3 tone = mix(vec3(.325,.285,.226),vec3(.258,.236,.198),smoothstep(.3,.7,id));
                 tone = mix(tone,vec3(.188,.172,.146),step(.89,id)*close);
                 base = mix(tone,face*vec3(1.12,1.04,.93),.34);
@@ -286,7 +321,9 @@ void fragment() {
                 clay = mix(clay,vec3(.175,.09,.066),step(.94,odd)*.75);
                 clay = mix(clay,vec3(.43,.275,.18),step(odd,.07)*.75);
                 clay = mix(vec3(.338,.15,.082),clay,close);
-                clay *= .78+.3*texture(brick,p/2.12).r+.24*grit;
+                float pores = fired_grain(clay_face(brick, tile, odd, aa)) * close * (1. - cement);
+                clay *= .88 + .24 * grit + .82 * pores;
+                texture_height = .003 * pores;
                 clay = mix(clay,vec3(.43,.165,.07),.45*fresh);
                 float broken = step(.982,odd)*close*(1.-fresh);
                 clay = mix(clay,vec3(.21,.15,.1),broken*.8);
@@ -363,7 +400,18 @@ void fragment() {
             joint = (1.-smoothstep(gap-aa,gap+aa,min(seam.x,seam.y)))*close;
             vec3 clay = border ? vec3(.26,.205,.168) : vec3(.295,.125,.076);
             base = clay * (.95 + close*(.32*block_hash(floor(tile))-.15)-.46*joint);
-            base *= .89+.20*texture(brick,p/2.12).r+.13*drift.r;
+            gravel_weight = 0.;
+            slate_weight = border ? 1. : 0.;
+            slate_scale = 1. / 2.9;
+            slate_uv = p * slate_scale;
+            float pores = fired_grain(clay_face(brick, tile, block_hash(floor(tile)), aa)) * close;
+            if (border) {
+                base *= .73 + 1.16 * textureGrad(slate, slate_uv, plan_dx * slate_scale, plan_dy * slate_scale).rgb;
+                texture_height = 0.;
+            } else {
+                base *= .95 + .76 * pores + .13 * drift.r;
+                texture_height = .003 * pores;
+            }
             rough = border ? .7 : .83;
             relief = .17;
             basin = .18*joint;
@@ -376,16 +424,25 @@ void fragment() {
         base = mix(soil,chips*1.14,stones) * (1.-.24*traffic);
         base *= mix(vec3(1.),vec3(.56,.44,.32),rain*(1.-stones));
         rough = .93 - .19*rain;
+        gravel_weight = .25 + .75 * stones;
+        texture_height = .002 * grit * (1. - stones);
         relief = .3 + .55*stones;
     } else if (kind == 0.) {
-        vec3 tar = texture(asphalt,p/3.7).rgb;
-        base = mix(tar,texture(asphalt,vec2(p.y,-p.x)/6.7).rgb,.3*macro.r+.1);
+        // Turn the coarse scan through a non-cardinal angle. Disturb the
+        // repeat slowly, never in screen space or along a moving wheel.
+        vec2 road = p + .72 * (drift.rg - .5);
+        vec3 tar = texture(asphalt, road / 3.7).rgb;
+        vec2 worn = mat2(vec2(.8,.6), vec2(-.6,.8)) * road / 6.7;
+        base = mix(tar, texture(asphalt, worn).rgb, .15 + .36 * macro.r);
+        float grit_top = sqrt(max(0., dot(base, vec3(.27, .63, .10))));
+        texture_height = .006 * grit_top * (1. - .42 * traffic);
         base = base*.8 + vec3(.026,.026,.027);
         base *= 1.-.19*traffic*(.58+.42*drift.r);
         float loose = smoothstep(.30,.73,wash*.76+.22*height+.19*fleck.g);
         base = mix(base,vec3(.22,.15,.087)+chips*.34,loose*dust_scale*(1.-.64*rain));
         relief = .11 + .52*loose;
-        rough = .74 + .15*loose - .11*traffic;
+        gravel_weight = loose;
+        rough = .74 + .15*loose - .11*traffic + .32 * (.36 - grit_top);
         if (dist < 65.) {
             // Warped, interrupted bitumen fissures taper out before the next repair.
             vec2 q = p + (drift.gb-.5)*.42 + (fleck.rg-.5)*.082 +
@@ -394,6 +451,7 @@ void fragment() {
             float fissure = (1.-smoothstep(.0008,.006+aa*.12,split)) *
                 smoothstep(.46,.79,.64*drift.r+.28*fleck.b+.12*grit) * near_weight;
             base *= 1.-.56*fissure;
+            texture_height -= .0025 * fissure;
             // Small aggregate loss and short, disconnected chips beside the paint.
             base = mix(base,vec3(.075,.054,.044)+chips*.19,
                 loose*smoothstep(.57,.74,.56*fleck.g+.44*grit)*.76);
@@ -441,9 +499,17 @@ void fragment() {
         vec2 shift = local_look * (joint_depth + sink) * (1.-smoothstep(.0,.017,bevel)) / max(.38,look.y);
         vec2 rim = (.5-abs(fract(grid+shift/size)-.5))*size;
         joint = (1.-smoothstep(seam-aa,seam+aa,min(rim.x,rim.y)))*close;
-        vec3 stone_map = texture(slate,p/3.3).rgb;
-        base = mix(vec3(.295,.263,.214),stone_map,.39);
-        if (clay) base = vec3(.29,.094,.049)*.82 + texture(brick,p/2.12).rgb*.44;
+        if (clay) {
+            vec3 face = clay_face(brick, grid, tint, aa);
+            base = mix(vec3(.37,.118,.057), face, close * .48);
+            texture_height = .0035 * fired_grain(face) * close;
+        } else {
+            slate_scale = 1. / 3.3;
+            slate_uv = p * slate_scale + vec2(tint, fract(tint * 13.)) * .61;
+            slate_weight = stone ? 1. : .53;
+            vec3 stone_map = textureGrad(slate, slate_uv, plan_dx * slate_scale, plan_dy * slate_scale).rgb;
+            base = mix(vec3(.295,.263,.214),stone_map,.46);
+        }
         if (!clay && !stone) base = mix(base,vec3(.367,.334,.291),.44);
         base *= 1.+(tint-.5)*(stone ? .53 : .3)*close;
         base *= 1.-(stone ? .16 : .08)*(1.-scuff);
@@ -476,6 +542,7 @@ void fragment() {
                 base = mix(base,chips*.56,border*.87);
                 base *= 1.-.54*vis*(1.-smoothstep(.45,.83,d));
                 relief += .55*border;
+                gravel_weight = mix(gravel_weight, 1., border);
             } else if (feature==1.) {
                 float d = length(delta);
                 float lid = (1.-smoothstep(.307-aa,.31+aa,d))*vis;
@@ -485,10 +552,14 @@ void fragment() {
                 base = mix(base,vec3(.081,.069,.061)*(.76+crosshatch*.49-.59*ring),lid);
                 metallic = lid*.64;
                 rough = mix(rough,.55,lid);
+                texture_height = mix(texture_height, .0015 * (crosshatch - ring), lid);
+                gravel_weight *= 1. - lid;
             } else if (feature==2. && kind==0.) {
                 float d = max(abs(delta.x),abs(delta.y)*.49)+.11*(fleck.g-.5);
                 float repair = (1.-smoothstep(.83,.88,d))*vis;
-                base = mix(base,texture(asphalt,p.yx/2.82).rgb*.62,repair*.92);
+                vec3 patch = texture(asphalt,p.yx/2.82).rgb;
+                base = mix(base,patch*.62,repair*.92);
+                texture_height = mix(texture_height, .006 * sqrt(patch.g), repair);
                 base *= 1.-.51*band(d-.86,.022,aa)*vis;
             }
         }
@@ -529,7 +600,12 @@ void fragment() {
             float close = 1.-smoothstep(.03,.16,aa);
             float gap = .007+.012*smoothstep(.5,.8,fleck.b);
             float seam = (1.-smoothstep(gap-aa*.7,gap+aa*.7+.004,rim))*close;
-            vec3 face = texture(slate,p/2.6+id*.37*close).rgb;
+            slate_scale = 1. / 2.6;
+            slate_uv = p * slate_scale + id * .37;
+            slate_weight = 1.;
+            gravel_weight = 0.;
+            texture_height = 0.;
+            vec3 face = textureGrad(slate, slate_uv, plan_dx * slate_scale, plan_dy * slate_scale).rgb;
             base = mix(vec3(.30,.262,.215),face*1.1,.45);
             base *= .82+.36*id*close+.22*(drift.g-.5);
             base = mix(base,vec3(.22,.12,.075),.7*step(.93,id)*close); // A brick patch here and there
@@ -576,6 +652,25 @@ void fragment() {
             hollows = max(hollows, city_pool(p, aa) * (1. - smoothstep(20., 36., dist)));
         water = hollows * exposed * level;
     }
+    // Per-slab offsets never move with the camera. Explicit gradients keep
+    // the change of atlas position at a joint out of the mip calculation.
+    vec2 stone_slope = vec2(0.);
+    if (near_weight > 0. && slate_weight > 0.) {
+        vec2 sx = plan_dx * slate_scale, sy = plan_dy * slate_scale;
+        stone_slope = (textureGrad(slate_normal, slate_uv, sx, sy).rg - .5) * slate_weight;
+        float finish = textureGrad(slate_rough, slate_uv, sx, sy).r;
+        rough += .29 * (finish - .72) * slate_weight * near_weight * (1. - joint);
+    }
+    if (near_weight > 0. && gravel_weight > 0.) {
+        stone_slope += (textureGrad(pebbles, rubble_uv, plan_dx / 2.95, plan_dy / 2.95).rg - .5) * gravel_weight;
+    }
+    // Project the aggregate, clay and recessed joints into the same x/z
+    // tangent frame. Flat gradients stay flat, even on a steep street.
+    float micro = texture_height - .0017 * joint;
+    float hx = dFdx(micro), hy = dFdy(micro);
+    float area = plan_dx.x * plan_dy.y - plan_dx.y * plan_dy.x;
+    vec2 gradient = vec2(hx * plan_dy.y - hy * plan_dx.y, hy * plan_dx.x - hx * plan_dy.x)
+        * sign(area) / max(abs(area), .00000001);
     float wet = rain*(.45+.31*drift.g+.21*scuff);
     base *= .69+.18*grit+.18*drift.g+.25*macro.r;
     base *= 1.-.28*wet;
@@ -584,16 +679,15 @@ void fragment() {
     METALLIC = metallic;
     ROUGHNESS = mix(clamp(rough+.12*(grit-.5)-.43*wet-gloss,.17,.98),.045,water);
     SPECULAR = .36+.14*wet+.245*water;
-    float depth = (relief+.22*joint)*near_weight*(1.-.95*water);
-    vec3 paving_normal = texture(pebbles,p/2.95).rgb+vec3(tilt*.5/max(relief,.05),0.);
-    NORMAL_MAP = paving_normal;
-    NORMAL_MAP_DEPTH = depth;
+    float depth = near_weight * (1. - .95 * water);
+    vec2 bump = tilt - clamp(gradient, vec2(-.27), vec2(.27));
+    vec2 bevel = (stone_slope * vec2(1., -1.) * (relief + .22 * joint) + .5 * bump) * depth;
     if (dist < 14. && city_weather.x > .001 && exposed > 0. && level > .1) {
         vec2 ripple = city_ripples(p) * exposed * level * (.22 + .78*water) * (1.-smoothstep(8.,14.,dist));
-        vec2 bevel = (paving_normal.xy-.5) * depth;
-        NORMAL_MAP = vec3(.5 + bevel + .5*ripple,1.);
-        NORMAL_MAP_DEPTH = 1.;
+        bevel += .5 * ripple;
     }
+    NORMAL_MAP = vec3(.5 + bevel / max(1., length(bevel) / .46), 1.);
+    NORMAL_MAP_DEPTH = 1.;
     // The shade of the square is lit by what the sun strikes round it.
     EMISSION = ALBEDO*square_light*.2*facing;
 }

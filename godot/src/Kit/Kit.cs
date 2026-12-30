@@ -81,6 +81,7 @@ public sealed partial class Kit : Node3D
         var metal = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/kit.gdshader") };
         metal.SetShaderParameter("metal", 1f);
         metal.SetShaderParameter("cloth", 0f);
+        metal.SetShaderParameter("fabric_scan", GD.Load<TextureLayered>("res://climbers/cloth/cloth.jpg"));
         var rope = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/rope.gdshader") };
         rope.SetShaderParameter("braid", Braid());
         Metal = metal;

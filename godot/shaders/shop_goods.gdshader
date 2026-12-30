@@ -1,6 +1,7 @@
 shader_type spatial;
 render_mode diffuse_burley;
 #include "res://shaders/shop_goods.gdshaderinc"
+#include "res://shaders/interior_surface.gdshaderinc"
 
 uniform sampler2D prints : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform sampler2D walls : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
@@ -50,6 +51,13 @@ void fragment() {
         } else c = dyed ? ink.rgb * dye : ink.rgb;
     } else if (dyed) c *= dye;
     c = pow(max(c, vec3(.0005)), vec3(2.2));
+    // The cloth print repeats every 20 cm (goods/textiles.py and wear.py).
+    // Leave labels, artwork and the UV used to read their ink untouched.
+    bool cloth_print = printed && int(kind.y - .5) == PRINT_CLOTH;
+    bool fabric = (!printed || cloth_print) && (stuff == CLOTH || stuff == NYLON ||
+        stuff == LEATHER || stuff == KNIT || stuff == JUTE);
+    vec2 metres = UV * (cloth_print ? .20 : 1.);
+    if (stuff == CLOTH && number > 0.) metres *= number / 700.;
     // Nothing leaves a factory or a hand all one colour.
     float drift = value(p * 23.) - .5, fine = value(p * 160.) - .5;
     if (stuff == PLASTIC) {
@@ -85,29 +93,20 @@ void fragment() {
         c = mix(c, c * vec3(.42, .3, .2), clamp(tarnish, 0., 1.));
         rough = .17 + .22 * tarnish + .08 * value(p * 80.);
     } else if (stuff == CLOTH) {
-        // Warp over weft, about a thread to a millimetre, fading to a soft nap from afar.
-        float t = number > 0. ? number : 700.;
-        vec2 w = UV * (printed ? vec2(260., 260.) : vec2(t));
-        float weave = sin(w.x * 3.1416) * sin(w.y * 3.1416);
-        float near = smoothstep(.0011, .0003, px);
-        c *= 1. + .16 * weave * near + .09 * drift + .07 * fine;
-        h = weave * .00011 * near;
+        c *= 1. + .09 * drift + .07 * fine;
         rough = .93;
         sheen = .35;
         gloss = .2;
     } else if (stuff == NYLON) {
-        vec2 w = fract(UV * 210.);
-        float rip = max(smoothstep(.86, .95, w.x), smoothstep(.86, .95, w.y)) * smoothstep(.0022, .0006, px);
+        // Ripstop reinforcement is part of the nylon scan.
         float crease = abs(value(p * vec3(60., 95., 60.)) - .5) + .5 * abs(value(p * 190.) - .5);
-        h = rip * .00006 + crease * .0011 * smoothstep(.005, .001, px);
-        c *= 1. - .1 * rip + .06 * drift;
+        h = crease * .0011 * (1. - smoothstep(.001, .005, px));
+        c *= 1. + .06 * drift;
         rough = .42 + .1 * value(p * 40.);
         sheen = .25;
     } else if (stuff == LEATHER) {
-        vec2 pore = cells(p * 620.);
-        float near = smoothstep(.0014, .0003, px);
-        h = (pore.x * .00016 * near) + value(p * 75.) * .0006;
-        c *= .9 + .2 * value(p * 19.) - .12 * (1. - pore.x) * near;
+        h = value(p * 75.) * .0006;
+        c *= .9 + .2 * value(p * 19.);
         rough = .55 - .12 * open;
     } else if (stuff == RUBBER) {
         rough = .74;
@@ -120,9 +119,11 @@ void fragment() {
     } else if (stuff == WOOD) {
         vec2 g = number > 1.5 ? UV.yx : UV;
         float ring = value(vec3(g.x * 95. + seed.x, g.y * 5., seed.y)), pore = value(vec3(g.x * 900., g.y * 34., 2.));
-        c *= .72 + .42 * ring + .2 * (pore - .5) * smoothstep(.0025, .0004, px);
-        h = pore * .00008;
-        rough = .5 + .15 * pore;
+        float grain = interior_timber(g + fract(seed.xy));
+        float near = 1. - smoothstep(.0004, .0025, px);
+        c *= .78 + .38 * ring + .16 * (pore - .5) * near + grain;
+        h = pore * .00008 * near + .0005 * grain;
+        rough = .5 + .15 * pore - .12 * grain;
     } else if (stuff == FOOD) {
         // Crumb or dough. The number says how moist it is.
         float crumb = value(p * 260.) * .6 + value(p * 620.) * .4;
@@ -148,7 +149,7 @@ void fragment() {
         float t = number > 0. ? number : 260.;
         vec2 w = UV * t;
         float stitch = abs(sin(w.x * 3.1416 + .8 * sin(w.y * 3.1416)));
-        float near = smoothstep(1.6 / t, .4 / t, px);
+        float near = 1. - smoothstep(.4 / t, 1.6 / t, px);
         h = stitch * .5 / t * near;
         c *= mix(1., .68 + .42 * stitch, near) * (1. + .1 * fine);
         rough = .96;
@@ -158,7 +159,7 @@ void fragment() {
         vec2 w = UV * 330.;
         float weave = sin(w.x * 3.1416) * sin(w.y * 3.1416);
         float slub = value(vec3(w * vec2(.09, 1.), 1.)) + value(vec3(w * vec2(1., .09), 4.)) - 1.;
-        float near = smoothstep(.004, .0009, px);
+        float near = 1. - smoothstep(.0009, .004, px);
         c *= 1. + (.3 * weave + .3 * slub) * near + .16 * drift;
         h = (weave * .0004 + slub * .0003) * near;
         rough = .95;
@@ -175,7 +176,14 @@ void fragment() {
         h = abs(a - .5) * .004 * smoothstep(.005, .001, px);
         rough = .24;
     }
-    if (h != 0.) NORMAL = raised(NORMAL, VERTEX, h);
+    if (fabric) {
+        int layer = stuff == NYLON ? 0 : (stuff == LEATHER ? 3 : (stuff == CLOTH ? 1 : 2));
+        vec3 yarn = scanned_fabric(metres + fract(seed.xy), layer);
+        float depth = stuff == JUTE ? 1.25 : (stuff == NYLON ? .48 : .82);
+        c *= 1. + yarn.z * (cloth_print ? .29 : .52);
+        rough = clamp(rough - .085*yarn.z, .12, .99);
+        NORMAL = interior_normal(NORMAL, VERTEX, metres, yarn.xy*depth, h);
+    } else if (h != 0.) NORMAL = raised(NORMAL, VERTEX, h);
     // Dust settles where nobody wipes.
     float up = (INV_VIEW_MATRIX * vec4(NORMAL, 0.)).y;
     c = mix(c, vec3(.27, .24, .2), (.05 + .1 * fract(own.w * 7.7)) * smoothstep(.35, .95, up) * (.6 + .4 * value(p * 90.)) * (1. - metal * .4));

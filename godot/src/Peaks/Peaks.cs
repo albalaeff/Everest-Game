@@ -174,9 +174,11 @@ public sealed partial class Peaks : Node3D
         var normal = GD.Load<Texture2D>("res://textures/cliff_normal.jpg");
         material.SetShaderParameter("cliff_albedo", albedo);
         material.SetShaderParameter("cliff_normal", normal);
+        material.SetShaderParameter("cliff_rough", GD.Load<Texture2D>("res://textures/cliff_rough.jpg"));
         material.SetShaderParameter("cliff_albedo_far", albedo);
         material.SetShaderParameter("cliff_normal_far", normal);
         material.SetShaderParameter("rubble_albedo", GD.Load<Texture2D>("res://textures/rubble_albedo.jpg"));
+        material.SetShaderParameter("rubble_rough", GD.Load<Texture2D>("res://textures/rubble_rough.jpg"));
         return material;
     }
 

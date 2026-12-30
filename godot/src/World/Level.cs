@@ -180,13 +180,12 @@ public sealed partial class Level : Node3D
         {
             material.SetShaderParameter($"{uniform}_albedo", Texture($"{file}_albedo"));
             material.SetShaderParameter($"{uniform}_normal", Texture($"{file}_normal"));
+            material.SetShaderParameter($"{uniform}_rough", Texture($"{file}_rough"));
         }
-        material.SetShaderParameter("snow_rough", Texture("snow_stamped_rough"));
         if (System.Environment.GetEnvironmentVariable("EVEREST_GROUND_DEBUG") is not null)
         {
             material.SetShaderParameter("debug_view", 1);
         }
-        material.SetShaderParameter("drift_rough", Texture("snow_ripples_rough"));
         return material;
     }
 

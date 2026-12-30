@@ -65,6 +65,7 @@ internal sealed partial class OwnTent : Node3D
         _fly.SetShaderParameter("through", 0.36f);
         _fly.SetShaderParameter("lamp_own", Vector(tent.LanternOwn));
         _fly.SetShaderParameter("creases", materials.Creases);
+        _fly.SetShaderParameter("fabric_scan", GD.Load<TextureLayered>("res://climbers/cloth/cloth.jpg"));
         Add("Fly", CampMeshes.Cloth(tent.Fly), _fly, GeometryInstance3D.ShadowCastingSetting.Off, Camps.FlyLayer);
         // The vestibules' cloth, out of the inner tent's shadow, casting the sun's shadow alone.
         var (from, to) = form.Room;
