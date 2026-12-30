@@ -386,7 +386,7 @@ public sealed partial class Climb : Node
             case InputEventKey { Echo: false } key when Underway && KeyOf(key.PhysicalKeycode) is { } control && (ByHand || !Technique(control)):
                 if (key.Pressed)
                 {
-                    _controls.Press(control);
+                    _controls.Press(control, _tent.Passing?.Passage);
                 }
                 else
                 {
