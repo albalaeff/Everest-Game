@@ -262,7 +262,7 @@ internal sealed partial class RopeGear : Node3D
                 frame.Pose.HideHand(side, true);
             }
         }
-        if (frame.Who == FigureOf.Own && _fall.Down && _climb is { } climb && _ground is { } ground)
+        if (frame.Who == FigureOf.Own && _view.CarriedBy is null && _fall.Down && _climb is { } climb && _ground is { } ground)
         {
             // Down, the eyes on the head as the body carries it, turned on the neck where they look,
             // and a look past the neck's reach carried round with the head, as today's scene faces it.
