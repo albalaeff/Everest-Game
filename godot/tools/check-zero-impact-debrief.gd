@@ -25,6 +25,34 @@ func fits(label: Label) -> bool:
     return label != null and root.get_visible_rect().encloses(label.get_global_rect()) \
         and label.size.y + 1 >= label.get_combined_minimum_size().y
 
+func trace_report(phase: String):
+    print("REPORT TRACE ", Time.get_ticks_msec(), " ms ", phase)
+
+func select_continue(row: Control):
+    var at := row.get_global_rect().get_center()
+    var motion := InputEventMouseMotion.new()
+    motion.position = at
+    motion.global_position = at
+    motion.relative = at - mouse_at
+    mouse_at = at
+    trace_report("before hover input")
+    root.push_input(motion, true)
+    trace_report("after hover input, before settle")
+    await settle(0.2)
+    trace_report("after hover settle")
+    for pressed in [true, false]:
+        var phase := "mouse down" if pressed else "mouse up"
+        var event := InputEventMouseButton.new()
+        event.position = at
+        event.global_position = at
+        event.button_index = MOUSE_BUTTON_LEFT
+        event.pressed = pressed
+        trace_report("before " + phase + " input")
+        root.push_input(event, true)
+        trace_report("after " + phase + " input, before settle")
+        await settle()
+        trace_report("after " + phase + " settle")
+
 func run():
     language = OS.get_environment("EVEREST_DEBRIEF_LANG")
     var config := ConfigFile.new()
@@ -37,7 +65,7 @@ func run():
         return
     await scene_changed
     root.grab_focus()
-    await settle(4.0)
+    await settle(2.0)
     var climb := current_scene.get_node("Climb")
     var resume := line("climb")
     var replace_save := line("new-climb")
@@ -46,11 +74,25 @@ func run():
     if not check(paused and climb.Underway and resume != null and replace_save != null, "normal saved-climb entry"):
         quit(1)
         return
-    await click(resume)
-    await settle(3.0)
-    print("REPORT DRAW opening frozen climb")
-    RenderingServer.force_draw()
-    await settle(0.7)
+    await select_continue(resume)
+    var resumed := not paused
+    var hud := current_scene.get_node("Hud") as CanvasItem
+    for frame_index in range(110):
+        if not paused and not resumed:
+            resumed = true
+            trace_report("climb unpaused")
+        if resumed and paused and not hud.visible and line("climb") == null:
+            trace_report("terminal hold reached; before frozen draw")
+            RenderingServer.force_draw()
+            trace_report("after frozen draw")
+            break
+        if frame_index % 30 == 0:
+            print("REPORT WAIT ", Time.get_ticks_msec(), " ms frame=", frame_index, " paused=", paused, " menu=", line("climb") != null, " hud=", hud.visible)
+        await process_frame
+    for frame_index in range(18):
+        if line("continue") != null and line("start-over") != null:
+            break
+        await process_frame
     var close := local("Close report", "Закрыть отчёт")
     var badge := visible_label(local("Cause unconfirmed", "Причина не подтверждена"))
     var explanation := visible_label(local("You died during the climb. The log does not confirm the cause.", "Ты погиб во время восхождения. Журнал не подтверждает причину."))
