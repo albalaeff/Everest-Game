@@ -132,7 +132,9 @@ public partial class City
         float rear = 1 - Mathf.SmoothStep(-4.72f, -3.10f, p.Z);
         float parapet = Mathf.SmoothStep(-2.1f, -.9f, p.Z) *
             (1 - Mathf.SmoothStep(1.7f, 2.55f, Mathf.Abs(p.X)));
-        return behind * Mathf.Max(Mathf.Max(inside, parapet), Mathf.Max(stair, rear));
+        // The lamp court is just four metres deep. A full outdoor orbit
+        // would cross the opposite wall or catch the wheel when turning.
+        return behind * Mathf.Max(.56f, Mathf.Max(Mathf.Max(inside, parapet), Mathf.Max(stair, rear)));
     }
 
     private void OnFootCamera(float dt)
@@ -226,6 +228,24 @@ public partial class City
             var high = end - focus + Vector3.Up * (.63f * (1 - Mathf.SmoothStep(.24f, 1.1f, _followDistance)));
             var lifted = high.LimitLength(LensRoom(focus, high, _lens));
             if (lifted.LengthSquared() > (end - focus).LengthSquared()) end = focus + lifted;
+        }
+        if (compact && _showShoulder && outside >= 1)
+        {
+            // Round the end of a post or jamb instead of snapping the camera
+            // through it when the straight boom catches the corner. Recheck
+            // the sightline from the shoulder before accepting the shorter arc.
+            var previous = _camera.GlobalPosition;
+            var step = end - previous;
+            float travel = dt * 11;
+            if (step.LengthSquared() > travel * travel && step.LengthSquared() < 25)
+            {
+                var arc = previous + step.LimitLength(travel);
+                var arm = arc - focus;
+                var safe = arm.LimitLength(LensRoom(focus, arm, _lens));
+                if (safe.LengthSquared() >= .48f * .48f &&
+                    safe.Dot(offset) > 0 && previous.DistanceSquaredTo(focus + safe) < step.LengthSquared())
+                    end = focus + safe;
+            }
         }
         var direction = (aim - offset).Normalized();
         var facing = Basis.LookingAt(direction, Vector3.Up);

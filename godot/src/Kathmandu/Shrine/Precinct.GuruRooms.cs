@@ -30,8 +30,9 @@ internal sealed partial class Precinct
             for (int i = 0; i < 9; i++)
                 Jewel(new(s * 1.30f, y + .26f + i * .32f, -1.965f), .153f, i);
             Post(s * 2.10f, y, -4.36f, 4.53f, .33f);
-            Hit(new(s * 2.72f, y + .27f, upper ? -4.865f : -4.4f), new(.56f, .54f, upper ? 1.86f : 2.8f));
-            if (upper) Hit(new(s * 2.72f, y + .91f, -3.12f), new(.72f, 1.82f, 1.52f));
+            var (count, step) = DeskRun(upper);
+            Hit(new(s * 2.72f, y + .27f, DeskEnd + count * step / 2), new(.56f, .54f, count * step));
+            if (upper) Hit(new(s * 2.72f, y + 1.042f, -3.12f), new(.73f, 2.084f, 1.53f));
         }
         Wall(new(0, y + 3.97f, -2.15f), new(2.8f, 1.74f, .27f), Indigo);
         _j.Box(new(0, y + 3.16f, -1.99f), new(3.13f, .16f, .31f), Vermilion);
@@ -59,9 +60,12 @@ internal sealed partial class Precinct
             _j.Box(new(0, .003f, -2.24f - (i + .5f) * .166f), new(8.26f, .009f, .164f), tint, upper ? Stone : Timber);
         }
         if (upper)
+        {
+            PaintedCeiling();
             for (int i = 0; i < 4; i++)
                 _j.Box(new(0, .009f + .001f * i, -4.23f), new(2.35f - .125f * i, .003f, 2.35f - .125f * i),
                     i % 2 == 0 ? Umber : "dd9c6e", Stone, new Basis(Vector3.Up, PI / 4));
+        }
         foreach (int s in new[] { -1, 1 })
         {
             _j.Box(new(s * 2.89f, .014f, -4.32f), new(1.72f, .014f, 3.51f), "7d2229", Brocade);
@@ -83,6 +87,29 @@ internal sealed partial class Precinct
             LightColor = new Color("ffe6c6"), DistanceFadeEnabled = true, DistanceFadeBegin = 16, DistanceFadeLength = 8
         });
         _j.Mount(room, "Room", 27);
+    }
+
+    private void PaintedCeiling()
+    {
+        // Dark painted coffers, with scalloped edges on the front of the
+        // cross beam. Keep the row of suspended lights in the central bay.
+        _j.Box(new(0, 4.813f, -4.92f), new(8.26f, .04f, 5.30f), "264044");
+        foreach (float x in new[] { -3.92f, -2.10f, -.94f, .94f, 2.10f, 3.92f })
+        {
+            _j.Box(new(x, 4.711f, -4.92f), new(.168f, .172f, 5.30f), "602a26");
+            _j.Box(new(x, 4.618f, -4.92f), new(.19f, .022f, 5.30f), "1b7771");
+            _j.Box(new(x, 4.603f, -4.92f), new(.059f, .014f, 5.30f), "c69758");
+        }
+        foreach (float h in new[] { 4.49f, 4.76f })
+            _j.Box(new(0, h, -4.107f), new(8.18f, .039f, .049f), "cf9a44");
+        for (int i = -14; i <= 14; i++)
+        {
+            float x = i * .275f;
+            _j.Oval(new(x, 4.626f, -4.106f), new(.238f, .21f, .049f), Indigo, Paint);
+            _j.Oval(new(x, 4.626f, -4.084f), new(.158f, .162f, .036f), Teal, Paint);
+            _j.Box(new(x, 4.624f, -4.06f), new(.074f, .074f, .029f), Saffron, Paint, new Basis(Vector3.Back, PI / 4));
+            _j.Oval(new(x, 4.623f, -4.041f), Vector3.One * .043f, Leaf);
+        }
     }
 
     private void Guardian(Vector3 foot)

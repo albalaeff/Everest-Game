@@ -159,7 +159,10 @@ internal sealed partial class Precinct
         _j.Turned(new(x, 2.84f, z), .77f, .41f, "a78057", Gold);
         _j.Turned(new(x, 2.28f, z), 1.19f, .77f, "a78057", Gold, true, new Basis(Vector3.Right, PI));
         _j.Turned(new(x, 1.90f, z), 1.26f, .09f, "85633c", Gold);
-        _j.Oval(new(x, 1.814f, z), new(.12f, .27f, .12f), Umber, Steel);
+        var clapper = new Vector3(x, 1.814f, z);
+        var size = new Vector3(.12f, .27f, .12f);
+        _j.Oval(clapper, size, Umber, Steel);
+        Hit(clapper, size);
         foreach (float y in new[] { 2.71f, 2.93f, 3f }) _j.Turned(new(x, y, z), .81f, .026f, "cba568", Gold);
         Hit(new(x, 2.45f, z), new(1.16f, 1.27f, 1.16f));
     }

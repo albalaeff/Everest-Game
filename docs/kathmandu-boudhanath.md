@@ -257,7 +257,7 @@ For the time it would take, or for respect:
 - The wall is a regular polygon with 141 niches; the real one is uneven and has 147.
 - One figure of Amitabha sits in all the dome's niches, only painted and worn differently: the real 108 differ, and guessing at them would be wrong.
 - The niches beside the way in hold figures of the Buddha only. Some of the real ones hold Chenrezig and Guru Rinpoche, whom nobody has modelled yet.
-- The monasteries' insides are not modelled. The great wheel's room is a plain one with painted bands, without the murals of the real one.
+- The [Guru Lhakhang floor sheets](guru-lhakhang.md) explain the reconstructed parts of its interior. The other gompa remains closed. The great wheel room has painted bands and lacks the full murals.
 - The houses are drawn from photographs of 2018 and set on an even ring, where a few of the narrowest had no room. One can't go into them, nor up to the roof cafés.
 - No ceremony is staged.
 

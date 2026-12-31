@@ -8,6 +8,62 @@ namespace Everest.Kathmandu.Shrine;
 
 internal sealed partial class Precinct
 {
+    // Fit the existing double-sided casting to the view from the terrace.
+    // Keep the lotus feet, eight spokes and chased hub. The outside of the
+    // rim rises to a point, unlike the perfectly circular hub. Work on private
+    // arrays at load time, never on the shared shrine mesh or its material.
+    private static ArrayMesh GiltProfile(Mesh source)
+    {
+        static Vector2 Profile(float x, float y)
+        {
+            if (Abs(x) < .56f)
+            {
+                float rim = Mathf.SmoothStep(1.36f, 1.683f, y);
+                float peak = .14f * rim * Exp(-Abs(x) * 6.2f);
+                return new(x, y - .129f * Mathf.SmoothStep(.10f, .59f, y) + peak);
+            }
+            // Narrow, low mouldings under the folded legs. Retain the detail
+            // of the muzzle and ears and widen the gap beside the wheel.
+            float neck = Mathf.SmoothStep(.5f, .845f, y);
+            float baseDrop = .109f * Mathf.Clamp((y - .06f) / .193f, 0, 1);
+            return new(x + Sign(x) * .093f * neck, y - baseDrop - .063f * neck);
+        }
+
+        var mesh = new ArrayMesh();
+        using var wear = new FastNoiseLite { Seed = 898, Frequency = 18 };
+        for (int surface = 0; surface < source.GetSurfaceCount(); surface++)
+        {
+            using var data = source.SurfaceGetArrays(surface);
+            var points = data[(int)Mesh.ArrayType.Vertex].AsVector3Array();
+            var normals = data[(int)Mesh.ArrayType.Normal].AsVector3Array();
+            var colours = data[(int)Mesh.ArrayType.Color].AsColorArray();
+            for (int i = 0; i < points.Length; i++)
+            {
+                var p = points[i];
+                var q = Profile(p.X, p.Y);
+                points[i] = new(q.X, q.Y, p.Z);
+                // Transform the normals with the inverse transpose of the local fit.
+                const float h = .001f;
+                var a = (Profile(p.X + h, p.Y) - Profile(p.X - h, p.Y)) / (2 * h);
+                var b = (Profile(p.X, p.Y + h) - Profile(p.X, p.Y - h)) / (2 * h);
+                var n = normals[i];
+                normals[i] = new Vector3(b.Y * n.X - a.Y * n.Y, a.X * n.Y - b.X * n.X, a.Cross(b) * n.Z).Normalized();
+                // Tarnish pools along creases and on the lower flanks. Keep
+                // the polished shoulders and the projecting edges of the scrolls.
+                float hollow = Abs(p.X) > .56f ? 1 - Mathf.SmoothStep(-.45f, .58f, n.Y) :
+                    1 - Mathf.SmoothStep(.035f, .075f, Abs(p.Z));
+                float worn = Mathf.SmoothStep(.06f, .53f, wear.GetNoise3D(p.X, p.Y, p.Z)) * hollow;
+                colours[i] *= new Color(.98f - .42f * worn, .95f - .47f * worn, .90f - .46f * worn, 1);
+            }
+            data[(int)Mesh.ArrayType.Vertex] = points;
+            data[(int)Mesh.ArrayType.Normal] = normals;
+            data[(int)Mesh.ArrayType.Color] = colours;
+            mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, data);
+            mesh.SurfaceSetMaterial(surface, source.SurfaceGetMaterial(surface));
+        }
+        return mesh;
+    }
+
     private void LampCourt()
     {
         // A separate finish for exposed paving. The roof map keeps the steps and rooms dry.
@@ -27,7 +83,7 @@ internal sealed partial class Precinct
             foreach (float x in new[] { 2.6f, 3.75f, 4.9f, 6.05f, 7.2f }) Jewel(new(x * s, RoofY + .43f, .076f), .35f, 2);
             _j.Box(new(s * 7.71f, RoofY + 1.045f, .12f), new(.57f, .13f, .48f), Umber);
             Finial(new(s * 7.71f, RoofY + 1.11f, .145f), 1.04f);
-            Hit(new(s * 1.15f, RoofY + 1.73f, -.12f), new(.98f, .85f, .36f));
+            Hit(new(s * 1.15f, RoofY + 1.62f, -.12f), new(.98f, .78f, .36f));
         }
         Hit(new(0, RoofY + 1.16f, -.12f), new(3.6f, .50f, .62f));
         Hit(new(0, RoofY + 2.15f, -.12f), new(1.24f, 1.70f, .30f));

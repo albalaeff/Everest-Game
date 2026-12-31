@@ -16,6 +16,10 @@ internal sealed partial class Precinct
         new Altar(upper, _figures, _kit).Furnish(lacquer, upper: true);
     }
 
+    // Leave 0.86 m for the turn past the last desk into the side aisles.
+    private const float DeskEnd = -5.14f;
+    private static (int count, float step) DeskRun(bool upper) => upper ? (2, .60f) : (3, .71f);
+
     private sealed class Altar(Node3D room, Figures figures, Kit kit)
     {
         private static readonly Color Red = new("94281e"), Black = new("321817"), Oak = new("a85c32"),
@@ -127,9 +131,10 @@ internal sealed partial class Precinct
         {
             // Long, low reading desks, separate sections with a raised lip on
             // the aisle side. Leave the writing surface free of invented text.
-            for (int i = 0; i < (upper ? 2 : 3); i++)
+            var (count, step) = DeskRun(upper);
+            for (int i = 0; i < count; i++)
             {
-                float z = -5.33f + .93f * i;
+                float z = DeskEnd + (i + .5f) * step;
                 if (upper)
                 {
                     // Bound, covered folios in the upper hall.
@@ -137,17 +142,17 @@ internal sealed partial class Precinct
                     foreach (float strap in new[] { -.156f, .156f })
                         _silk.Box(new(x, .482f, z + strap), .243f, .088f, .017f, Maroon);
                 }
-                _wood.Box(new(x, .419f, z), .56f, .042f, .925f, Oak);
-                _wood.Box(new(x - Sign(x) * .26f, .449f, z), .037f, .022f, .925f, Red);
-                _wood.Box(new(x, .36f, z), .508f, .076f, .87f, Red);
-                _metal.Box(new(x, .37f, z), .52f, .014f, .89f, Leaf);
+                _wood.Box(new(x, .419f, z), .56f, .042f, step - .005f, Oak);
+                _wood.Box(new(x - Sign(x) * .26f, .449f, z), .037f, .022f, step - .005f, Red);
+                _wood.Box(new(x, .36f, z), .508f, .076f, step - .06f, Red);
+                _metal.Box(new(x, .37f, z), .52f, .014f, step - .04f, Leaf);
                 foreach (int side in new[] { -1, 1 })
                 {
-                    _wood.Box(new(x, .035f, z + side * .386f), .498f, .07f, .092f, Black);
+                    _wood.Box(new(x, .035f, z + side * (step * .5f - .079f)), .498f, .07f, .092f, Black);
                     foreach (int edge in new[] { -1, 1 })
-                        _wood.Box(new(x + .197f * edge, .195f, z + .386f * side), .069f, .28f, .07f, Red);
+                        _wood.Box(new(x + .197f * edge, .195f, z + (step * .5f - .079f) * side), .069f, .28f, .07f, Red);
                 }
-                _wood.Box(new(x, .17f, z), .06f, .055f, .79f, Oak);
+                _wood.Box(new(x, .17f, z), .06f, .055f, step - .14f, Oak);
             }
         }
 
@@ -318,11 +323,46 @@ internal sealed partial class Precinct
                 }
         }
 
+        // The short red canopy visible above each turquoise drum flares
+        // out towards the eaves. Gold ribs meet the lip at the lower corners.
+        private void Canopy(Vector3 basePoint)
+        {
+            var p = basePoint + Vector3.Up * 1.82f;
+            Vector3 Point(float x, float z, int tier)
+            {
+                float t = tier / 10f;
+                float flare = (1 - t) * (1 - t);
+                return p + new Vector3(x * (.224f + .136f * flare), .235f * t, z * (.586f + .174f * flare));
+            }
+            _metal.Box(p, .731f, .019f, 1.533f, Leaf);
+            _wood.Box(p + Vector3.Up * .246f, .464f, .023f, 1.185f, Maroon);
+            _metal.Box(p + Vector3.Up * .26f, .467f, .009f, 1.19f, Leaf);
+            for (int tier = 0; tier < 10; tier++)
+            {
+                foreach (int side in new[] { -1, 1 })
+                {
+                    void Panel(float ax, float az, float bx, float bz, bool rib)
+                    {
+                        (rib ? _metal : _wood).Face(Point(ax, az, tier), Point(bx, bz, tier),
+                            Point(bx, bz, tier + 1), Point(ax, az, tier + 1), rib ? Leaf : Scarlet);
+                    }
+                    for (int i = 0; i < 6; i++)
+                    {
+                        float start = 1 - i / 3f, end = 1 - (i + 1) / 3f;
+                        Panel(side, side * start, side, side * (start - .014f), true);
+                        Panel(side, side * (start - .014f), side, side * end, false);
+                    }
+                    Panel(-side, side, side, side, false);
+                }
+            }
+        }
+
         private void Drum()
         {
             foreach (int side in new[] { -1, 1 })
             {
                 var p = new Vector3(side * 2.72f, 0, -3.12f);
+                Canopy(p);
                 var axis = Vector3.Left * side;
                 var centre = p + Vector3.Up * 1.12f;
                 _wood.Box(p + Vector3.Up * .234f, .67f, .468f, 1.43f, Maroon);
@@ -343,8 +383,14 @@ internal sealed partial class Precinct
                         _metal.Box(panel + new Vector3(0, 0, .278f * edge), .026f, .28f, .018f, Leaf);
                     }
                     _metal.Disc(panel + axis * .021f, axis, .081f, .026f, Leaf);
-                    _wood.Disc(centre + axis * (.274f * end), axis, .506f, .015f, new Color("20584c"));
-                    _metal.Disc(centre + axis * (.285f * end), axis, .038f, .01f, Leaf);
+                    _wood.Disc(centre + axis * (.274f * end), axis, .506f, .015f, new Color("237f8e"));
+                    _metal.Disc(centre + axis * (.285f * end), axis, .048f, .012f, Leaf);
+                    for (int i = 0; i < 32; i++)
+                    {
+                        float a = i * Tau / 32;
+                        Vector3 ray = new(0, Cos(a), Sin(a));
+                        _metal.Disc(centre + ray * .48f + axis * (.283f * end), axis, .011f, .009f, Leaf);
+                    }
                     _metal.Disc(centre + axis * (.244f * end), axis, .55f, .017f, Leaf);
                 }
                 _wood.Disc(centre, axis, .545f, .541f, Maroon);
@@ -353,12 +399,12 @@ internal sealed partial class Precinct
                 for (int k = 0; k < 3; k++)
                 {
                     var head = p + new Vector3(0, 4.79f, .47f * (k - 1));
-                    Color[] colours = [Scarlet, Ochre, Jade, Blue, Cream];
+                    Color[] colours = [Ochre, Jade, Scarlet, Cream, Blue];
                     Vector3 Pleat(int u, int v) => head + new Vector3(.041f * Sin(u + .27f * v),
-                        -2.84f + v * .284f - .07f * (1 - .1f * v) * Sin(.126f * u), (u - 12.5f) * .017f);
+                        -2.52f + v * .252f - .07f * (1 - .1f * v) * Sin(.126f * u), (u - 12.5f) * .017f);
                     for (int i = 0; i < 25; i++)
                         for (int j = 0; j < 10; j++)
-                            _silk.Face(Pleat(i, j), Pleat(i + 1, j), Pleat(i + 1, j + 1), Pleat(i, j + 1), colours[i / 5]);
+                            _silk.Face(Pleat(i, j), Pleat(i + 1, j), Pleat(i + 1, j + 1), Pleat(i, j + 1), i is 0 or 24 ? Ochre : colours[j / 2]);
                 }
             }
         }

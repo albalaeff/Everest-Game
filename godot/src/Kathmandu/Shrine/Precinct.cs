@@ -121,7 +121,12 @@ internal sealed partial class Precinct
         var seat = monastery * At(0, GuruPlan.Cap, -.12f);
         _root.AddChild(new MeshInstance3D { Name = "ParapetCap", Mesh = cap, Transform = seat, VisibilityRangeEnd = 190 });
         var casting = new Transform3D(Basis.FromScale(Vector3.One * 1.15f), new(0, cap.Size.Y / 2 - .003f, 0));
-        Put("Dharma", seat * casting, 19, 65, 190);
+        ReadOnlySpan<float> reach = [19, 65, 190];
+        for (int i = 0; i < reach.Length; i++)
+            _root.AddChild(Kit.Ranged(new MeshInstance3D
+            {
+                Name = "Dharma" + i, Mesh = GiltProfile(_kit.Part("Dharma", i)), Transform = seat * casting
+            }, reach, i));
     }
 
     private void Solid(Vector3 p, Vector3 size, float turn) =>

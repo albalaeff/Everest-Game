@@ -211,7 +211,7 @@ public partial class City
             if (OS.GetEnvironment("EVEREST_KTM_GURU") == "1")
             {
                 Verify(CheckDharma(GetNode<Node3D>("Boudhanath")), "original Dharma placement over the Guru entrance");
-                await CheckGuru(Frames, SaveView, Verify);
+                await CheckGuru(Frames, DisplayServer.GetName() == "headless" ? null : SaveView, Verify);
                 GetTree().Quit();
                 return;
             }
