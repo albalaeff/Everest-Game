@@ -19,7 +19,7 @@ jobs:
   shechen:
     if: github.event.repository.private == false
     runs-on: windows-2025
-    timeout-minutes: 65
+    timeout-minutes: 72
     defaults:
       run:
         shell: pwsh
@@ -63,7 +63,7 @@ jobs:
           dotnet build Everest.csproj -c Debug --nologo -warnaserror
 
       - name: Walk to the monastery and back with both cameras
-        timeout-minutes: 48
+        timeout-minutes: 55
         run: |
           $env:EVEREST_KTM_CHECK = (New-Item -ItemType Directory "$env:RUNNER_TEMP\shechen").FullName
           $env:EVEREST_KTM_SHECHEN = '1'
@@ -82,12 +82,24 @@ jobs:
             }
           }
 
+          foreach ($phase in 'third-climb','third-enter','third-leave','first-climb','first-enter','first-leave','first-descend') {
+            $phaseLog = @($lines -cmatch "^KTM ARCH crossing=$phase ")
+            if ($phaseLog.Count -lt 4) { throw "Missing transition $phase" }
+            $samples = @($phaseLog | ForEach-Object {
+              if ($_ -match 'draw_ms=([\d.]+)') { [double]$Matches[1] }
+            } | Sort-Object)
+            if ($samples.Count -ne $phaseLog.Count) { throw "Missing interval $phase" }
+            $median = $samples[[math]::Floor($samples.Count/2)]
+            "$phase on the software renderer, $($samples.Count) intervals, median $median ms, max $($samples[-1]) ms" >> $env:GITHUB_STEP_SUMMARY
+          }
+
       - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: kathmandu-shechen
           path: |
             ${{ runner.temp }}/shechen/shechen-*.png
+            ${{ runner.temp }}/shechen/shechen-*.wav
             ${{ runner.temp }}/shechen/samples.txt
           retention-days: 7
           if-no-files-found: warn
