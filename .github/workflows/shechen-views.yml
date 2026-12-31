@@ -29,7 +29,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: 'b167fc7e064fff5a8174440489553b2ab6c69fd9'
+          ref: 'e4df20e7dffc4ad3ced8ee031d10214396fcbd5d'
           persist-credentials: false
 
       - uses: actions/setup-dotnet@v6
@@ -122,6 +122,7 @@ jobs:
                   await Shot("crown",Point(2.28f,-13.8f),Point(0,-20),.485f);
                   await Shot("altar",Point(0,-9),Point(0,-20),.227f);
                   await Shot("garden",Point(0,53),Point(0,39),.315f);
+                  await Shot("left",Point(-3.72f,45.8f),Point(-3.72f,42.7f),.32f);
                   await Shot("relief",Point(3.72f,45.8f),Point(3.72f,42.7f),.32f);
                   await Shot("seat",Point(-.41f,-13.58f),Point(0,-16.7f),.022f);
                   await Shot("lamps",Point(2.77f,-14.45f),Point(5.64f,-16.54f),-.115f);
