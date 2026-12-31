@@ -72,7 +72,15 @@ internal sealed class Footing(bool player = false)
             foot.Spot = hips + Body.Left(yaw) * shoe.Spot.X + Body.Ahead(yaw) * shoe.Spot.Y;
             foot.Way = yaw + shoe.Toe;
             Avoid(foot, foot.Spot + (walking ? default : velocity * .15f), hips, others, dt);
-            if (!_begun) (foot.Shift, foot.Turn, foot.Lift, foot.Air, foot.Down, foot.Held, foot.Toe) = (default, 0, 0, -1, true, foot.Spot, foot.Way);
+            if (!_begun)
+            {
+                // A running landing has one receiver. The other leg must
+                // not be pinned for a single draw and released from rest.
+                foot.Down = !player || !walking || shoe.Down;
+                (foot.Shift, foot.Turn, foot.Lift, foot.Air, foot.Held, foot.Toe) = (default, 0, 0, -1, foot.Spot, foot.Way);
+                foot.Off = foot.OffSpeed = default;
+                foot.OffToe = foot.Since = 0;
+            }
             else if (walking) Stride(foot, shoe, dt, hips);
             else if (!foot.Down && foot.Air < 0)
             {

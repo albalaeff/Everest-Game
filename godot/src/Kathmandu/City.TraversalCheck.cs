@@ -323,6 +323,11 @@ public partial class City
                     if (!active && i > 14) return false;
                 }
                 await Picture(name + "-land");
+                if (render != null && outside && car != null)
+                {
+                    await Picture(name + "-collect");
+                    await Picture(name + "-resume");
+                }
                 GD.Print($"KTM TRAVERSE {name} body={car?.Name} way={way} size={route.Height:F2}x{route.Width:F2} plant={route.Hand} samples={plants} palm={error * 1000:F2}mm progress={last:F3} landing={end:F3}m speed={landingSpeed:F2} max delta={peak:F3} support draws={draws}");
                 verify(active && last > .86f, name + " completed crossing");
                 if (seatTop is { } seat)
@@ -387,6 +392,12 @@ public partial class City
                 }
                 Release();
                 float reach = takeoff.Z - Player.Z;
+                if (run && render != null)
+                {
+                    await Picture("leap-land");
+                    await Picture("leap-collect");
+                    await Picture("leap-resume");
+                }
                 GD.Print($"KTM TRAVERSE running={run} jump rise={height:F3} travel={reach:F3}");
                 verify(air && !FlightActive && _feet.IsOnFloor() && height > .25f, "jump returns to support");
                 if (run) verify(height > still + .09f && reach > 1.5f, "running jump carries farther and higher");

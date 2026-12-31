@@ -96,6 +96,23 @@ public class CrowdFootingTests
     }
 
     [Fact]
+    public void FirstPlantAfterLandingHonoursTheChosenSupport()
+    {
+        var feet = new Footing(player: true);
+        var swing = Right with { Down = false, Guided = true };
+        feet.Step(Dt, default, 0, default, 1, Left, swing);
+        Assert.True(feet.Feet[0].Down);
+        Assert.False(feet.Feet[1].Down);
+        feet.Reset();
+        feet.Step(Dt, default, 0, default, 1, Left with { Down = false }, Right);
+        Assert.False(feet.Feet[0].Down);
+        Assert.True(feet.Feet[1].Down);
+        feet.Reset();
+        feet.Step(Dt, default, 0, default, 0, Left, Right);
+        Assert.All(feet.Feet, foot => Assert.True(foot.Down));
+    }
+
+    [Fact]
     public void GuidedSwingTakesOverAtThePrintAndBrakesFromTheLastAirbornePose()
     {
         var feet = new Footing(player: true);

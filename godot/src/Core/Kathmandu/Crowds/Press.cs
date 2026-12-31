@@ -295,6 +295,12 @@ internal sealed partial class Press
                 pace = MathF.Min(pace, MathF.Max(.7f, MathF.Max(0, far) / (left / 5.2f)) / fast);
             }
             if (_haste > 0) pace = MathF.Min(pace, 1.15f / fast);
+            // A walker stepping into a recess is opening the gap. Keep a
+            // walking cadence through the shoulder turn. The actual person
+            // ahead, body contact and wall sweeps still limit every step.
+            if (_haste <= 0 && Doorway is { } opening &&
+                (opening.OnLeft?.Bay != null || opening.OnRight?.Bay != null))
+                pace = MathF.Max(pace, MathF.Min(1, 1.6f / fast));
             // Nobody walks into somebody's back at full stride either. Whoever runs has less time to think of it.
             float near = MathF.Max(0, Front - Build.Deep - .02f);
             pace = MathF.Min(pace, MathF.Max(0, _led + (fast > Run ? 1.7f + 5.5f * near : .55f + 3.4f * near)) / fast);

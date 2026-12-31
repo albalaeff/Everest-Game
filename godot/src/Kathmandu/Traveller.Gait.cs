@@ -8,7 +8,8 @@ internal sealed partial class Traveller
     private float _posePhase, _walkRoll, _lastTravel, _drive, _breath;
     private float _trackYaw, _sidestep, _reverse, _sprint;
     private bool _wasAirborne, _sampled;
-    private float _restTime;
+    private float _restTime, _reception = 1;
+    private int _receiver;
     private int _contacts;
     private Vector3 _velocity, _brakeWay;
     private readonly PhysicsRayQueryParameters3D _floorRay =
@@ -26,13 +27,14 @@ internal sealed partial class Traveller
     {
         var limb = _sides[index];
         var foot = _root.GlobalTransform * Pose(limb.Foot);
+        if (limb.Loaded) return foot * limb.SupportPoint;
         var heel = foot * Heel;
         var ball = foot * Ball;
         var toe = foot * ToeTip(limb);
         return heel.Y < ball.Y && heel.Y < toe.Y ? heel : toe.Y < ball.Y ? toe : ball;
     }
 
-    private void MarkContacts(CharacterBody3D feet, bool loose, bool laden)
+    private void MarkContacts(CharacterBody3D feet, bool loose, PoseCue cue)
     {
         int down = 0;
         for (int i = 0; i < 2; i++)
@@ -40,15 +42,18 @@ internal sealed partial class Traveller
             var limb = _sides[i];
             // The towing take owns a separate planted pivot and uses its
             // authored shoe heights. Test the actual sole against its floor.
-            bool tow = laden && feet.IsOnFloor() && Footfall(i).Y <= feet.GlobalPosition.Y + .015f;
+            bool tow = !loose && cue.Towing && feet.IsOnFloor() && Footfall(i).Y <= feet.GlobalPosition.Y + .015f;
             if ((loose && limb.Loaded) || tow) down |= 1 << i;
         }
-        Footfalls = _sampled && !InFlight ? down & ~_contacts : 0;
-        if (_wasAirborne && down != 0)
-            Footfalls = down == 3 ? (Footfall(0).Y < Footfall(1).Y ? 1 : 2) : down;
+        // A stationary hand or pet gesture can reinitialise both shoes.
+        // Reacquiring the floor after the gesture is not a footstep.
+        bool gesture = !cue.Towing && (cue.Right.Weight + cue.Left.Weight + cue.Bend + cue.Squat > 0);
+        Footfalls = _sampled && !InFlight && !gesture ? down & ~_contacts : 0;
+        if (_wasAirborne && down != 0 && !gesture)
+            Footfalls = down == 3 ? (_receiver < 0 ? 1 : 2) : down;
         _wasAirborne = InFlight || (_wasAirborne && down == 0);
         _contacts = down;
-        _sampled = true;
+        _sampled = !gesture;
     }
 
     // The direction changes continuously through sideways. Reversing the animation
@@ -64,6 +69,7 @@ internal sealed partial class Traveller
             _trackYaw = _sidestep = _reverse = _sprint = _drive = 0;
             _sampled = _wasAirborne = false;
             _restTime = 1;
+            _reception = 1;
         }
         float before = _velocity.Length();
         var last = _velocity.Normalized();
@@ -121,6 +127,21 @@ internal sealed partial class Traveller
         // On stone, a measured step takes one tread, a jog can take two.
         float pair = Mathf.Lerp(2 / 3f, 4 / 3f, _run);
         _distance = Mathf.Lerp(length, pair, stairs) * Short;
+        // The free leg opposite the bracing hand leads over the obstacle.
+        // Schedule its contact on the first grounded tick, including when
+        // takeoff interrupted a sprint's unsupported part of the cycle.
+        if (InFlight)
+        {
+            _receiver = -(Air.Crossing?.Side ?? 1);
+            _reception = 0;
+            foreach (var arc in _arcs) arc.Active = false;
+        }
+        else if (feet.IsOnFloor())
+        {
+            if (_reception == 0)
+                _phase = Mathf.Tau * ((_receiver < 0 ? .5f : 1) - Mathf.Min(.23f, SupportHalf - .01f));
+            _reception = Mathf.Min(1, _reception + dt);
+        }
         _lastTravel = travel.Length();
         float advance = _lastTravel * Mathf.Tau / Mathf.Max(.28f, _distance);
         if (!InFlight && (Underfoot is not null || feet.IsOnFloor())) _phase = Mathf.PosMod(_phase + advance, Mathf.Tau);
@@ -260,7 +281,7 @@ internal sealed partial class Traveller
         var motion = axes.Transposed() * way;
         float lead = Mathf.Clamp(limb.Side * motion.X, -1, 1);
         float gather = _sidestep * (.5f - .5f * lead);
-        float width = .078f + .11f * _sidestep + .024f * _reverse;
+        float width = .078f + .067f * _sidestep + .024f * _reverse;
         var home = axes * new Vector3(limb.Side * width, 0, .026f + .061f * lead);
         // The stance trajectory is a reference for the world lock. During
         // recovery predict the next print including the remaining hip travel.
@@ -280,15 +301,28 @@ internal sealed partial class Traveller
         shortStep.Z += limb.Side * way.X * .068f;
         shortStep += way * (_distance * (step - (swing ? 1 - Mathf.SmoothStep(0, 1, t) : 0)));
         shortStep.X = limb.Side * Mathf.Clamp(limb.Side * shortStep.X, .052f, .24f);
-        if (swing && _walkRoll > .5f && _sampled && !_wasAirborne
-            && System.Numerics.Vector2.DistanceSquared(_plan, new(_root.Position.X, _root.Position.Z)) < .64f)
+        bool recovering = _reception < .14f && limb.Side != _receiver;
+        bool previous = _sampled && !_wasAirborne &&
+            System.Numerics.Vector2.DistanceSquared(_plan, new(_root.Position.X, _root.Position.Z)) < .64f;
+        if (swing && _walkRoll > .5f && (previous || recovering))
         {
             var contact = _shoes.Feet[index];
             if (!arc.Active || contact.Down)
             {
-                // Footing holds the ball, including the last crowd correction.
-                arc.Start = new(contact.At.X, _root.Position.Y, contact.At.Y);
-                arc.Yaw = contact.Way + contact.Turn - Mathf.Pi;
+                // The trailing shoe of a jump has no previous print here.
+                // Extrapolate its release from the landing stride instead
+                // of dragging it back towards the other side of the gap.
+                if (recovering)
+                {
+                    var basis = new Basis(Vector3.Up, yaw - toe) * flat;
+                    arc.Start = _root.Transform * (print - way * _distance + basis * Ball);
+                    arc.Yaw = _heading + _hips + yaw;
+                }
+                else
+                {
+                    arc.Start = new(contact.At.X, _root.Position.Y, contact.At.Y);
+                    arc.Yaw = contact.Way + contact.Turn - Mathf.Pi;
+                }
                 arc.Active = true;
             }
             // Zero horizontal velocity at lift and touch. A fast runner
@@ -308,11 +342,21 @@ internal sealed partial class Traveller
             if (swing) print = shortStep;
         }
         var inTrack = axes.Transposed() * print;
-        inTrack.X = limb.Side * Mathf.Clamp(limb.Side * inTrack.X, .053f, .42f);
+        // Limit the new outside print before planting. Pulling the locked
+        // ankle back afterwards would make a quick sidestep skate.
+        float outside = .315f + .052f * _sprint;
+        inTrack.X = limb.Side * Mathf.Clamp(limb.Side * inTrack.X, .053f, outside);
         inTrack.Z = Mathf.Clamp(inTrack.Z, -.46f, .55f);
         var proposed = shortStep.Lerp(axes * inTrack, _walkRoll);
         target.X = Mathf.Lerp(limb.Idle.Origin.X, proposed.X, weight);
         target.Z = Mathf.Lerp(limb.Idle.Origin.Z, proposed.Z, weight);
+        if (_reception < .12f && (recovering || _wasAirborne))
+        {
+            var ready = LandingFoot(limb, way);
+            float blend = Mathf.SmoothStep(0, .12f, _reception);
+            target.X = Mathf.Lerp(ready.Origin.X, target.X, blend);
+            target.Z = Mathf.Lerp(ready.Origin.Z, target.Z, blend);
+        }
         flat = new Basis(Vector3.Up, yaw - toe - .22f * way.X * weight * (1 - _walkRoll)) * flat;
         foot.Basis = flat.Slerp(foot.Basis, rise * (1 - _walkRoll) * (1 - .6f * Mathf.Abs(StairGrade)));
 
@@ -445,7 +489,13 @@ internal sealed partial class Traveller
         {
             var offset = world.Basis * (ankle.Basis * point);
             var surface = Sample(feet, p + (offset with { Y = 0 }));
-            if (surface.Valid) minimum = Mathf.Max(minimum, surface.Height - offset.Y);
+            // A high kerb may be bearing the toe while the heel hangs
+            // lower over the road. Save the actual support for sound and spray.
+            if (surface.Valid && surface.Height - offset.Y > minimum)
+            {
+                minimum = surface.Height - offset.Y;
+                limb.SupportPoint = point;
+            }
         }
         bool valid = float.IsFinite(minimum);
         if (!valid) minimum = floor.Height + Sole(ankle.Basis);
@@ -483,6 +533,12 @@ internal sealed partial class Traveller
             lift += Mathf.Max(0, baseline + weight * clearance - minimum);
         }
         ankle.Origin = ankle.Origin with { Y = minimum - world.Origin.Y + lift };
+        if (!planted && _reception < .12f && limb.Side != _receiver)
+        {
+            float ready = LandingFoot(limb, Vector3.Zero).Origin.Y;
+            float y = Mathf.Lerp(ready, ankle.Origin.Y, Mathf.SmoothStep(0, .12f, _reception));
+            ankle.Origin = ankle.Origin with { Y = Mathf.Max(minimum - world.Origin.Y, y) };
+        }
         return ankle;
     }
 }

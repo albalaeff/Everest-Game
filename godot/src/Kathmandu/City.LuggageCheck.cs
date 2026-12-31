@@ -233,6 +233,11 @@ public partial class City
             ResetOnFootCamera();
             _outsideView = true;
             ReturnToArrivals();
+            // Use the same level approach to lane 03 as the fresh arrival.
+            // Beyond the desk people can cross the test line during a cycle.
+            _feet.Position = Streets.P(683, 151.22f) + Vector3.Up * .035f;
+            _feet.ResetPhysicsInterpolation();
+            _passage.Press.Reset();
             await settle(18);
             string name = slow ? "calm" : "brisk";
             float[] roll = new float[2], strike = new float[2], pass = new float[2];
@@ -252,6 +257,9 @@ public partial class City
                         using var image = GetViewport().GetTexture().GetImage();
                         render($"stride-{name}-{i:D2}", image);
                     }
+                    GD.Print($"KTM SHOE {name} {i} at={Player} v={_feet.Velocity} " +
+                        $"supports={_traveller.PlantedFeet} strikes={_traveller.Footfalls} " +
+                        $"residual={_traveller.SupportError:F5} crowd={_passage.Press.Passing}");
                     if (i < 10) continue;
                     error = Mathf.Max(error, _traveller.SupportError);
                     var line = Vector3.Right.Rotated(Vector3.Up, _yaw);

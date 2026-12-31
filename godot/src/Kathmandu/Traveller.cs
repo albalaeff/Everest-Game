@@ -34,6 +34,7 @@ internal sealed partial class Traveller
     {
         internal readonly int Side = side;
         internal int Toes;
+        internal Vector3 SupportPoint;
         internal Vector3 TrouserThigh, TrouserShin;
         internal readonly int UpperLid = rig.FindBone(prefix.TrimEnd() + "EyeBlinkTop"),
             LowerLid = rig.FindBone(prefix.TrimEnd() + "EyeBlinkBottom");
@@ -208,8 +209,10 @@ internal sealed partial class Traveller
         _space.Origin += _model.Position;
         // The clip turns the collarbones and leaves them where they are, which is not where a turn of the shoulders had them.
         foreach (var limb in _sides) _rig.SetBonePose(limb.Collar, _standing[limb.Collar]);
-        // Luggage has its own planted turn. The temple resolves its treads without MoveAndSlide.
-        bool loose = !InFlight && !laden && (Underfoot is not null || feet.IsOnFloor());
+        // Give the rolling case the same grounded stride through the last
+        // recovery step. Retain its own stationary pivot and two-handed lift.
+        bool towing = cue.Towing && _restTime < .55f;
+        bool loose = !InFlight && (!laden || towing) && (Underfoot is not null || feet.IsOnFloor());
         var travel = _root.Basis.Transposed() * _direction;
         float weight = Mathf.SmoothStep(0, 1, _blend), swinging = weight * Mathf.SmoothStep(.35f, .9f, Short);
         SampleStride(feet, weight, loose);
@@ -252,7 +255,7 @@ internal sealed partial class Traveller
             Orient(waist, new Basis(Vector3.Right, -.68f * cue.Bend) * Pose(waist).Basis);
             Orient(_spine, new Basis(Vector3.Right, -.32f * cue.Bend) * Pose(_spine).Basis);
         }
-        Pivot(dt, !cue.Free && cue.Right.Weight > .99f && cue.Squat == 0 && _blend < .08f);
+        Pivot(dt, !towing && !cue.Free && cue.Right.Weight > .99f && cue.Squat == 0 && _blend < .08f);
         Sidle(dt);
         Span<Transform3D> ankles = stackalloc Transform3D[2];
         if (!loose) _shoes.Reset();
@@ -263,7 +266,12 @@ internal sealed partial class Traveller
             _rig.SetBonePoseRotation(limb.Toes, Quaternion.Identity);
             var foot = limb.Side < 0 ? leftFoot : rightFoot;
             var target = foot.Origin - _model.Position;
-            if (loose) Place(i, ref foot, ref target, travel, weight);
+            if (loose)
+            {
+                Place(i, ref foot, ref target, travel, weight);
+                // Leave the inside wheel track clear of the right shoe.
+                if (towing && limb.Side > 0) target.X = Mathf.Min(target.X, .137f);
+            }
             else
             {
                 float stride = -target.Z * Short;
@@ -331,7 +339,7 @@ internal sealed partial class Traveller
             PalmError = -1;
         }
         else ApplyFlight();
-        MarkContacts(feet, loose, laden);
+        MarkContacts(feet, loose, cue);
         Drape(dt, cue);
         for (int i = 0; i < 2; i++)
             (Legs[i * 3], Legs[i * 3 + 1], Legs[i * 3 + 2]) = (_root.Transform * Pose(_sides[i].Hip).Origin, _root.Transform * Pose(_sides[i].Knee).Origin, _root.Transform * Pose(_sides[i].Foot).Origin);

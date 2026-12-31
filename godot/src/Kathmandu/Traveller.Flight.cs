@@ -15,6 +15,20 @@ internal sealed partial class Traveller
     // posed head after reach correction to stay above and ahead of the collar.
     internal Vector3 VaultEye => _root.GlobalTransform * (Pose(_head).Origin + new Vector3(0, .105f, -.125f));
 
+    // Reach down with the receiving leg. Leave the other shin gathered
+    // during a running landing. At a standstill both shoes return together.
+    private Transform3D LandingFoot(Limb limb, Vector3 way)
+    {
+        bool lead = limb.Side == _receiver;
+        var line = new Vector3(limb.Side * .105f, 0, .025f)
+            + way * (lead ? .325f : -.305f);
+        var target = limb.Idle.Origin.Lerp(line, _blend);
+        float pitch = lead ? Mathf.Lerp(.11f, -.05f, _run) : -.32f - .39f * _run;
+        var flat = new Basis(Vector3.Right, pitch * _blend) * limb.Idle.Basis;
+        target.Y = Sole(flat) + (lead ? 0 : .145f * _run);
+        return new(flat, target);
+    }
+
     // Keep the shoe marks from the ground solver when crouching or absorbing a landing.
     // Once airborne, gather the trailing knee and pass both shoes outside the supporting hand.
     private void ApplyFlight()
@@ -80,7 +94,14 @@ internal sealed partial class Traveller
             target += direction * Mathf.Lerp(forward, leading ? .35f : -.18f, swing);
             var aim = ankle.Origin.Lerp(target, tuck);
             var orientation = ankle.Basis.Slerp(new Basis(Vector3.Right, leading ? .11f : -.36f) * limb.Idle.Basis, tuck);
-            if (Air.Moving) aim.Y = Mathf.Max(aim.Y, Sole(orientation) + .025f * tuck);
+            if (Air.Moving)
+            {
+                float lower = Mathf.SmoothStep(.69f, .98f, t);
+                var ready = LandingFoot(limb, _root.Basis.Transposed() * _direction);
+                aim = aim.Lerp(ready.Origin, lower);
+                orientation = orientation.Slerp(ready.Basis, lower);
+                aim.Y = Mathf.Max(aim.Y, Sole(orientation) + .025f * tuck);
+            }
             var pole = Vector3.Forward + Vector3.Right * (sign * .19f - side * swing * .69f);
             Reach(limb.Hip, limb.Knee, limb.Foot, aim, pole);
             Orient(limb.Foot, orientation);
