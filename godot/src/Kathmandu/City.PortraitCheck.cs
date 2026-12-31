@@ -33,6 +33,7 @@ public partial class City
                 var bone = a[(int)Mesh.ArrayType.Custom0].AsByteArray();
                 var weight = a[(int)Mesh.ArrayType.Custom1].AsByteArray();
                 int head = 0, rigid = 0, globes = 0, fibres = 0, shade = 0;
+                float brim = float.PositiveInfinity;
                 for (int i = 0; i < at.Length; i++)
                 {
                     int k = 4 * i, bits = Mathf.RoundToInt(kind[i].X);
@@ -49,6 +50,7 @@ public partial class City
                     else
                     {
                         rigid++;
+                        brim = Mathf.Min(brim, at[i].Y);
                         if (bone[k] != look.Rig.Crown || weight[k] != 255)
                             yield return $"{id} level {level} loose headwear at {i}";
                     }
@@ -70,6 +72,21 @@ public partial class City
                 }
                 if (level < 2)
                 {
+                    if (id == "m022d")
+                    {
+                        // The imported head includes a baseball peak. Neither that
+                        // peak nor cloth stretched over it should lead the nose.
+                        float nose = 0, peak = 0;
+                        for (int i = 0; i < at.Length; i++)
+                        {
+                            bool headPoint = (Mathf.RoundToInt(kind[i].X) & 7) == (int)Part.Head;
+                            if (!headPoint && skin[4 * i + 3] == 0) continue;
+                            if (at[i].Y >= brim) peak = Mathf.Max(peak, at[i].Z);
+                            else if (headPoint) nose = Mathf.Max(nose, at[i].Z);
+                        }
+                        if (rigid == 0 || peak >= nose)
+                            yield return $"{id} level {level} missing topi or projecting peak {peak:F4} vs nose {nose:F4}";
+                    }
                     if (rigid > 0)
                     {
                         if (level == 0) fitted++;
