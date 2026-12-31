@@ -82,7 +82,7 @@ public partial class City : Node3D
         AddChild(_feet);
         var capsule = new CapsuleShape3D { Radius = .296f, Height = 1.76f };
         _feet.AddChild(new CollisionShape3D { Position = Vector3.Up * .885f, Shape = capsule });
-        _passage = new(_feet, capsule) { Height = p => _valley.Grade.Height(p) };
+        _passage = new(_feet, capsule) { Height = _valley.Grade.WalkHeight };
         ReturnToArrivals();
         if (AtTemple) FromTemple();
         var fleet = new CityFleet(this, _valley.Grade, _valley.Bikes);

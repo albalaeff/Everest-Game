@@ -127,6 +127,14 @@ internal sealed partial class Valley
         Color[] greens = [new("4d6b2c"), new("3c5a2a"), new("5f7a34"), new("6b7f3a"), new("39522b")];
         float wide = Math.Min(5.6f, high * float.Lerp(.6f, .85f, random.NextSingle()));
         _trees.Add(p);
+        if (Shechen.Site.OnWay(p, 2))
+        {
+            // Retain the reservation and the rest of the district's seed.
+            random.NextSingle();
+            random.Next(greens.Length);
+            random.NextSingle();
+            return;
+        }
         _parts.Add(Part.Guava, p + Y(high * .5f - .1f), new(wide, high, wide), new Basis(Vector3.Up, random.NextSingle() * Mathf.Tau),
             greens[random.Next(greens.Length)], Iron, HouseParts.Street, random.NextSingle());
         _m.Wall(p + Y(1.5f), new(.34f, 3, .34f));
@@ -199,7 +207,7 @@ internal sealed partial class Valley
                             _parts.Sill = front.Y;
                             var plot = new HouseKit(_parts, _m, plan, front, w, 3, yaw, true);
                             _lots.Add(plot.Ground(0));
-                            plot.Enclose();
+                            if (!Shechen.Site.OnWay(front, w / 2 + 3)) plot.Enclose();
                             _parts.Sill = 0;
                             walls++;
                         }

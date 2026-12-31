@@ -167,6 +167,15 @@ internal sealed partial class StreetLife
         LeaveAsan();
         MarketPeople();
         Outings(valley.Walks);
+        // Last, so they never take the number, path or appearance of an existing resident.
+        foreach (var (x, from, to) in new[] { (-10f, 12f, 31f), (11.5f, 26f, 15f), (7.4f, 32f, 32f) })
+        {
+            var a = Shechen.Site.Point(x, from);
+            var visitor = Person(a, Shechen.Site.Point(x, to), Shechen.Site.Yaw + Mathf.Pi,
+                NextStyle(a), Trade.Visitor);
+            visitor.Place = "Shechen Monastery";
+            visitor.Facing = -Shechen.Site.Axes.Z;
+        }
         GD.Print($"Street life: {_people.Count} people, {_motors.Count} traffic vehicles");
     }
 

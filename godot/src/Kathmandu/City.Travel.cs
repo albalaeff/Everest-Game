@@ -13,7 +13,7 @@ public partial class City
     private StaticBody3D? _ignoredCar, _emergencyDeck;
     private const uint DeckLayer = 1u << 22;
     private bool FlightActive => _airborne || _prepare > 0;
-    private bool CanJump => Trip.Stowed && !Driving && !Loading && !AtDoor && !_turning &&
+    private bool CanJump => !Shechen.Site.Protected(Player) && Trip.Stowed && !Driving && !Loading && !AtDoor && !_turning &&
         _onWheels == 0 && _pets == null && _onFur == 0 && _low == 0 &&
         !GreetingRudi && !FlightActive && _ignoredCar == null;
 
