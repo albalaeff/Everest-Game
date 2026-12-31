@@ -13,7 +13,7 @@ public partial class City
     private static bool CheckDharma(Node shrine)
     {
         var parts = shrine.GetChildren().OfType<MeshInstance3D>().ToArray();
-        var roof = parts.First(p => p.Name.ToString().StartsWith("Gompa") && p.Position.Z < 0);
+        var roof = shrine.GetNode<Node3D>("GuruLhakhang");
         var casts = parts.Where(p => p.Name.ToString().StartsWith("Dharma")).ToArray();
         var cap = shrine.GetNode<MeshInstance3D>("ParapetCap");
         var toRoof = roof.Transform.AffineInverse();
@@ -208,7 +208,14 @@ public partial class City
             Verify(Civic.ClearOfStreets(), "civic plot and approach setbacks");
             Verify(Valley.SacredClearOfStreets(), "sacred plot setbacks and kora clearance");
             Verify(_valley.CheckBuildings(), "district coverage and 100 built frontages");
-            if (OS.GetEnvironment("EVEREST_KTM_ARCHITECTURE") == "1") { await CheckArchitecture(); return; }
+            bool survey = OS.GetEnvironment("EVEREST_KTM_ARCHITECTURE") == "1";
+            if (survey || OS.GetEnvironment("EVEREST_KTM_GURU") == "1")
+            {
+                await CheckGuru(Frames, SaveView, Verify);
+                if (survey) await CheckArchitecture();
+                else GetTree().Quit();
+                return;
+            }
             if (OS.GetEnvironment("EVEREST_KTM_FACES") == "1") await Portraits();
             var signs = GD.Load<Texture2D>("res://textures/kt_signs.svg");
             Verify(signs.GetWidth() == 4096 && signs.GetHeight() == 2048, "shop artwork imported");

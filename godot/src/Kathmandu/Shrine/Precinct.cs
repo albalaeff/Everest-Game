@@ -101,11 +101,11 @@ internal sealed partial class Precinct
         foreach (float slot in BoudhaPlan.Gompas)
         {
             var monastery = Ring(slot, BoudhaPlan.Fronts);
-            Put("Gompa", monastery, 62, 150, 900);
+            if (slot == BoudhaPlan.GuruLhakhang) Guru(monastery);
+            else Put("Gompa", monastery, 62, 150, 900);
             _shades.Lit = true;
             _shades.Under(monastery * new Transform3D(Basis.Identity, new(0, .003f, -3.9f)), new(8.2f, 3.9f), .45f, .45f, 0, 42, Joined.Both);
             _shades.Lit = false;
-            if (slot == BoudhaPlan.GuruLhakhang) TeachingWheel(monastery);
         }
     }
 
@@ -118,7 +118,7 @@ internal sealed partial class Precinct
             Size = new(3.60f, .25f, .62f),
             Material = new StandardMaterial3D { AlbedoColor = new Color("76362b"), Roughness = .8f }
         };
-        var seat = monastery * At(0, 11.36f, -.12f);
+        var seat = monastery * At(0, GuruPlan.Cap, -.12f);
         _root.AddChild(new MeshInstance3D { Name = "ParapetCap", Mesh = cap, Transform = seat, VisibilityRangeEnd = 190 });
         var casting = new Transform3D(Basis.FromScale(Vector3.One * 1.15f), new(0, cap.Size.Y / 2 - .003f, 0));
         Put("Dharma", seat * casting, 19, 65, 190);
@@ -176,6 +176,7 @@ internal sealed partial class Precinct
         }
         foreach (float slot in BoudhaPlan.Gompas)
         {
+            if (slot == BoudhaPlan.GuruLhakhang) continue;
             float a = slot * Tau / BoudhaPlan.Houses;
             var turn = new Basis(Vector3.Up, a);
             Solid(turn * new Vector3(0, 5, BoudhaPlan.Fronts + 5.05f), new(16.4f, 11, 5.5f), a);
@@ -188,6 +189,7 @@ internal sealed partial class Precinct
     {
         float away = new Vector2(viewer.X - Centre.X, viewer.Z - Centre.Z).Length();
         if (away > 900) return;
+        GuruView(viewer, day);
         _rain = day.Rain;
         _kit.Step(dt, day.Rain, day.Daylight);
         _figures.Wet(day.Rain);

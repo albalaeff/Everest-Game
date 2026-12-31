@@ -25,6 +25,15 @@ public partial class City : Node3D
     internal bool Collected;
     internal float Heading => _yaw;
     internal bool InTerminal => Player.X > 665 && Player.X < 689 && Math.Abs(Player.Z - 150) < 12;
+    private bool InPrayerRoom
+    {
+        get
+        {
+            var p = _valley.Boudhanath.InGuru(Player);
+            return Shrine.Precinct.InHouse(p) && p.Z < -2.1f &&
+                (p.Y < GuruPlan.Roof - .1f || p.X > GuruPlan.Divider || p.Z < -4.7f);
+        }
+    }
     internal bool Driving => Vehicle.Driving;
     internal bool DriverView => Driving && _driverView;
     private readonly CharacterBody3D _feet = new()
@@ -82,7 +91,11 @@ public partial class City : Node3D
         AddChild(_feet);
         var capsule = new CapsuleShape3D { Radius = .296f, Height = 1.76f };
         _feet.AddChild(new CollisionShape3D { Position = Vector3.Up * .885f, Shape = capsule });
-        _passage = new(_feet, capsule) { Height = p => _valley.Grade.Height(p) };
+        _feet.AddCollisionExceptionWith(_valley.Boudhanath.Treads);
+        _passage = new(_feet, capsule)
+        {
+            Height = p => Shrine.Precinct.InHouse(_valley.Boudhanath.InGuru(p)) ? p.Y : _valley.Grade.Height(p)
+        };
         ReturnToArrivals();
         if (AtTemple) FromTemple();
         var fleet = new CityFleet(this, _valley.Grade, _valley.Bikes);
@@ -109,7 +122,7 @@ public partial class City : Node3D
         AddChild(layer);
         layer.AddChild(_hud);
         _hud.Game = this;
-        _sound = new CitySound(this);
+        _sound = new CitySound(this, _valley.Boudhanath);
         _bells = new StupaSound(this, _valley, _visitors);
         _voices = new(this);
         _greeting = new(_feet, _passage, _voices, line => { Say(line); return Toast; });
@@ -392,6 +405,7 @@ public partial class City : Node3D
             static float Axis(Key plus, Key minus) => (Input.IsPhysicalKeyPressed(plus) ? 1 : 0) - (Input.IsPhysicalKeyPressed(minus) ? 1 : 0);
             if (!GreetingRudi) _yaw += Axis(Key.Left, Key.Right) * dt * 1.9f;
             var move = P(Axis(Key.D, Key.A), Axis(Key.S, Key.W)).Normalized().Rotated(Vector3.Up, _yaw);
+            if (_checking && _guruControl) move = _guruWalk;
             bool sprint = Input.IsPhysicalKeyPressed(Key.Shift);
             float speed = sprint ? 5.55f : Input.IsPhysicalKeyPressed(Key.Ctrl) ? 1.44f : 2.55f;
             float stairs = Mathf.SmoothStep(.08f, .68f, Mathf.Abs(_traveller.StairGrade));
@@ -427,7 +441,7 @@ public partial class City : Node3D
         _valley.TradeHours(_valley.Day, Player, dt);
         if (!Driving)
             _sound.Walk(dt, _feet.Position - start, !FlightActive && _feet.IsOnFloor(), Player,
-                InTerminal || _inShop, _valley.Day.Rain, _life.Contacts);
+                InTerminal || _inShop || InPrayerRoom, _valley.Day.Rain, _life.Contacts);
         var plan = Player with { Y = 0 };
         Shop = Driving ? null : Shops.FirstOrDefault(s => plan.DistanceTo(s.Inside) < 2.78f && (plan - s.Door).Dot(s.Inside - s.Door) > 2.1f);
         Prompt = Driving ? (Vehicle.LinearVelocity.Length() < 1.1f ? "E   Step out" : "") : !Trip.Cleared && Player.DistanceTo(Desk) < 3.15f ? "E   Present passport" :
@@ -542,12 +556,13 @@ public partial class City : Node3D
             _overlay?.Step(eye.GlobalPosition, _life.Cost);
         }
         _inShop = _valley.VisitStores(_camera.Position, dt);
-        _crowd.Hear(InTerminal || _inShop, ShutIn);
-        _bells.Hear(InTerminal || _inShop, ShutIn);
-        _valley.Birds.Hear(InTerminal || _inShop, ShutIn);
-        _voices.Hear(InTerminal || _inShop, ShutIn);
+        bool enclosed = InTerminal || _inShop || InPrayerRoom;
+        _crowd.Hear(enclosed, ShutIn);
+        _bells.Hear(enclosed, ShutIn);
+        _valley.Birds.Hear(enclosed, ShutIn);
+        _voices.Hear(enclosed, ShutIn);
         _bells.Step(dt, (GetViewport().GetCamera3D() ?? _camera).GlobalPosition, _valley.Day);
-        _sound.Update(dt, Vehicle, ShutIn, InTerminal || _inShop, Player,
+        _sound.Update(dt, Vehicle, ShutIn, enclosed, Player,
             _valley.Day, _life);
         _hud.QueueRedraw();
     }

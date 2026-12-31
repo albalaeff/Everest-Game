@@ -24,7 +24,7 @@ public class GuruPlanTests
         Assert.Equal(GuruPlan.Roof, floor, 4);
         Assert.InRange(BoudhaPlan.Deep - GuruPlan.Rear - .22f, 1.4f, 1.8f);
         Assert.InRange(GuruPlan.Front - .24f, 1.6f, 2f);
-        Assert.InRange(GuruPlan.Cap - floor, .95f, 1.16f);
+        Assert.InRange(GuruPlan.Cap + .125f - floor, .95f, 1.16f);
         Assert.Equal(GuruPlan.Roof - GuruPlan.Balcony, GuruPlan.Balcony - GuruPlan.Porch, 4);
     }
 
