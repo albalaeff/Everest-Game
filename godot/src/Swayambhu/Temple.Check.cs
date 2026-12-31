@@ -85,6 +85,7 @@ public partial class Temple
             case "page": Panel = Enum.Parse<Page>(a[1]); _hud.QueueRedraw(); break;
             case "row": Selection = (int)n[0]; _hud.QueueRedraw(); break;
             case "snap": { var found = Judge(); await Drawn(); using var image = GetViewport().GetTexture().GetImage(); Develop(image, found); GD.Print($"TEMPLE snap {string.Join(' ', found)}: {Notice}"); break; }
+            case "check-photo-write": await CheckPhotoWrite(); break;
             case "tell": Tell(); break;
             // Looks at the nth who is doing something, a pilgrim's clip or a monkey's aim or way of going, from beside: spy:Clip:side,up,ahead,fov[,nth]. spy:off ends it.
             case "spy": Spy(a[1], n); break;
@@ -218,6 +219,56 @@ public partial class Temple
         GD.Print($"TEMPLE crowd: {souls.Count(s => !s.Away)} of {souls.Count} about, {cost / (seconds * 60) / 1000:F3} ms a step; longest step {jump * 1000:F0} mm by {who}; fastest turn {Mathf.RadToDeg(turn) * 60:F0} degrees a second by {spin}; nearest two {close:F2} m, {pair}, {tight / 120f:F1} s closer than 0.3 m; longest halt {still:F1} s by {stop}");
         if (jump > .035f || Mathf.RadToDeg(turn) * 60 > 200 || tight > 120 || still > 20) throw new InvalidOperationException("the pilgrims jump, spin, walk through each other or stand in each other's way");
         GD.Print("TEMPLE crowd: " + string.Join(", ", seen.OrderBy(k => k.Key).Select(k => $"{k.Key} {k.Value / (seconds * 60):F1}")));
+    }
+
+    // Exercise the real print path with a fresh runner profile and a rendered frame.
+    private async Task CheckPhotoWrite()
+    {
+        if (Directory.Exists(Folder)) throw new InvalidOperationException("The photo check needs a new save folder.");
+        await Drawn();
+        using var image = GetViewport().GetTexture().GetImage();
+        if (image.IsEmpty()) throw new InvalidOperationException("The photo check needs a rendered image.");
+
+        Develop(image, [("eyes", 1)]);
+        var existing = Path.Combine(Folder, "eyes.jpg");
+        if (!File.Exists(existing) || Album.Load(Book).Prints["eyes"].Stars != 1)
+            throw new InvalidOperationException("The reference photo did not reach the notebook.");
+        var notebook = File.ReadAllText(Book);
+        var blocked = Path.Combine(Folder, "vajra.jpg");
+        Directory.CreateDirectory(blocked);
+
+        Develop(image, [("vajra", 2)]);
+        bool phantomPrint = _album.Prints.ContainsKey("vajra");
+        bool changedNotebook = File.ReadAllText(Book) != notebook;
+        GD.Print($"PHOTO BLOCKED phantom={phantomPrint} notebookChanged={changedNotebook} notice={Notice}");
+        if (phantomPrint || changedNotebook || !_album.Better("vajra", 2) ||
+            Notice != "The picture could not be saved.")
+            throw new InvalidOperationException("A failed photo write must leave the subject retryable and the notebook unchanged.");
+
+        Develop(image, [("vajra", 2), ("eyes", 2)]);
+        var mixed = Album.Load(Book);
+        if (mixed.Prints.ContainsKey("vajra") || mixed.Prints["eyes"].Stars != 2 ||
+            !Notice.Contains("Some pictures could not be saved.", StringComparison.Ordinal))
+            throw new InvalidOperationException("A mixed shot must retain its successful print and report the failed write.");
+        GD.Print("PHOTO PARTIAL successful print retained, blocked subject omitted");
+
+        var previous = File.ReadAllBytes(existing);
+        using (File.Open(existing, FileMode.Open, System.IO.FileAccess.Read, FileShare.Read))
+            Develop(image, [("eyes", 3)]);
+        if (!File.ReadAllBytes(existing).SequenceEqual(previous) || Album.Load(Book).Prints["eyes"].Stars != 2 ||
+            !_album.Better("eyes", 3) || Notice != "The picture could not be saved.")
+            throw new InvalidOperationException("A failed upgrade must preserve the previous JPEG and score.");
+        GD.Print("PHOTO LOCKED previous bytes and score preserved");
+
+        Directory.Delete(blocked);
+        Develop(image, [("vajra", 2)]);
+        using var saved = new Image();
+        if (!File.Exists(blocked) || saved.LoadJpgFromBuffer(File.ReadAllBytes(blocked)) != Error.Ok ||
+            saved.GetWidth() != 1280 || Album.Load(Book).Prints["vajra"].Stars != 2 || _album.Better("vajra", 2))
+            throw new InvalidOperationException("The same score did not produce a readable JPEG and durable print on retry.");
+        if (Directory.EnumerateFiles(Folder, "*.tmp").Any())
+            throw new InvalidOperationException("The photo write left temporary files.");
+        GD.Print("PHOTO RETRY same score saved and decoded at 1280px");
     }
 
     private void Tell() => GD.Print(FormattableString.Invariant($"TEMPLE at {_at} feet {_feet.Position.Y:F2} along {HillPlan.Beside(new(_at.X, _at.Z)).Along:F1} yaw {Mathf.RadToDeg(_yaw):F0} '{Prompt}' toast '{Notice}'"));
