@@ -269,6 +269,23 @@ public partial class Temple
         if (Directory.EnumerateFiles(Folder, "*.tmp").Any())
             throw new InvalidOperationException("The photo write left temporary files.");
         GD.Print("PHOTO RETRY same score saved and decoded at 1280px");
+
+        // A legacy notebook may already have credited a missing image.
+        var missing = Path.Combine(Folder, "harati.jpg");
+        _album.Prints["harati"] = new(3, "harati.jpg", _day.Day, _day.Minute);
+        _album.Save(Book);
+        Remember();
+        Develop(image, [("harati", 2)]);
+        if (File.Exists(missing) || Album.Load(Book).Prints["harati"].Stars != 3)
+            throw new InvalidOperationException("Repair must not lower a legacy print's score.");
+        Develop(image, [("harati", 3)]);
+        if (!File.Exists(missing) || saved.LoadJpgFromBuffer(File.ReadAllBytes(missing)) != Error.Ok ||
+            Album.Load(Book).Prints["harati"].Stars != 3)
+            throw new InvalidOperationException("An equal shot did not repair the legacy missing JPEG.");
+        Develop(image, [("harati", 3)]);
+        if (CanDevelop("harati", 3) || Notice != "You have a better one of that already.")
+            throw new InvalidOperationException("An existing equal-score JPEG must keep the original rejection.");
+        GD.Print("PHOTO LEGACY missing JPEG repaired at the same score; downgrade rejected");
     }
 
     private void Tell() => GD.Print(FormattableString.Invariant($"TEMPLE at {_at} feet {_feet.Position.Y:F2} along {HillPlan.Beside(new(_at.X, _at.Z)).Along:F1} yaw {Mathf.RadToDeg(_yaw):F0} '{Prompt}' toast '{Notice}'"));

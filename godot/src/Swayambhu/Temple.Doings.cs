@@ -410,11 +410,17 @@ public partial class Temple
         if (_aiming < .5f) { Sees = null; return; }
         if ((_judged -= dt) > 0) return;
         _judged = .15f;
-        Sees = Judge() is [var best, ..] all ? all.Find(s => _album.Better(s.Id, s.Stars)) is { Id: not null } fresh ? fresh : best : null;
+        Sees = Judge() is [var best, ..] all ? all.Find(s => CanDevelop(s.Id, s.Stars)) is { Id: not null } fresh ? fresh : best : null;
     }
 
     /// <summary>Where the notebook and its pictures are kept.</summary>
     internal string Folder => _checking ? Path.Combine(OS.GetEnvironment("EVEREST_TEMPLE"), "saves") : Path.Combine(Main.Saves, "temple");
+
+    // Older builds could credit a picture without writing its file. Keep its score eligible
+    // for an equal redo until a print is actually present.
+    private bool CanDevelop(string id, int stars)
+        => _album.Better(id, stars) || (_album.Prints.TryGetValue(id, out var print) &&
+            stars == print.Stars && print.File == id + ".jpg" && !File.Exists(Path.Combine(Folder, print.File)));
 
     // The picture is what the camera sees, without what is written over it.
     private async void Snap()
@@ -433,7 +439,7 @@ public partial class Temple
 
     private void Develop(Image image, List<(string Id, int Stars)> found)
     {
-        var fresh = found.FindAll(s => _album.Better(s.Id, s.Stars));
+        var fresh = found.FindAll(s => CanDevelop(s.Id, s.Stars));
         if (fresh.Count == 0)
         {
             Say(found.Count == 0 ? "Nothing for the notebook in this one." : "You have a better one of that already.", 2.5f);
