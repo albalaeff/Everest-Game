@@ -76,7 +76,7 @@ jobs:
                   var day=_valley.Day;
                   day.Advance((float)(((day.LocalHour<10?10:34)-day.LocalHour)*300));
                   var view=GetViewport();
-                  var lens=new Camera3D{Near=_camera.Near,Far=_camera.Far,Fov=_camera.Fov};
+                  var lens=new Camera3D{Near=.12f,Far=_camera.Far,Fov=_camera.Fov};
                   AddChild(lens);
                   lens.MakeCurrent();
                   async Task Shot(string id,Vector3 p,Vector3 target,float pitch)
@@ -84,7 +84,8 @@ jobs:
                       view.Disable3D=true;
                       _feet.Velocity=Vector3.Zero;
                       p.Y=_valley.Grade.WalkHeight(p);
-                      _feet.Position=p+Vector3.Up*.07f;
+                      var behind=p+((p-target) with { Y=0 }).Normalized()*1.32f;
+                      _feet.Position=behind with { Y=_valley.Grade.WalkHeight(behind)+.07f };
                       _feet.ResetPhysicsInterpolation();
                       lens.Position=p+Vector3.Up*1.66f;
                       lens.Rotation=new(pitch,Mathf.Atan2(p.X-target.X,p.Z-target.Z),0);
@@ -98,6 +99,8 @@ jobs:
                   }
                   var path=KnownWay("shechen");
                   await Shot("court",Point(0,23),Point(0,0),.26f);
+                  await Shot("centre",Point(0,-14.52f),Point(0,-20),.52f);
+                  await Shot("lotus",Point(-4.6f,-14.98f),Point(-4.6f,-20),.50f);
                   await Shot("altar",Point(0,-12.6f),Point(0,-20),.417f);
                   await Shot("portrait",Point(4.6f,-14.98f),Point(4.6f,-20),.55f);
                   await Shot("angle",Point(5.9f,-13.85f),Point(-2,-18.2f),.255f);
