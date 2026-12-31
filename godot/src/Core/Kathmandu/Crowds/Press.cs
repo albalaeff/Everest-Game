@@ -205,6 +205,12 @@ internal sealed partial class Press
             }
             if (i < _abreast.Count && _abreast[i].High > from) (from, before) = (_abreast[i].High, _abreast[i].Who);
         }
+        // When a person fills a narrow corridor there may be no gap
+        // beside them. Turn to enter the corridor itself, so the body
+        // reaches the person before contact handling decides to stop.
+        if (best == null && wallLeft + wallRight < Passage &&
+            MathF.Min(wallLeft, wallRight) > Build.Deep + .03f)
+            return new Gap(first, -wallRight, wallLeft, null, null, 0);
         return best;
     }
 
@@ -232,6 +238,8 @@ internal sealed partial class Press
 
     private float Need(in Gap gap)
     {
+        if (gap.OnLeft == null && gap.OnRight == null)
+            return Math.Clamp(Build.Turn(MathF.Min(gap.Left, -gap.Right) - .03f), .5f, Most);
         if (gap.Width < Passage) return Math.Clamp(Build.Turn(gap.Width / 2 - .012f), .5f, Most);
         // Room enough to walk, but not where the shoulder is: a little of a turn, and the rest is stepped round.
         float side = MathF.Min(gap.Left, -gap.Right);
