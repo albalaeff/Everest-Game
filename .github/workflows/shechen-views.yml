@@ -29,7 +29,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: 'e4df20e7dffc4ad3ced8ee031d10214396fcbd5d'
+          ref: '968078f646be9a5174417355177834bab2469051'
           persist-credentials: false
 
       - uses: actions/setup-dotnet@v6
