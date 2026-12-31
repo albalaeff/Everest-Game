@@ -39,7 +39,10 @@ internal sealed partial class Gate : ExteriorCraft
     private void Passage()
     {
         Box(new(0, 4.1f, 0), new(5, .2f, 7), Cream, Skin.Lime);
-        Solid(new(0, 4.1f, 0), new(5, .2f, 7));
+        // The eye can swing above head height when looking down the stair.
+        // Carry the camera collision down to the exposed crossbeams and lip.
+        Solid(new(0, 4.015f, -.115f), new(5.19f, .37f, 7.23f));
+        Solid(new(0, 4.125f, -3.791f), new(5.55f, .25f, .286f));
         for (int i = -1; i <= 1; i++)
             Box(new(0, 3.94f, i * 3.28f), new(3.64f, .12f, .39f), Cream, Skin.Lime);
         foreach (int s in new[] { -1, 1 })
@@ -62,6 +65,7 @@ internal sealed partial class Gate : ExteriorCraft
         foreach (int s in new[] {-1,1})
         {
             float x = s*2.16f;
+            Solid(new(x,2.025f,-3.61f),new(.775f,4.05f,.225f));
             Box(new(x,2.025f,-3.545f),new(.775f,4.05f,.135f),Ox);
             Box(new(x,.345f,-3.618f),new(.736f,.69f,.092f),Beam);
             Box(new(x,2.187f,-3.627f),new(.591f,2.88f,.101f),Red);
@@ -70,6 +74,9 @@ internal sealed partial class Gate : ExteriorCraft
             for (int j=0;j<3;j++)
             {
                 float z = -3.36f+j*3.36f;
+                Solid(new(1.791f*s,2,z),new(.075f,3.96f,.208f));
+                Solid(new(1.693f*s,3.69f,z),new(.23f,.46f,.293f));
+                Solid(new(1.601f*s,3.82f,z),new(.363f,.18f,.33f));
                 Box(new(1.806f*s,2,z),new(.061f,3.92f,.202f),Ox);
                 Box(new(1.774f*s,2,z),new(.013f,3.92f,.052f),Sun,Skin.Incised);
                 Box(new(1.704f*s,3.684f,z),new(.219f,.42f,.287f),Jade);

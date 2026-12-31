@@ -194,6 +194,7 @@ public partial class City
                     {
                         await Photo(mode+"-passage",Yaw,.11f);
                         await Photo(mode+"-return",Yaw+Mathf.Pi,-.05f);
+                        if (shoulder) await Photo("third-lintel",Yaw+Mathf.Pi,-.39f);
                     }
                     if (i == path.Length-5)
                     {

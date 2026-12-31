@@ -169,7 +169,11 @@ internal abstract class ExteriorCraft
     {
         float wing = height - .72f;
         Box(new(x, wing / 2, z), new(.56f, wing, .56f), Red);
-        Solid(new(x, height / 2, z), new(.58f, height, .58f));
+        Solid(new(x, height / 2, z), new(.6f, height, .6f));
+        Solid(new(x, wing - .15f, z), new(.89f, .45f, .89f));
+        Solid(new(x, wing + .178f, z), new(1.68f, .604f, .91f));
+        Solid(new(x, wing + .397f, z), new(2.68f, .564f, .86f));
+        Solid(new(x, wing + .509f, z), new(3.36f, .488f, .77f));
         Box(new(x, .32f, z), new(.6f, .64f, .6f), gate ? Ox : Milk);
         int row = 0;
         float bottom = .64f;
