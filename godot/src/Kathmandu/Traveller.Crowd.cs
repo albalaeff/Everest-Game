@@ -198,7 +198,11 @@ internal sealed partial class Traveller
         }
         _toes.Clear();
         foreach (var q in Beside) if (q.Feet is { } theirs) foreach (var foot in theirs.Feet) _toes.Add(foot.Sole);
-        _shoes.Step(dt, here, yaw, velocity, weight, Shoe(0, ankles[0]), Shoe(1, ankles[1]), CollectionsMarshal.AsSpan(_toes));
+        // Hold both soles until the selected lead foot can take off.
+        // Letting the idle shuffle choose here can lift the support instead.
+        bool start = _firstSwing != 0 && _restTime == 0;
+        _shoes.Step(dt, here, yaw, velocity, start ? 1 : weight, Shoe(0, ankles[0]), Shoe(1, ankles[1]),
+            CollectionsMarshal.AsSpan(_toes), _trackYaw * _walkRoll);
     }
 
     // The ball of the foot from the ankle, along the bones.
@@ -214,7 +218,7 @@ internal sealed partial class Traveller
     }
 
     // The hips come down as far as the longer leg needs, before a knee would snap straight.
-    private void Settle(float dt, ReadOnlySpan<Transform3D> ankles)
+    private void Settle(float dt, Span<Transform3D> ankles, bool loose)
     {
         float need = 0;
         for (int i = 0; i < 2; i++)
@@ -222,7 +226,17 @@ internal sealed partial class Traveller
             var limb = _sides[i];
             Vector3 hip = Pose(limb.Hip).Origin, knee = Pose(limb.Knee).Origin, to = ankles[i].Origin - hip;
             float leg = hip.DistanceTo(knee) + knee.DistanceTo(Pose(limb.Foot).Origin) - .006f, flat = Mathf.Min(leg - .05f, new Vector2(to.X, to.Z).Length());
-            need = Mathf.Max(need, -to.Y - Mathf.Sqrt(leg * leg - flat * flat));
+            float sink = -to.Y - Mathf.Sqrt(leg * leg - flat * flat);
+            // A swinging foot cannot pull the entire body down in flight.
+            // Fold the shin to stay within reach until the plant takes load.
+            if (loose && !limb.Loaded && _walkRoll > .5f)
+            {
+                sink = Mathf.Min(sink, .035f);
+                float drop = Mathf.Max(0, Mathf.Max(_sink - dt * .3f, sink));
+                var from = hip + Vector3.Down * drop;
+                ankles[i].Origin = from + (ankles[i].Origin - from).LimitLength(leg - .006f);
+            }
+            need = Mathf.Max(need, sink);
         }
         _sink = Mathf.Min(.14f, Mathf.Max(need, _sink - dt * .3f));
         _model.Position += Vector3.Down * _sink;

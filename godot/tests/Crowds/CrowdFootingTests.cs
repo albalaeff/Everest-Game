@@ -182,6 +182,23 @@ public class CrowdFootingTests
     }
 
     [Fact]
+    public void TheGatheringShoeYieldsAndLocksWithoutMovingTheSupport()
+    {
+        var feet = new Footing(player: true);
+        feet.Step(Dt, default, 0, default, 1, Left, Right);
+        var plant = feet.Feet[1].At;
+        var through = Left with { Spot = new(-.17f, 0), Down = false, Guided = true };
+        feet.Step(Dt, default, 0, default, 1, through, Right);
+        Assert.True(feet.Feet[0].At.X > plant.X + .12f);
+        feet.Step(Dt, default, 0, default, 1, through with { Down = true }, Right);
+        var caught = feet.Feet[0].At;
+        Assert.True(caught.X > plant.X + .12f);
+        feet.Step(Dt, default, 0, default, 1, Left, Right);
+        Assert.True(Vector2.Distance(plant, feet.Feet[1].At) < .001f);
+        Assert.True(Vector2.Distance(caught, feet.Feet[0].At) < .001f);
+    }
+
+    [Fact]
     public void AReachableSupportRemainsLockedAsTheOtherLegFinishes()
     {
         var feet = new Footing(player: true);

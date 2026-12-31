@@ -59,9 +59,11 @@ internal sealed class Footing(bool player = false)
 
     /// <summary>One tick. <paramref name="gait"/> says how much of the animation is a walk, which lifts and lands the shoes itself,
     /// and <paramref name="others"/> where other people's shoes are, for nobody to be trodden on.</summary>
-    internal void Step(float dt, Vector2 hips, float yaw, Vector2 velocity, float gait, in Shoe left, in Shoe right, ReadOnlySpan<Body> others = default)
+    internal void Step(float dt, Vector2 hips, float yaw, Vector2 velocity, float gait, in Shoe left, in Shoe right,
+        ReadOnlySpan<Body> others = default, float hipTurn = 0)
     {
         bool walking = gait > .5f;
+        bool leftPlanted = _begun && Feet[0].Down, rightPlanted = _begun && Feet[1].Down;
         if (!_begun || walking) _receiver = null;
         else if (player && Feet[0] is { Down: false, Air: < 0 } leftUp && Feet[1] is { Down: false, Air: < 0 } rightUp)
         {
@@ -118,8 +120,30 @@ internal sealed class Footing(bool player = false)
         _begun = true;
         if (!walking) Shuffle(dt, yaw, velocity, hips);
         else _settle = 0;
+        if (player) Separate(yaw + hipTurn, leftPlanted, rightPlanted);
         float carried = !Feet[0].Down && Feet[1].Down ? -1 : Feet[0].Down && !Feet[1].Down ? 1 : 0;
         Weight += (carried - Weight) * (1 - MathF.Exp(-dt * 14));
+    }
+
+    // The inside shoe can catch the outside one in the middle of a cut.
+    // Measure between ankles in the hip frame. Only the free shoe yields.
+    // If this is its landing sample, keep that corrected print as its lock.
+    private void Separate(float yaw, bool leftPlanted, bool rightPlanted)
+    {
+        static Vector2 Ankle(Foot foot) => foot.At - Body.Ahead(foot.Way + foot.Turn) * .12f;
+        var left = Feet[0];
+        var right = Feet[1];
+        var axis = Body.Left(yaw);
+        float need = .135f - Vector2.Dot(Ankle(left) - Ankle(right), axis);
+        if (need <= 0) return;
+        bool fixedLeft = left.Down && leftPlanted;
+        bool fixedRight = right.Down && rightPlanted;
+        if (fixedLeft && fixedRight) return;
+        float share = fixedLeft ? 0 : fixedRight ? 1 : .5f;
+        left.Shift += axis * (share * need);
+        right.Shift -= axis * ((1 - share) * need);
+        if (left.Down && !leftPlanted) left.Held = left.At;
+        if (right.Down && !rightPlanted) right.Held = right.At;
     }
 
     // Beside a foot that is there already, not on it, and on this side of it: legs would cross beyond it. The next step takes

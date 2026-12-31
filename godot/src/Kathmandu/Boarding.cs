@@ -10,7 +10,9 @@ internal sealed class Boarding
 {
     /// <summary>Where one stands to take the handle, and in the angle of the open door, from the car's middle.
     /// Out of the door's sweep, and clear of the step along the sill.</summary>
-    internal static readonly Vector3 Beside = new(1.365f, -.67f, .54f), Within = new(1.27f, -.67f, .13f);
+    // Keep the wider upright capsule clear of the sill on a camber.
+    // The longer arm still reaches the handle from this outside mark.
+    internal static readonly Vector3 Beside = new(1.40f, -.67f, .54f), Within = new(1.27f, -.67f, .13f);
     /// <summary>Where one ends up after getting out: an arm from the edge of the door, however far that
     /// swings, so that it goes by in front of the face.
     /// Where a wall stops it short, nearer the back door and clear of the wall too.</summary>

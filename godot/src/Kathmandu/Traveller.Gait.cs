@@ -5,7 +5,7 @@ namespace Everest.Kathmandu;
 internal sealed partial class Traveller
 {
     private float _distance, _braking, _shift, _treadDip;
-    private float _posePhase, _walkRoll, _lastTravel, _drive, _breath;
+    private float _posePhase, _walkRoll, _lastTravel, _lastAdvance, _drive, _breath;
     private float _trackYaw, _sidestep, _reverse, _sprint;
     private bool _wasAirborne, _sampled;
     private float _restTime, _reception = 1;
@@ -110,7 +110,8 @@ internal sealed partial class Traveller
         // Move the tracks towards sustained forward diagonals. A short strafe
         // still opens sideways and gathers. Backpedalling keeps the gaze ahead.
         var local = way.Rotated(Vector3.Up, -yaw);
-        if (_restTime > .55f && speed > .09f && !InFlight)
+        bool settled = _restTime > .15f && _sides[0].Loaded && _sides[1].Loaded;
+        if ((_restTime > .55f || settled) && speed > .09f && !InFlight)
         {
             // Only choose a lead foot while both shoes are down. A change
             // of mind mid-step must never restart the support clock.
@@ -129,7 +130,7 @@ internal sealed partial class Traveller
         _sidestep = Mathf.MoveToward(_sidestep, track.X * track.X * open, dt * 6);
         _reverse = Mathf.MoveToward(_reverse, Mathf.SmoothStep(.1f, .9f, track.Z) * open, dt * 6);
         float length = Mathf.Lerp(1.43f, 2.88f, _run) * (1 - .16f * _reverse);
-        length = Mathf.Lerp(length, Mathf.Lerp(.88f, 2.28f, _run), _sidestep);
+        length = Mathf.Lerp(length, Mathf.Lerp(.83f, 1.86f, _run), _sidestep);
         // On stone, a measured step takes one tread, a jog can take two.
         float pair = Mathf.Lerp(2 / 3f, 4 / 3f, _run);
         _distance = Mathf.Lerp(length, pair, stairs) * Short;
@@ -155,10 +156,40 @@ internal sealed partial class Traveller
         }
         _lastTravel = travel.Length();
         float advance = _lastTravel * Mathf.Tau / Mathf.Max(.28f, _distance);
-        if (!InFlight && (Underfoot is not null || feet.IsOnFloor())) _phase = Mathf.PosMod(_phase + advance, Mathf.Tau);
+        if (!InFlight && (Underfoot is not null || feet.IsOnFloor()))
+        {
+            if (_sampled && _blend > .5f && Underfoot is null && stairs < .25f)
+                advance = CutStep(feet.Position, velocity, advance, dt);
+            _phase = Mathf.PosMod(_phase + advance, Mathf.Tau);
+        }
         if (_firstSwing != 0 && (_restTime > .2f ||
             _phase >= (_firstSwing < 0 ? 0 : Mathf.Pi) + Mathf.Tau * (.5f - SupportHalf)))
             _firstSwing = 0;
+        _lastAdvance = advance;
+        return advance;
+    }
+
+    // A hard cut can leave the new outside foot pinned under the inside
+    // hip. Budget the remainder of its stance against actual lateral room.
+    // Bring the other leg through on the same clock, without exchanging legs.
+    private float CutStep(Vector3 at, Vector3 velocity, float advance, float dt)
+    {
+        var right = Vector3.Right.Rotated(Vector3.Up, _heading + _hips + _trackYaw);
+        float across = velocity.Dot(right);
+        if (Mathf.Abs(across) < .45f) return advance;
+        for (int i = 0; i < 2; i++)
+        {
+            var limb = _sides[i];
+            if (!limb.Loaded) continue;
+            float phase = Phase(limb.Side, _phase);
+            if (Mathf.Abs(phase) >= SupportHalf) continue;
+            float span = limb.Side * (Legs[3 * i + 2] - at).Dot(right);
+            float room = limb.Side * across > 0 ? span - .025f : .365f - span;
+            float travel = dt * Mathf.Abs(across);
+            float fraction = travel / (travel + Mathf.Max(0, room));
+            float needed = (SupportHalf - phase + .001f) * fraction;
+            advance = Mathf.Max(advance, Mathf.Tau * Mathf.Min(3.4f * dt, needed));
+        }
         return advance;
     }
 
@@ -173,13 +204,13 @@ internal sealed partial class Traveller
         float open = (1 - Crowded) * Mathf.SmoothStep(.56f, .95f, Short);
         float level = 1 - Mathf.SmoothStep(.02f, .32f, Mathf.Abs(StairGrade));
         _walkRoll = weight * open * level;
-        if (_walkRoll <= 0 || _distance < .28f) return;
+        if (_walkRoll <= 0 || _lastTravel <= .00001f) return;
         float behind = (feet.Position - _root.Position).Dot(_velocity.Normalized());
         float lag = Mathf.Clamp(behind, 0, _lastTravel);
-        _posePhase = Mathf.PosMod(_phase - lag * Mathf.Tau / _distance, Mathf.Tau);
+        _posePhase = Mathf.PosMod(_phase - _lastAdvance * (lag / _lastTravel), Mathf.Tau);
     }
 
-    private float SupportHalf => Mathf.Lerp(Mathf.Lerp(.27f, .15f, _run),
+    private float SupportHalf => Mathf.Lerp(Mathf.Lerp(.27f, .15f, _run) - .022f * _sprint,
         Mathf.Lerp(.21f, .125f, _run), _sidestep);
 
     // Replace the captured pelvis bounce with a loading curve. A walk
@@ -255,8 +286,9 @@ internal sealed partial class Traveller
         Orient(limb.Elbow, new Basis(Vector3.Right, elbow) * Pose(limb.Elbow).Basis);
     }
 
-    private float Phase(int side) =>
-        Mathf.Wrap(_posePhase / Mathf.Tau + (side > 0 ? .5f : 0), 0f, 1f) - .5f;
+    private float Phase(int side) => Phase(side, _posePhase);
+    private static float Phase(int side, float angle) =>
+        Mathf.Wrap(angle / Mathf.Tau + (side > 0 ? .5f : 0), 0f, 1f) - .5f;
 
     // A lift starts at the mark the player actually left, even when a
     // shove, a wall or a change of mind shortened the preceding step.
@@ -304,7 +336,13 @@ internal sealed partial class Traveller
         // recovery predict the next print including the remaining hip travel.
         float flight = 1 - half - (limb.Side == _firstSwing ? .5f : half);
         float step = swing ? half + flight * (1 - t) : -cycle;
-        var print = home + way * (_distance * step);
+        // Limit the next plant, never the release. A locked boot can be
+        // behind or across the limit on the first draw of the next swing.
+        var landing = axes.Transposed() * home + motion * (_distance * (swing ? half : step));
+        float outside = .315f + .052f * _sprint;
+        landing.X = limb.Side * Mathf.Clamp(limb.Side * landing.X, .075f, outside);
+        landing.Z = Mathf.Clamp(landing.Z, -.46f + .12f * _sprint, .55f);
+        var print = axes * landing + (swing ? way * (_distance * (step - half)) : default);
         var flat = limb.Idle.Basis;
         float toe = Mathf.Atan2(-flat.Y.X, -flat.Y.Z);
         float yaw = _trackYaw - limb.Side * (.085f + .14f * _sidestep)
@@ -352,6 +390,11 @@ internal sealed partial class Traveller
             var release = new Basis(Vector3.Up, fromYaw - toe) * flat;
             var from = _root.Basis.Transposed() * (arc.Start - _root.Position) - release * Ball;
             print = from.Lerp(print, through) + axes.X * (limb.Side * bell * (.021f + .026f * _run));
+            // At speed the foot sweeps back under the arriving hip before
+            // contact. Do not straighten the knee out in front of the body.
+            float reach = -print.Dot(axes.Z);
+            if (reach > .36f)
+                print += axes.Z * ((reach - .36f) * _sprint * Mathf.SmoothStep(.35f, .65f, t));
             yaw = Mathf.LerpAngle(fromYaw, yaw, Mathf.SmoothStep(0, .82f, t));
         }
         else
@@ -359,13 +402,7 @@ internal sealed partial class Traveller
             arc.Active = false;
             if (swing) print = shortStep;
         }
-        var inTrack = axes.Transposed() * print;
-        // Limit the new outside print before planting. Pulling the locked
-        // ankle back afterwards would make a quick sidestep skate.
-        float outside = .315f + .052f * _sprint;
-        inTrack.X = limb.Side * Mathf.Clamp(limb.Side * inTrack.X, .053f, outside);
-        inTrack.Z = Mathf.Clamp(inTrack.Z, -.46f, .55f);
-        var proposed = shortStep.Lerp(axes * inTrack, _walkRoll);
+        var proposed = shortStep.Lerp(print, _walkRoll);
         target.X = Mathf.Lerp(limb.Idle.Origin.X, proposed.X, weight);
         target.Z = Mathf.Lerp(limb.Idle.Origin.Z, proposed.Z, weight);
         if (_reception < .12f && (recovering || _wasAirborne))
@@ -376,7 +413,7 @@ internal sealed partial class Traveller
             target.Z = Mathf.Lerp(ready.Origin.Z, target.Z, blend);
         }
         flat = new Basis(Vector3.Up, yaw - toe - .22f * way.X * weight * (1 - _walkRoll)) * flat;
-        foot.Basis = flat.Slerp(foot.Basis, rise * (1 - _walkRoll) * (1 - .6f * Mathf.Abs(StairGrade)));
+        foot.Basis = flat.Slerp(foot.Basis, rise * (1 - _walkRoll) * (1 - .6f * Mathf.Abs(StairGrade)) * Short);
 
         if (Underfoot is not null || Crowded > .1f) return;
         var mid = _root.Transform * (target + foot.Basis.Y * .067f);
@@ -530,7 +567,7 @@ internal sealed partial class Traveller
             float up = Mathf.Max(0, StairGrade), down = Mathf.Max(0, -StairGrade);
             float peak = .48f - .14f * up + .09f * down - .10f * _run;
             float arc = Mathf.SmoothStep(0, peak, t) * (1 - Mathf.SmoothStep(peak, 1, t));
-            float high = Mathf.Lerp(.067f, .185f, _run) + .126f * up + .04f * down;
+            float high = Mathf.Lerp(.067f, .185f, _run) * Short + .126f * up + .04f * down;
             float clearance = Mathf.Lerp(arc * high, ClearanceArc(t), _walkRoll);
             // Swing in world space between supports. Adding a sinusoid to the
             // height below the foot would jump by one riser at each nosing.

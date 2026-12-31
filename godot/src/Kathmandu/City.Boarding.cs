@@ -142,7 +142,11 @@ public partial class City
             if (!Waits(dt)) (_walksUp, _slips) = (false, true);
             return;
         }
-        if (_doorTime > 7) (_walksUp, _slips) = (false, true);
+        if (_doorTime > 7)
+        {
+            if (OS.IsDebugBuild()) GD.Print($"KTM BOARD approach blocked at={Player} gap={gap} turn={turn:F3} still={_traveller.Still}");
+            (_walksUp, _slips) = (false, true);
+        }
     }
 
     /// <summary>For how long to stand by the shut door: a wall stays where it is, but people and traffic go by.</summary>

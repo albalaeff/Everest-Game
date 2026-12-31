@@ -307,7 +307,7 @@ internal sealed partial class Traveller
                 ankles[i] = Ground(feet, i, Stood(i, ankles[i]), weight);
         }
         else foreach (var limb in _sides) limb.Loaded = false;
-        Settle(dt, ankles);
+        Settle(dt, ankles, loose);
         if (loose) LowerToTread(dt, ankles);
         for (int i = 0; i < 2; i++)
         {

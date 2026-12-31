@@ -244,6 +244,8 @@ public partial class City
             float error = 0, spread = 0, slip = 0;
             var previous = new (bool Loaded, Vector3 Heel, Vector3 Toe)[2];
             var start = Player;
+            var initial = _traveller.WalkSample(0);
+            float firstDrift = 0;
             Press(Key.Ctrl, slow);
             Press(Key.W, true);
             try
@@ -260,6 +262,11 @@ public partial class City
                     GD.Print($"KTM SHOE {name} {i} at={Player} v={_feet.Velocity} " +
                         $"supports={_traveller.PlantedFeet} strikes={_traveller.Footfalls} " +
                         $"residual={_traveller.SupportError:F5} crowd={_passage.Press.Passing}");
+                    if (Player.DistanceTo(start) < .22f)
+                    {
+                        var support = _traveller.WalkSample(0);
+                        firstDrift = Mathf.Max(firstDrift, Mathf.Min(initial.Heel.DistanceTo(support.Heel), initial.Toe.DistanceTo(support.Toe)));
+                    }
                     if (i < 10) continue;
                     error = Mathf.Max(error, _traveller.SupportError);
                     var line = Vector3.Right.Rotated(Vector3.Up, _yaw);
@@ -287,6 +294,8 @@ public partial class City
             }
             finally { Press(Key.W, false); Press(Key.Ctrl, false); }
             float distance = start.X - Player.X;
+            GD.Print($"KTM FIRST {name} supporting shoe drift={firstDrift * 1000:F2}mm");
+            verify(firstDrift < .012f, name + " holds the first support through push-off");
             GD.Print($"KTM STRIDE {name} travel={distance:F2} slip={slip * 1000:F2}mm toe-up={strike[0]:F3}/{strike[1]:F3} heel-up={roll[0]:F3}/{roll[1]:F3} " +
                 $"knee={pass[0]:F1}/{pass[1]:F1} width={spread:F3} loaded-error={error:F4}");
             for (int leg = 0; leg < 2; leg++)
@@ -316,7 +325,7 @@ public partial class City
             }
             float left = 1, right = 0, path = 1, walk = 0, run = 0, motion = 0;
             float walkingArm = 0, runningArm = 0, walkingHeight = 0;
-            float widest = 0;
+            float widest = 0, narrowest = float.MaxValue;
             _traveller.CheckOutfit();
             float highest = 1, lowest = 0, crown = 1, ground = 0, height = float.MaxValue;
             for (int i = 0; i < 66; i++)
@@ -369,7 +378,9 @@ public partial class City
                 if (i is >= 46 and < 55)
                 {
                     var ankles = _traveller.Legs[5] - _traveller.Legs[2];
-                    widest = Mathf.Max(widest, Mathf.Abs(ankles.Dot(Vector3.Right.Rotated(Vector3.Up, _yaw))));
+                    float span = ankles.Dot(Vector3.Right.Rotated(Vector3.Up, _yaw));
+                    widest = Mathf.Max(widest, Mathf.Abs(span));
+                    narrowest = Mathf.Min(narrowest, span);
                 }
                 if (!_outsideView || !_traveller.Visible || !_camera.Current || !_feet.IsOnFloor())
                     throw new InvalidOperationException($"Lost traveller in follow shot {i}");
@@ -382,7 +393,8 @@ public partial class City
             float aspect = viewport.X / viewport.Y;
             GD.Print($"KTM FOLLOW viewport {viewport} aspect {aspect:F3} walking height={walkingHeight:F3} " +
                 $"arm walk/run/rest={walkingArm:F3}/{runningArm:F3}/{_followDistance:F3}");
-            GD.Print($"KTM FOLLOW reverse to sidestep peak lateral ankle span {widest:F3}m");
+            GD.Print($"KTM FOLLOW reverse to sidestep lateral ankle span {narrowest:F3}..{widest:F3}m");
+            verify(narrowest > .04f, "feet stay on their own sides through the cut");
             verify(widest is > .2f and < .93f, "side step gathers without splitting the stance");
             verify((.5f - right) * aspect > .13f && (.5f - left) * aspect < .175f &&
                 (right - left) * aspect < .025f, "steady right shoulder through steps and turns");
