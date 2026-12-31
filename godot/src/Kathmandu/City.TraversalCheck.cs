@@ -29,7 +29,7 @@ public partial class City
         }
         void Release()
         {
-            foreach (var key in new[] { Key.W, Key.S, Key.D, Key.Shift, Key.Ctrl }) KeyDown(key, false);
+            foreach (var key in new[] { Key.W, Key.S, Key.A, Key.D, Key.Shift, Key.Ctrl }) KeyDown(key, false);
         }
         async Task Picture(string name)
         {
@@ -549,6 +549,33 @@ public partial class City
             finally { Release(); Clear(); }
         }
 
+        async Task SideLandings()
+        {
+            _stage = Lawn();
+            foreach (bool diagonal in new[] { false, true })
+            {
+                await Stage(Spot(0, 0), 0);
+                KeyDown(diagonal ? Key.A : Key.D);
+                if (diagonal) KeyDown(Key.W);
+                await frames(12);
+                Tap(Key.Space);
+                int air = 0, landed = 0;
+                float span = float.MaxValue;
+                for (int i = 0; i < 66 && landed < 6; i++)
+                {
+                    await frames(1);
+                    if (_airborne) air++;
+                    else if (air > 0 && _feet.IsOnFloor()) landed++;
+                    if (air < 5) continue;
+                    span = Mathf.Min(span, _traveller.Legs[5].X - _traveller.Legs[2].X);
+                    if (landed == 1) await Picture(diagonal ? "diagonal-land" : "side-land");
+                }
+                Release();
+                GD.Print($"KTM TRAVERSE lateral jump diagonal={diagonal} air={air} landed={landed} separation={span:F3}");
+                verify(air > 10 && landed == 6 && span > .035f, "uncrossed legs through takeoff and landing");
+            }
+        }
+
         async Task MovingTraffic()
         {
             _stage = Lawn();
@@ -572,7 +599,7 @@ public partial class City
         {
             if (render != null) viewport.Disable3D = true;
             var failures = new System.Collections.Generic.List<Exception>();
-            foreach (var scenario in new Func<Task>[] { Square, Stairs, LookBackDownstairs, Jumps, Bench, ParkedHoods, Crowded, MovingTraffic })
+            foreach (var scenario in new Func<Task>[] { Square, Stairs, LookBackDownstairs, Jumps, Bench, ParkedHoods, Crowded, MovingTraffic, SideLandings })
             {
                 try { await scenario(); }
                 catch (InvalidOperationException failure)

@@ -20,8 +20,11 @@ internal sealed partial class Traveller
     private Transform3D LandingFoot(Limb limb, Vector3 way)
     {
         bool lead = limb.Side == _receiver;
+        // Open into a lateral landing with the travelling shoulder. The
+        // head can turn in flight, so keep each shoe on its own hip side.
         var line = new Vector3(limb.Side * .105f, 0, .025f)
             + way * (lead ? .325f : -.305f);
+        line.X = limb.Side * Mathf.Clamp(limb.Side * line.X, .075f, .235f);
         var target = limb.Idle.Origin.Lerp(line, _blend);
         float pitch = lead ? Mathf.Lerp(.11f, -.05f, _run) : -.32f - .39f * _run;
         var flat = new Basis(Vector3.Right, pitch * _blend) * limb.Idle.Basis;
@@ -43,7 +46,7 @@ internal sealed partial class Traveller
         if (crossing.HasValue) gather *= Mathf.SmoothStep(0, .11f, t);
         float tuck = crossing.HasValue ? Mathf.SmoothStep(0, .23f, t) * (1 - Mathf.SmoothStep(.74f, 1, t)) : gather;
         bool brace = crossing is { Height: >= .55f };
-        int side = crossing?.Side ?? 1;
+        int side = crossing?.Side ?? (_receiver == 0 ? 1 : -_receiver);
         float weight = 0;
         if (brace && crossing is { } v && Air.Moving)
         {
@@ -92,6 +95,8 @@ internal sealed partial class Traveller
             var target = new Vector3(sign * .115f - side * swing * (leading ? .16f : .095f),
                 .24f + (leading ? .14f : .05f) * run + swing * (leading ? .11f : .18f), .02f);
             target += direction * Mathf.Lerp(forward, leading ? .35f : -.18f, swing);
+            if (!crossing.HasValue)
+                target.X = sign * Mathf.Clamp(sign * target.X, .085f, .245f);
             var aim = ankle.Origin.Lerp(target, tuck);
             var orientation = ankle.Basis.Slerp(new Basis(Vector3.Right, leading ? .11f : -.36f) * limb.Idle.Basis, tuck);
             if (Air.Moving)

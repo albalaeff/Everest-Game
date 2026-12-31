@@ -47,7 +47,8 @@ internal sealed partial class Traveller
         }
         // A stationary hand or pet gesture can reinitialise both shoes.
         // Reacquiring the floor after the gesture is not a footstep.
-        bool gesture = !cue.Towing && (cue.Right.Weight + cue.Left.Weight + cue.Bend + cue.Squat > 0);
+        // A free arm can be turning a prayer wheel while the feet walk on.
+        bool gesture = !cue.Free && !cue.Towing && (cue.Right.Weight + cue.Left.Weight + cue.Bend + cue.Squat > 0);
         Footfalls = _sampled && !InFlight && !gesture ? down & ~_contacts : 0;
         if (_wasAirborne && down != 0 && !gesture)
             Footfalls = down == 3 ? (_receiver < 0 ? 1 : 2) : down;
@@ -138,7 +139,11 @@ internal sealed partial class Traveller
         if (InFlight)
         {
             _firstSwing = 0;
-            _receiver = -(Air.Crossing?.Side ?? 1);
+            if (_reception > 0)
+            {
+                float lateral = Air.Launch.Dot(Vector3.Right.Rotated(Vector3.Up, yaw));
+                _receiver = Air.Crossing is { } vault ? -vault.Side : lateral > .2f ? 1 : -1;
+            }
             _reception = 0;
             foreach (var arc in _arcs) arc.Active = false;
         }
