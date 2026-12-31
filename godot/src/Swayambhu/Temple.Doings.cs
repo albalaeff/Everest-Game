@@ -116,7 +116,7 @@ public partial class Temple
         var stand = new Transform3D(new Basis(Vector3.Up, _yaw), _feet.Position);
         float eye = Tall - _squat - .22f * _lean, ease = Mathf.SmoothStep(0, 1, _out);
         float down = Mathf.Clamp(_pitch - .50f, -1.15f, .25f);
-        var hip = new Vector3(.27f, 1.0f - _squat * .8f, -.31f);
+        var hip = new Vector3(.30f, 1.05f - _squat * .8f, -.31f);
         var forth = new Vector3(.10f, Mathf.Clamp(eye - .08f + .64f * Mathf.Sin(down), .34f, 1.32f), -.24f - .22f * _lean - .52f * Mathf.Cos(down));
         var local = hip.Lerp(forth, ease);
         if (_fling < 1)
@@ -129,11 +129,12 @@ public partial class Temple
             if (was < .44f && _fling >= .44f) Release();
         }
         _palm = stand * local;
-        var way = (local - new Vector3(.2f, eye - .2f, .05f)).Normalized();
+        var way = (local - new Vector3(.235f, eye - .2f, .05f)).Normalized();
         var up = Vector3.Up.Slide(way).Normalized();
         var open = stand.Basis * new Basis(way, up, way.Cross(up));
         float weight = Mathf.SmoothStep(0, 1, _held);
-        _cue = new(default, weight > 0 ? new(_palm, open, weight, Hand?.Kind is ThingKind.Peanuts ? .45f : .62f) : default, _squat, _lean);
+        _cue = new(default, weight > 0 ? new(_palm, open, weight, Hand?.Kind is ThingKind.Peanuts ? .45f : .62f) : default,
+            _squat, _lean, Free: _squat < .001f && _lean < .001f);
         if (Hand is { } hand)
         {
             hand.At = N(_palm + open.Y * .012f);

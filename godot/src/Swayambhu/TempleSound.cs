@@ -143,10 +143,12 @@ internal sealed class TempleSound
         Sound(hand, at, Mathf.Lerp(-27, -17, force), .9f + .22f * _dice.NextSingle());
     }
 
-    internal void Walk(float dt, Vector3 travel, bool stands, Vector3 at, float rain)
+    internal void Walk(float dt, Vector3 travel, bool stands, bool? contact)
     {
         float metres = new Vector2(travel.X, travel.Z).Length();
-        if (!_stride.Advance(metres, dt, stands)) return;
+        // Only the bent offering and crouch poses lack a free foot track.
+        bool shuffle = _stride.Advance(metres, dt, stands && contact is null);
+        if (!stands || dt <= 0 || !(contact ?? shuffle)) return;
         _step.Stream = Any("stone");
         _step.VolumeDb = -21 + 3.2f * Mathf.Clamp(metres / dt / 2.5f, .4f, 2);
         _step.PitchScale = .94f + .12f * _dice.NextSingle();

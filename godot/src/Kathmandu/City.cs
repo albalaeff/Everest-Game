@@ -10,6 +10,9 @@ namespace Everest.Kathmandu;
 
 public partial class City : Node3D
 {
+    internal const float StandingEye = 1.71f, EyeForward = .175f, DownwardLead = .253f, StandingHeight = 1.87f;
+    private const float CentreHeight = StandingHeight * .5f;
+    private static float StandingRadius => Crowds.Passage.Radius;
     internal enum Page { Play, Map, Checkout, Passport, Pause, Bag, Journal }
     internal Page Panel;
     internal int Selection;
@@ -80,8 +83,8 @@ public partial class City : Node3D
         ReadNotes();
         if (Trip.Cleared) _valley.GateDoor.QueueFree();
         AddChild(_feet);
-        var capsule = new CapsuleShape3D { Radius = .296f, Height = 1.76f };
-        _feet.AddChild(new CollisionShape3D { Position = Vector3.Up * .885f, Shape = capsule });
+        var capsule = new CapsuleShape3D { Radius = StandingRadius, Height = StandingHeight };
+        _feet.AddChild(new CollisionShape3D { Position = Vector3.Up * (CentreHeight + .005f), Shape = capsule });
         _passage = new(_feet, capsule) { Height = p => _valley.Grade.Height(p) };
         ReturnToArrivals();
         if (AtTemple) FromTemple();
@@ -120,7 +123,7 @@ public partial class City : Node3D
         _crowd.Horn = _sound.TrafficHorn;
         Vehicle.Contacts = _life.Contacts;
         Input.MouseMode = Input.MouseModeEnum.Captured;
-        _camera.Position = _feet.Position + Vector3.Up * 1.65f;
+        _camera.Position = _feet.Position + Vector3.Up * StandingEye;
         _camera.Rotation = new(_pitch, _yaw, 0);
         // What was only needed to build all this goes now: over a hundred megabytes, and a halt if it went in the middle of a walk.
         Screens.Sweep();
@@ -272,7 +275,7 @@ public partial class City : Node3D
     private Vector3? FindFooting(Vector3 origin, Vector3 right)
     {
         var space = GetWorld3D().DirectSpaceState;
-        using var shape = new CapsuleShape3D { Radius = .34f, Height = 1.8f };
+        using var shape = new CapsuleShape3D { Radius = StandingRadius + .014f, Height = StandingHeight };
         using var query = new PhysicsShapeQueryParameters3D { Shape = shape, CollisionMask = 1 | 2 | 4 | 8 | 16 };
         foreach (float side in new[] { 1.65f, -1.65f, 2.2f, -2.2f })
         {
@@ -281,7 +284,7 @@ public partial class City : Node3D
             var ground = RoadGrade.Contact(space, down);
             if (ground.Count == 0 || ground["normal"].AsVector3().Y < Mathf.Cos(_feet.FloorMaxAngle)) continue;
             var point = ground["position"].AsVector3() + Vector3.Up * .08f;
-            query.Transform = new(Basis.Identity, point + Vector3.Up * .91f);
+            query.Transform = new(Basis.Identity, point + Vector3.Up * (CentreHeight + .01f));
             if (space.IntersectShape(query, 1).Count != 0) continue;
             using var across = PhysicsRayQueryParameters3D.Create(origin, point + Vector3.Up, 1 | 2 | 8);
             if (space.IntersectRay(across).Count == 0) return point;
@@ -393,7 +396,8 @@ public partial class City : Node3D
             if (!GreetingRudi) _yaw += Axis(Key.Left, Key.Right) * dt * 1.9f;
             var move = P(Axis(Key.D, Key.A), Axis(Key.S, Key.W)).Normalized().Rotated(Vector3.Up, _yaw);
             bool sprint = Input.IsPhysicalKeyPressed(Key.Shift);
-            float speed = sprint ? 5.55f : Input.IsPhysicalKeyPressed(Key.Ctrl) ? 1.44f : 2.55f;
+            float forward = move.Dot(Vector3.Forward.Rotated(Vector3.Up, _yaw));
+            float speed = sprint ? GroundStride.RunSpeed(forward) : Input.IsPhysicalKeyPressed(Key.Ctrl) ? 1.44f : 2.55f;
             float stairs = Mathf.SmoothStep(.08f, .68f, Mathf.Abs(_traveller.StairGrade));
             speed = Mathf.Lerp(speed, sprint ? 2.75f : 1.44f, stairs);
             move = AlongTheWall(move, ref speed);
@@ -425,9 +429,7 @@ public partial class City : Node3D
         _greeting.Step(dt);
         _voices.Step(dt, _passage);
         _valley.TradeHours(_valley.Day, Player, dt);
-        if (!Driving)
-            _sound.Walk(dt, _feet.Position - start, !FlightActive && _feet.IsOnFloor(), Player,
-                InTerminal || _inShop, _valley.Day.Rain, _life.Contacts);
+        _sound.TrackLanding(dt, _feet.Position.Y - start.Y, !FlightActive && _feet.IsOnFloor(), Driving || Loading || AtDoor);
         var plan = Player with { Y = 0 };
         Shop = Driving ? null : Shops.FirstOrDefault(s => plan.DistanceTo(s.Inside) < 2.78f && (plan - s.Door).Dot(s.Inside - s.Door) > 2.1f);
         Prompt = Driving ? (Vehicle.LinearVelocity.Length() < 1.1f ? "E   Step out" : "") : !Trip.Cleared && Player.DistanceTo(Desk) < 3.15f ? "E   Present passport" :
@@ -458,7 +460,7 @@ public partial class City : Node3D
     private float Glance => Trip.Stowed || Loading ? 0 : Mathf.SmoothStep(.7f, 1.42f, -_pitch);
 
     /// <summary>How far the eyes are ahead of the walker's spine.</summary>
-    private float EyeLead => Mathf.Lerp(.16f * (1 - Mathf.SmoothStep(0, 1, _cue.Bend)), .237f, Mathf.SmoothStep(.25f, 1.4f, -_pitch));
+    private float EyeLead => Mathf.Lerp(EyeForward * (1 - Mathf.SmoothStep(0, 1, _cue.Bend)), DownwardLead, Mathf.SmoothStep(.25f, 1.4f, -_pitch));
 
     /// <summary>The walker's own eyes.</summary>
     private Transform3D OwnEye()
@@ -471,7 +473,7 @@ public partial class City : Node3D
         float bend = .22f * _cue.Bend;
         // Bent over an animal the shoulders come forward too.
         lean += .11f * _low;
-        float height = 1.63f + _eyeBob - _cue.Squat - bend - _traveller.EyeDip;
+        float height = StandingEye + _eyeBob - _cue.Squat - bend - _traveller.EyeDip;
         var eyeOffset = new Vector3(.04f * glance, height, -lean - bend);
         var eye = _feet.Position + eyeOffset.Rotated(Vector3.Up, _yaw);
         float pitch = _pitch - .06f * glance * _trail;
@@ -518,6 +520,8 @@ public partial class City : Node3D
         else
         {
             _traveller.Walk(_feet, Trip.Stowed ? _yaw : _towYaw, dt, _cue, RenderFeet(dt));
+            if (!FlightActive && _feet.IsOnFloor() && !Loading)
+                _sound.Walk(_traveller, _footSpeed.Length(), InTerminal || _inShop, _valley.Day.Rain, _life.Contacts);
             if (Trip.Stowed) _towYaw = _yaw;
             OnFootCamera(dt);
         }

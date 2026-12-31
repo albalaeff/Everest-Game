@@ -10,6 +10,21 @@ public class PressTests
     private static readonly Vector2 North = new(0, -1), South = new(0, 1), East = new(1, 0), West = new(-1, 0);
     private static readonly Build Man = new(.115f, .15f), Woman = new(.095f, .14f);
 
+    [Fact]
+    public void TheFittedTravellerCanTurnThroughARealGap()
+    {
+        var build = Build.Traveller;
+        Assert.InRange(2 * build.Across(0), .59f, .62f);
+        Assert.InRange(2 * build.Deep, .33f, .35f);
+        Assert.True(2 * build.Across(0) < Press.Passage);
+        Assert.True(2 * build.Across(1.38f) < Press.Wanted);
+        var walk = new Walk(new(0, 2.4f), North, Pair(.84f));
+        walk.Go(North, 2.55f, 3);
+        Assert.Contains(Passing.Squeeze, walk.Was);
+        Assert.True(walk.Worst > -.004f && walk.At.Y < -1);
+        Assert.Equal(0, walk.Press.Turn, .05f);
+    }
+
     [Theory]
     [InlineData(-.1f, true)]
     [InlineData(-.1f, false)]
@@ -187,6 +202,28 @@ public class PressTests
             if (walk.Speed < .2f) walk.Go(Vector2.Normalize(South + (k % 4 < 2 ? East : West) * 1.4f), 2.55f, .6f);
         }
         Assert.True(walk.At.Y > 1.2f, "could not get out again");
+    }
+
+    [Fact]
+    public void TurnsToEnterANarrowPassageEvenWhenNobodyCanStepAside()
+    {
+        var backed = new Passer { At = default, Yaw = Body.Heading(South), Build = Man };
+        var walk = new Walk(new(.03f, 3), North, backed)
+        {
+            Walls =
+            {
+                (new(-.32f, -.2f), new(-.32f, 1.1f)), (new(.32f, -.2f), new(.32f, 1.1f)),
+                (new(-.32f, -.2f), new(.32f, -.2f))
+            }
+        };
+        walk.Go(North, 2.55f, 3.2f);
+        Assert.True(walk.MostTurned > .5f);
+        Assert.InRange(walk.At.Y, .25f, .65f);
+        Assert.Contains(Passing.Blocked, walk.Was);
+        Assert.True(walk.Worst > -.004f);
+        walk.Go(South, 2.55f, 1.6f);
+        Assert.True(walk.At.Y > 2.75f);
+        Assert.Equal(0, walk.Press.Turn, .05f);
     }
 
     [Fact]

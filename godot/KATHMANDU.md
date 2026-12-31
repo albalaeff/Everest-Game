@@ -8,7 +8,9 @@ The optional **Kathmandu Medium** shortcut opens the city with the Medium preset
 
 ## Moving on foot
 
-Use **WASD** to move relative to the camera. Hold **Ctrl** for a calm walk or **Shift** to run. Press **C** to blend between shoulder and eye level. When there is too little room behind you, the shoulder view moves in and returns once the passage opens up.
+Use **WASD** to jog relative to the camera. Hold **Ctrl** to walk or **Shift** to sprint. Tap **A** or **D** for a side step. Hold a forward diagonal to turn into the run. Backpedalling and shuffling have a shorter stride, and a hard change of direction at speed starts with a braking step.
+
+Press **C** to blend between shoulder and eye level. The shoulder camera eases back at a sprint and moves in beside walls, then returns as the passage opens. Look down in first person to inspect your footing.
 
 After stowing the case, press **Space** to jump. Approach a low barrier or broad ledge head-on and press **Space** within one step to cross or climb onto it. For a parked car, run across the front of the bonnet from the side. A crossing needs clear space above and beyond it. People, moving traffic and the expedition vehicle are never handholds.
 

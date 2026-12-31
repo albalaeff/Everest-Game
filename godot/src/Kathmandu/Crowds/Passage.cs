@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Everest.Core.Kathmandu;
 using Everest.Core.Kathmandu.Crowds;
 using Godot;
 using static System.MathF;
@@ -20,7 +21,8 @@ internal sealed class Passage : IGround
 {
     private const uint Walls = 1 | 4 | 8, Wheels = 8;
     // What the capsule keeps clear beyond the body, and how far off people are looked for.
-    private const float Spare = .026f, Within = Press.Outlook + .3f;
+    private const float Spare = .021f, Within = Press.Outlook + .3f;
+    internal static float Radius => Build.Traveller.Across(0) + Spare;
 
     internal readonly Press Press = new();
     internal readonly List<IThrong> Throngs = [];
@@ -62,10 +64,9 @@ internal sealed class Passage : IGround
     {
         Press.Eyes = eyes;
         bool steep = !vertical.HasValue && _feet.IsOnFloor() && _feet.GetFloorNormal().Y is > .68f and < .985f;
-        var previous = steep ? _feet.Velocity with { Y = 0 } : _feet.Velocity;
-        var velocity = vertical.HasValue ? wish : previous.MoveToward(wish, dt * 22);
+        var velocity = vertical.HasValue ? Plan(wish) : GroundStride.Steer(Plan(_feet.Velocity), Plan(wish), dt);
         Look();
-        var allowed = Press.Step(dt, Plan(_feet.Position), yaw + PI, Plan(wish), Plan(velocity), _near, this);
+        var allowed = Press.Step(dt, Plan(_feet.Position), yaw + PI, Plan(wish), velocity, _near, this);
         allowed = Behind(Before(allowed, dt));
         Fit();
         var last = _feet.Position;

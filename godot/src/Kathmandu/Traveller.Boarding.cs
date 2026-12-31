@@ -6,7 +6,9 @@ internal sealed partial class Traveller
 {
     // A little smaller at the wheel, to sit under the roof with the wheel at arm's length.
     private const float AtWheel = .9f;
-    private static readonly Vector3 Seat = new(.395f, .239f, .088f);
+    // Let the cushion take the extra seated trunk height. The cabin lens,
+    // pedals, wheel and both hand sockets retain their chassis coordinates.
+    private static readonly Vector3 Seat = new(.395f, .210f, .088f);
     private int _head;
 
     /// <summary>Where the head's joint is in the city, for the camera it carries.</summary>

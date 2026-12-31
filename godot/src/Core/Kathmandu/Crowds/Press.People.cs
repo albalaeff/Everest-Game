@@ -192,8 +192,12 @@ internal sealed partial class Press
         _leanX.Go(lean.X, 13, dt);
         _leanY.Go(lean.Y, 13, dt);
 
+        // At a wall the side of a turned shoulder can be pinned even
+        // when neither person is pushing forward into the other. Report
+        // the stall from actual progress and keep reverse input free.
+        bool wedged = squeeze && _slow > .6f && along < .03f && MathF.Abs(Turn) > .4f;
         var next = _shoved > 0 && front != null ? Passing.Push
-            : pressed && (vain || _stopped > .6f) ? Passing.Blocked
+            : wedged || pressed && (vain || _stopped > .6f) ? Passing.Blocked
             : squeeze && MathF.Abs(Turn) > .4f ? Passing.Squeeze
             : _shoved > 0 ? Passing.Push
             : _brushed > 0 || MathF.Abs(Turn) > .12f ? Passing.Brush : Passing.Free;
