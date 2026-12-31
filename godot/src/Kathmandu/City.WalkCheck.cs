@@ -47,7 +47,7 @@ public partial class City
         (_yaw, _pitch) = (Atan2(-first.X, -first.Z), -.06f);
         for (int i = 0; i < settle; i++)
         {
-            _feet.Position = path[0] with { Y = _valley.Grade.Height(path[0]) + .05f };
+            _feet.Position = path[0] with { Y = _valley.Grade.WalkHeight(path[0]) + .05f };
             await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
         }
         _camera.MakeCurrent();
@@ -160,6 +160,9 @@ public partial class City
         foreach (var (line, p) in lines)
         {
             var at = Stupa + p;
+            bool compound = line == "on the walk to Shechen";
+            shape.Radius = compound ? .32f : .25f;
+            shape.Height = compound ? 1.76f : 1.6f;
             query.Transform = new(Basis.Identity, at with { Y = _valley.Grade.WalkHeight(at) + 1.05f });
             foreach (var hit in GetWorld3D().DirectSpaceState.IntersectShape(query, 4))
             {

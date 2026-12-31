@@ -68,6 +68,8 @@ internal sealed class Exterior : ExteriorCraft
         Box(new(0, 10.85f, 1.936f), new(11.4f, 1.34f, 3.14f), Beam);
         Box(new(0, 11.875f, 1.85f), new(11.4f, .65f, 3.24f), Ox);
         Box(new(0, 5.955f, .86f), new(11.4f, 1.91f, .64f), Red);
+        // Close the underside of the projecting gallery and the returns behind its eaves.
+        Box(new(0, 7.293f, 1.942f), new(11.28f, .465f, 2.12f), Beam);
     }
 
     private void Range(float half, float bottom, float top, float sill, float head, float opening,
@@ -132,17 +134,22 @@ internal sealed class Exterior : ExteriorCraft
             Box(new(x, y + i * h / 2, depth + .11f), new(w, .05f, .06f), Sun, Skin.Incised, 72);
         }
         if (inner) return;
+        bool group = w > 3;
+        float surround = group ? .175f : .3f;
         foreach (int s in new[] { -1, 1 })
         {
-            Box(new(x + s * (w / 2 + .146f), y, .56f), new(.3f, h + .6f, .13f), Ink);
+            Box(new(x + s * (w + surround) * .5f, y, .56f), new(surround, h + .6f, .13f), Ink);
             Box(new(x + s * (w / 2 + .046f), y, .625f), new(.075f, h + .35f, .117f), Milk);
             Box(new(x + s * (w / 2 + .134f), y, .627f), new(.06f, h + .35f, .089f), Jade);
         }
-        Box(new(x, y - h / 2 - .14f, .581f), new(w + .64f, .3f, .17f), Ink);
+        Box(new(x, y - h / 2 - .14f, .581f), new(w + 2 * surround, .3f, .17f), Ink);
         Box(new(x, y - h / 2 - .036f, .65f), new(w + .24f, .087f, .14f), Cream);
-        Box(new(x, y + h / 2 + .249f, .627f), new(w + .51f, .47f, .42f), Blue);
-        Cornice(x, y + h / 2 + .61f, .781f, w + .81f, 15);
-        Cornice(x, y + h / 2 + .94f, .89f, w + 1.13f, 18);
+        Box(new(x, y + h / 2 + .249f, .627f), new(w + (group ? .35f : .51f), .47f, .42f), Blue);
+        if (!group || x == 0)
+        {
+            Cornice(x, y + h / 2 + .61f, .781f, group ? 11.28f : w + .81f, group ? 45 : 15);
+            Cornice(x, y + h / 2 + .94f, .89f, group ? 11.56f : w + 1.13f, group ? 54 : 18);
+        }
         for (int i = -4; i <= 4; i++)
             Flower(new(x + i * w / 9, y + h / 2 + .21f, .843f), .144f, i % 2 == 0 ? Red : Jade);
     }
@@ -170,6 +177,13 @@ internal sealed class Exterior : ExteriorCraft
                 Box(new(x, 1.82f, .747f), new(.158f, 3.64f, .045f), Sun, Skin.Incised);
             }
             // The divided maroon hangings stay gathered above the clear head height.
+            // Back the hem with three stepped strips for the shoulder camera.
+            for (int j = 0; j < 3; j++)
+            {
+                float low = 2.835f + .475f * j * j / 9;
+                Solid(new(s * (.45f + j * .48f), (3.78f + low) * .5f, .917f),
+                    new(.48f, 3.78f - low, .185f));
+            }
             for (int j = 0; j < 28; j++)
             {
                 float f = (j + .5f) / 28, z = .917f + .041f * Sin(j * 1.4f), x = s * (.21f + f * 1.44f);
@@ -180,6 +194,7 @@ internal sealed class Exterior : ExteriorCraft
             }
         }
         Box(new(0, 3.827f, .773f), new(6.96f, .45f, .49f), Ink);
+        Solid(new(0, 4.408f, .827f), new(6.96f, 1.61f, .55f));
         for (int k = -6; k <= 6; k++)
         {
             float x = k * .48f;
@@ -220,8 +235,7 @@ internal sealed class Exterior : ExteriorCraft
 
     private void Parapets()
     {
-        Cornice(0, 10.94f, 3.602f, 12.25f, 50);
-        Cornice(0, 11.25f, 3.74f, 12.86f, 53);
+        Cornice(0, 11.38f, 3.952f, 12.86f, 53);
         Eave(11.36f, 4.02f, 13.72f, 3.54f, .98f);
         Box(new(0, 12.43f, 1.4f), new(11.38f, 1.4f, .45f), Blue);
         Box(new(0, 13.12f, 1.4f), new(11.52f, .165f, .58f), Sun, Skin.Leaf);
@@ -240,8 +254,12 @@ internal sealed class Exterior : ExteriorCraft
         Box(new(0, 13.52f, -8.02f), new(14.44f, 2.78f, 16.11f), Cream, Skin.Lime);
         foreach (int s in new[] { -1, 1 })
         {
-            Box(new(s * 4.16f, 13.289f, .066f), new(3.23f, 1.912f, .16f), Ink);
+            Frame = new(Basis.Identity, new(0, 0, -.108f));
+            Box(new(s * 4.16f, 13.289f, .177f), new(3.23f, 1.912f, .24f), Ink);
+            foreach (int edge in new[] { -1, 1 })
+                Box(new(s * 4.16f + 1.427f * edge, 13.289f, .391f), new(.213f, 1.912f, .34f), Ink);
             Window(s * 4.16f, 13.3f, 2.59f, 1.36f, false);
+            Frame = Transform3D.Identity;
         }
         Box(new(0, 14.95f, -8.03f), new(16.28f, .26f, 17.63f), Beam);
         Cornice(0, 14.85f, .916f, 16.56f, 59);
@@ -250,6 +268,9 @@ internal sealed class Exterior : ExteriorCraft
             Box(new(i * 1.94f, 15.435f, .157f), new(.48f, .48f, .07f), Sun, Skin.Incised, 72, PI / 4);
         Box(new(0, 15.86f, -.046f), new(13.67f, .13f, .47f), Sun, Skin.Leaf);
         Box(new(0, 15.97f, -7.536f), new(7.7f, 1.83f, 7.91f), Ox);
+        Box(new(0, 16.942f, -7.73f), new(9.12f, .16f, 9.22f), Beam);
+        Box(new(0, 17.189f, -7.73f), new(8.76f, .46f, 7.83f), Ox);
+        Box(new(0, 17.64f, -7.73f), new(8.52f, .444f, 4.01f), Ox);
         Cornice(0, 16.717f, -3.5f, 8.7f, 32);
         Eave(16.96f, -2.73f, 9.8f, 5, 1.11f);
         Frame = new(new Basis(Vector3.Up, PI), new(0, 0, -15.46f));

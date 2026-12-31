@@ -162,10 +162,12 @@ internal abstract class ExteriorCraft
         Solid(new(x, height / 2, z), new(.58f, height, .58f));
         Box(new(x, .32f, z), new(.6f, .64f, .6f), gate ? Ox : Milk);
         int row = 0;
+        float bottom = .64f;
         foreach (var dye in new[] { Sun, Jade, Sun, Red, Sun, Blue, Sun })
         {
             float thick = row % 2 == 0 ? .023f : .085f;
-            Box(new(x, .64f + row * .054f + thick / 2, z), new(.586f, thick, .586f), dye);
+            Box(new(x, bottom + thick / 2, z), new(.586f, thick, .586f), dye);
+            bottom += thick;
             row++;
         }
         for (int i = 0; i < 5; i++)
@@ -175,7 +177,7 @@ internal abstract class ExteriorCraft
                 i switch { 0 => Jade, 1 => Sun, 2 => Ox, 3 => Ink, _ => Jade }, i == 1 ? Skin.Incised : Skin.Wood);
         }
         for (int i = 0; i < 3; i++)
-            Box(new(x, wing + .16f + i * .205f, z), new(1.35f + .68f * i, .212f, .79f),
+            Box(new(x, wing + .16f + i * .21f, z), new(1.35f + .68f * i, .21f, .79f + i * .006f),
                 i == 1 ? Jade : Ink);
         foreach (int s in new[] { -1, 1 })
         {

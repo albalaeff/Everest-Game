@@ -62,6 +62,10 @@ internal sealed partial class Hall
     private void Pendant(float x, float z, int offset)
     {
         Color[] colours = [_lapis, _yellow, _jade, _red, _cream, _red, _jade];
+        // The high shoulder orbit can reach the tassels. Sweep the lens against
+        // two widths so the open floor and either side of the fringe stay clear.
+        Block(new(x, 4.313f, z), new(.535f, 2.91f, .535f));
+        Block(new(x, 7.278f, z), new(.766f, 3.028f, .766f));
         Piece(new(x, 8.96f, z), new(.041f, .36f, .041f), _gold, Skin.Leaf, _disc);
         Piece(new(x, 8.74f, z), new(.85f, .12f, .85f), _gold, Skin.Leaf, _disc);
         Piece(new(x, 8.52f, z), new(.79f, .34f, .79f), _red, Skin.Brocade, _disc);
@@ -80,6 +84,7 @@ internal sealed partial class Hall
             Piece(new(x + .16f * Cos(a), 3.47f - h * .5f, z + .16f * Sin(a)),
                 new(.056f, h, .054f), colours[(i + offset) % 7], Skin.Silk, yaw: a, roll: .06f * Sin(3 * a));
         }
+        Piece(new(x, 3.472f, z), new(.434f, .06f, .434f), _yellow, Skin.Brocade, _disc);
     }
 
     private void Seats()
@@ -94,6 +99,7 @@ internal sealed partial class Hall
                 Piece(new(12.82f * s, 4.01f, z), new(.22f, .054f, 3.09f), _ox, Skin.Silk);
                 foreach (int end in new[] { -1, 1 })
                 {
+                    Block(new(12.79f * s, 2.68f, z + 1.31f * end), new(.36f, 2.75f, .4f));
                     Piece(new(12.79f * s, 2.68f, z + 1.31f * end), new(.39f, 2.75f, .42f), _yellow, Skin.Silk, _flute);
                     Piece(new(12.79f * s, 2.24f, z + 1.31f * end), new(.41f, .1f, .45f), _red, Skin.Brocade, _disc);
                 }

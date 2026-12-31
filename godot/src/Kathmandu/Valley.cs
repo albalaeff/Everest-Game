@@ -117,6 +117,7 @@ internal sealed partial class Valley
     }
 
     private readonly Shechen.Precinct _shechen;
+    internal StaticBody3D ShechenSteps => _shechen.Treads;
 
     internal void Step(float dt, Vector3 camera)
     {

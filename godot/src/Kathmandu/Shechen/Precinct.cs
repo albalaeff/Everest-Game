@@ -11,6 +11,7 @@ internal sealed partial class Precinct
     private readonly Node3D _root, _inside;
     private readonly Hall _hall;
     private readonly RainCover _roofs;
+    internal StaticBody3D Treads { get; } = new() { Name = "ShechenTreads", CollisionLayer = 2, CollisionMask = 0 };
     private readonly StaticBody3D _walk = new() { Name = "ShechenPaving", CollisionLayer = 2 };
     private readonly ShaderMaterial _flags = new() { Shader = GD.Load<Shader>("res://shaders/shechen_flags.gdshader") };
     private readonly Color _cream = new("eac584"), _white = new("e6dbbe"), _red = new("91372c"),
@@ -23,6 +24,7 @@ internal sealed partial class Precinct
         _root = new Node3D { Name = "Shechen", Transform = new(Axes, at with { Y = grade.Height(at) }) };
         city.AddChild(_root);
         _root.AddChild(_walk);
+        _root.AddChild(Treads);
         _flags.SetShaderParameter("limestone", GD.Load<Texture2D>("res://textures/rock_albedo.jpg"));
         _flags.SetShaderParameter("threshold", _root.Position);
         _flags.SetShaderParameter("forward", Axes.Z);
@@ -84,16 +86,18 @@ internal sealed partial class Precinct
     private void Stair(float z, float baseY, int count, float width)
     {
         float rise = count * Rise, run = count * Run;
-        // Same support as the plinth stairs. Run the ramp through the nosings,
-        // with overlap at both ends so a descending capsule stays grounded.
+        // The upper edge meets the level landing. The lower edge runs a
+        // little under the paving to keep support through the last step.
         var slope = new Basis(Vector3.Right, Mathf.Atan2(rise,run));
-        var top = new Vector3(0,baseY + rise / 2,z + run / 2 + Run * .65f);
-        _walk.AddChild(new CollisionShape3D { Transform = new(slope,top - slope.Y * .18f),
-            Shape = new BoxShape3D { Size = new(width,.36f,Mathf.Sqrt(run*run + rise*rise) + .65f) } });
+        var top = new Vector3(0,baseY + rise / 2,z + run / 2);
+        _walk.AddChild(new CollisionShape3D { Transform = new(slope,top - slope.Y * .18f + slope.Z * .04f),
+            Shape = new BoxShape3D { Size = new(width,.36f,Mathf.Sqrt(run*run + rise*rise) + .08f) } });
         for (int i = 0; i < count; i++)
         {
             float h = (count-i)*Rise, at = z + (i+.5f)*Run;
             var size = new Vector3(width,h,Run);
+            Treads.AddChild(new CollisionShape3D { Position = new(0,baseY+h/2,at),
+                Shape = new BoxShape3D { Size = size } });
             _root.AddChild(new MeshInstance3D { Position = new(0,baseY+h/2,at),
                 Mesh = new BoxMesh { Size = size }, MaterialOverride = _flags });
             Box(0,baseY+h-.021f,at+Run/2+.008f,width+.012f,.042f,.019f,_white,Finish.Paint,2);

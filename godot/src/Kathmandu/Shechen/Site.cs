@@ -15,7 +15,7 @@ internal static class Site
     internal static bool Protected(Vector3 p) => p.Z < -660 && ShechenPlan.Protected(Relative(p));
     internal static float Inside(Vector3 p) => p.Z < -660 ? Enclosure(Relative(p)) : 0;
     internal static float Raised(Vector3 p) => p.Z < -628 ? WalkLevel(Relative(p)) : 0;
-    internal static float HalfWidth(int i) => i switch { < 4 => 2.15f, < 8 => 2.7f, < 14 => 1.9f, _ => 1.45f };
+    internal static float HalfWidth(int i) => i switch { < 5 => 2.15f, < 9 => 2.7f, < 15 => 1.9f, _ => 1.45f };
 
     internal static bool OnWay(Vector3 p, float margin)
     {

@@ -42,5 +42,8 @@ public class ShechenPlanTests
         Assert.True(Protected(At(9,-2)));
         Assert.False(Protected(At(0,18)));
         Assert.False(Protected(Vector2.Zero));
+        Assert.Equal(Court, WalkLevel(At(11,6)), 4);
+        Assert.Equal(0, WalkLevel(At(6.6f,47)), 4);
+        Assert.Equal(Court + Deck, WalkLevel(At(10,3)), 4);
     }
 }

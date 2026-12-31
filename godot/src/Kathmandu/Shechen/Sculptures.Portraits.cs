@@ -158,8 +158,8 @@ internal sealed partial class Sculptures
             Oval(Leaf, new(0, 4.938f, -.04f), new(.121f, .132f, .123f));
             Sweep(Gold, t => new(.12f * t * t, 4.96f + .568f * t, -.048f + .179f * t),
                 Vector3.Right, t => new(.01f + .087f * Sin(PI * t), .023f), 18, 8);
-            Oval(Leaf, new(0, 4.595f, .828f), new(.091f, .134f, .037f));
-            Oval(Jade, new(0, 4.595f, .861f), new(.063f, .096f, .028f));
+            Oval(Leaf, new(0, 4.595f, .772f), new(.091f, .134f, .037f));
+            Oval(Jade, new(0, 4.595f, .805f), new(.063f, .096f, .028f));
         }
         foreach (int s in new[] { -1, 1 })
             Sweep(Gold, t => new(s * (.52f + .185f * t), 4.325f - 1.21f * t, -.102f + .115f * Sin(t * Tau)),

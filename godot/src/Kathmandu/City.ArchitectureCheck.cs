@@ -226,6 +226,7 @@ public partial class City
         if (!day.Outage) throw new InvalidOperationException("Expected the scheduled outage");
         _camera.MakeCurrent();
         lens.QueueFree();
+        await CheckShechen();
         _hud.Visible = true;
         GD.Print("KTM ARCH COMPLETE");
         GetTree().Quit();

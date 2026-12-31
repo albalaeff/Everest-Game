@@ -32,7 +32,9 @@ internal sealed partial class Sculptures
                 Robes();
                 Hands();
                 Head();
-                var mesh = new ArrayMesh();
+                // Both distance tests need the same centre, including when
+                // the tiny silhouette beads and individual curls disappear.
+                var mesh = new ArrayMesh { CustomAabb = new(new(-2.35f, -.05f, -1.5f), new(4.7f, 5.9f, 3.1f)) };
                 _metal.Bake(mesh);
                 _paint.Bake(mesh);
                 root.AddChild(new MeshInstance3D

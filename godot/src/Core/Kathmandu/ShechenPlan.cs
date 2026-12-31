@@ -22,7 +22,7 @@ internal static class ShechenPlan
     // Preserve the existing lane and ring road. Shorten two connector blocks
     // before the pedestrian turn. The two gates and hall keep their spacing.
     internal static readonly Vector2[] Approach = [
-        new(0, -BoudhaPlan.LaneEnd), new(-7,-96), new(-13,-103), new(-23,-118),
+        new(0, -BoudhaPlan.LaneEnd), new(0,-94), new(-7,-97), new(-13,-103), new(-23,-118),
         new(-32,-141), new(-32,-151), new(-47,-165), new(-73,-171),
         new(-74,-177), new(-84,-180), new(-89,-189), new(-110,-193),
         new(-126,-198), new(-121,-212), new(-126,-223),
@@ -47,8 +47,11 @@ internal static class ShechenPlan
     internal static float WalkLevel(Vector2 p)
     {
         var q = Local(p);
-        if (MathF.Abs(q.X) > 21 || q.Y < -23 || q.Y > LowerFoot) return 0;
+        float x = MathF.Abs(q.X);
+        if (x > 20 || q.Y < -23 || q.Y > LowerFoot) return 0;
+        if (q.Y > 42.5f && x > 5.75f) return 0;
         if (q.Y > Landing) return Math.Clamp((LowerFoot - q.Y) / Run, 0, LowerSteps) * Rise;
-        return Court + (MathF.Abs(q.X) < 13.55f ? Math.Clamp((Foot - q.Y) / Run, 0, Steps) * Rise : 0);
+        if (q.Y <= Porch && x <= 13.55f) return Court + Deck;
+        return Court + (x <= 7.5f ? Math.Clamp((Foot - q.Y) / Run, 0, Steps) * Rise : 0);
     }
 }

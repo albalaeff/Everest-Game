@@ -143,8 +143,10 @@ internal sealed partial class Hall
     private void Column(float x, float z)
     {
         Vector3 At(float y) => new(x, y, z);
-        Block(At(2.23f), new(.57f, 4.46f, .57f));
+        Block(At(2.23f), new(.632f, 4.46f, .632f));
         Block(At(.18f), new(.76f, .36f, .76f));
+        Block(At(3.91f), new(1.29f, .39f, .836f));
+        Block(At(4.275f), new(2.13f, .354f, 1.1f));
         Piece(At(.12f), new(.75f, .24f, .75f), new("9a8977"), Skin.Stone);
         Piece(At(.29f), new(.66f, .1f, .66f), _pine);
         Piece(At(2.08f), new(.56f, 3.48f, .56f), _red);
@@ -170,7 +172,7 @@ internal sealed partial class Hall
                     Piece(Face(-.077f * Sin(a), y + .077f * Cos(a), .316f),
                         new(.046f, .104f, .025f), j % 2 == 0 ? _gold : _cream, Skin.Leaf, _bud, yaw, a);
                 }
-                Piece(Face(0, y, .323f), new(.06f, .06f, .034f), _red, shape: _bud);
+                Piece(Face(0, y, .323f), new(.06f, .06f, .034f), _red, shape: _bud, yaw: yaw);
             }
         }
         for (int i = 0; i < 6; i++)

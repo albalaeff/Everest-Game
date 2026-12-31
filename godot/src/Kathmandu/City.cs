@@ -80,6 +80,8 @@ public partial class City : Node3D
         ReadNotes();
         if (Trip.Cleared) _valley.GateDoor.QueueFree();
         AddChild(_feet);
+        // The capsule follows the ramp while vertical support rays see each stone.
+        _feet.AddCollisionExceptionWith(_valley.ShechenSteps);
         var capsule = new CapsuleShape3D { Radius = .296f, Height = 1.76f };
         _feet.AddChild(new CollisionShape3D { Position = Vector3.Up * .885f, Shape = capsule });
         _passage = new(_feet, capsule) { Height = _valley.Grade.WalkHeight };
