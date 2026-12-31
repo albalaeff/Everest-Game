@@ -10,8 +10,8 @@ namespace Everest.Kathmandu;
 
 public partial class City : Node3D
 {
-    internal const float StandingEye = 1.71f, EyeForward = .175f;
-    private const float StandingHeight = 1.87f, CentreHeight = StandingHeight * .5f;
+    internal const float StandingEye = 1.71f, EyeForward = .175f, DownwardLead = .253f, StandingHeight = 1.87f;
+    private const float CentreHeight = StandingHeight * .5f;
     private static float StandingRadius => Crowds.Passage.Radius;
     internal enum Page { Play, Map, Checkout, Passport, Pause, Bag, Journal }
     internal Page Panel;
@@ -460,7 +460,7 @@ public partial class City : Node3D
     private float Glance => Trip.Stowed || Loading ? 0 : Mathf.SmoothStep(.7f, 1.42f, -_pitch);
 
     /// <summary>How far the eyes are ahead of the walker's spine.</summary>
-    private float EyeLead => Mathf.Lerp(EyeForward * (1 - Mathf.SmoothStep(0, 1, _cue.Bend)), .253f, Mathf.SmoothStep(.25f, 1.4f, -_pitch));
+    private float EyeLead => Mathf.Lerp(EyeForward * (1 - Mathf.SmoothStep(0, 1, _cue.Bend)), DownwardLead, Mathf.SmoothStep(.25f, 1.4f, -_pitch));
 
     /// <summary>The walker's own eyes.</summary>
     private Transform3D OwnEye()

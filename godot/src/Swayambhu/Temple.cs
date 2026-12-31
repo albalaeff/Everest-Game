@@ -24,7 +24,7 @@ public partial class Temple : Node3D
         internal bool Run, Crouch, Offer, Aim, Touch;
     }
 
-    private const float Tall = 1.63f, Slow = 2.55f, Fast = 5.55f;
+    private const float Tall = City.StandingEye, Slow = 2.55f, Fast = 5.55f;
     /// <summary>The highest step taken without a thought.</summary>
     private const float Tread = .38f;
 
@@ -78,7 +78,8 @@ public partial class Temple : Node3D
         _dig = Warren.Dig(_place);
         _people = new Pilgrims(this, _place, grain);
         AddChild(_feet);
-        _feet.AddChild(new CollisionShape3D { Shape = Column(.27f, Tread + .02f, 1.76f) });
+        float shoulders = Everest.Core.Kathmandu.Crowds.Build.Traveller.Across(0);
+        _feet.AddChild(new CollisionShape3D { Shape = Column(shoulders, Tread + .02f, City.StandingHeight) });
         _body = new Everest.Kathmandu.Traveller(this) { Underfoot = p => Under(p, Tread, .5f) ?? _at.Y };
         _trifles = new Trifles(this);
         _sound = new TempleSound(this, _place);
@@ -179,14 +180,13 @@ public partial class Temple : Node3D
         float gone = travel.Length();
         _slope = Mathf.Lerp(_slope, gone > .004f ? Mathf.Clamp((rise - was.Y) / gone, -1, 1) : 0, 1 - Mathf.Exp(-5 * dt));
         _stride += _body.Step(_feet, travel, _yaw, dt);
-        _sound.Walk(dt, travel, _fall == 0, _at, _day.Rain);
         Laps();
     }
 
     // The visitor's own eyes, a little ahead of the collar so that a glance down doesn't look into it.
     private Transform3D Eye()
     {
-        float lead = Mathf.Lerp(.16f, .237f, Mathf.SmoothStep(.25f, 1.4f, -_pitch)), bend = .22f * _lean;
+        float lead = Mathf.Lerp(City.EyeForward, City.DownwardLead, Mathf.SmoothStep(.25f, 1.4f, -_pitch)), bend = .22f * _lean;
         float high = Tall + .019f * Mathf.Sin(_stride) - _squat - bend;
         var shake = _jolt > 0 ? new Vector3(Mathf.Sin(_jolt * 61), Mathf.Sin(_jolt * 47 + 1), 0) * .012f * _jolt : Vector3.Zero;
         return new(Basis.FromEuler(new(_pitch + shake.Y, _yaw + shake.X, 0)), _feet.Position + new Vector3(0, high, -lead - bend + _squat * .1f).Rotated(Vector3.Up, _yaw));
@@ -206,6 +206,7 @@ public partial class Temple : Node3D
         if (_leaving) return;
         _day.Advance(dt);
         // A slow picture is no reason to walk through a wall.
+        var start = _at;
         for (float left = dt; left > 1e-5f; left -= 1 / 40f) Walk(wish, Math.Min(left, 1 / 40f));
         _camera.GlobalTransform = _spy?.Invoke() ?? Eye();
         Handle(wish, dt);
@@ -221,6 +222,7 @@ public partial class Temple : Node3D
         }
         _people.Step(dt, _feet.Position, _troop, (float)_day.LocalHour);
         _body.Walk(_feet, _yaw, dt, _cue);
+        _sound.Walk(dt, _at - start, _fall == 0, _cue.Free ? _body.Footfalls != 0 : null);
         _place.Step(dt, _day.Rain, _day.Daylight, 0);
         _valley.Step(1 - _day.Daylight);
         _sky.Step(dt);
@@ -285,7 +287,13 @@ public partial class Temple : Node3D
         var body = new Transform3D(new Basis(Vector3.Up, _yaw), _feet.Position - Vector3.Up * _squat);
         foreach (var t in _satchel.Own)
             if (t.Worn)
-                t.At = N(body * (t.Kind switch { ThingKind.Glasses => new Vector3(0, 1.66f, -.12f), ThingKind.Cap => new(0, 1.78f, -.02f), ThingKind.Phone => new(.17f, .95f, .12f), _ => new(-.2f, 1.05f, .16f) }));
+                t.At = N(body * (t.Kind switch
+                {
+                    ThingKind.Glasses => new Vector3(0, Tall + .03f, -.12f),
+                    ThingKind.Cap => new(0, Tall + .15f, -.02f),
+                    ThingKind.Phone => new(.18f, 1.0f, .13f),
+                    _ => new(-.21f, 1.10f, .17f)
+                }));
     }
 
     public override void _ExitTree() => Input.MouseMode = Input.MouseModeEnum.Visible;
