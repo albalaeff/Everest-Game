@@ -18,7 +18,10 @@ internal sealed class Boarding
     /// Where a wall stops it short, nearer the back door and clear of the wall too.</summary>
     internal static Vector3 Away(float room)
     {
-        var (sin, cos) = Mathf.SinCos(Mathf.Max(.2f, .635f - 2 * (DriverDoor.Wide - room)));
+        // Keep the same reach to the hinge. When the leaf is stopped by a
+        // wall, land farther aft and leave the standing shoulder room to turn.
+        // At minimum swing keep the upright capsule outside the running board.
+        var (sin, cos) = Mathf.SinCos(Mathf.Max(.26f, .635f - 2.7f * (DriverDoor.Wide - room)));
         return new(DriverDoor.Pin.X + 1.66f * sin, -.67f, DriverDoor.Pin.Z + 1.66f * cos);
     }
     /// <summary>Which way one faces there, from the car's own heading.</summary>
