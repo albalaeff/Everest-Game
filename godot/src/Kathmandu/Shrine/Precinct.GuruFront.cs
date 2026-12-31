@@ -47,9 +47,9 @@ internal sealed partial class Precinct
         foreach (float h in new[] { Balcony + .10f, Balcony + .90f })
             _j.Box(new(0, h, .049f), new(8.46f, .052f, .047f), Leaf, Gold);
         // Downward-facing painted soffits are visible from both balconies.
-        foreach (float y in new[] { Balcony, RoofY })
+        // The roof has its own shorter, coffered soffit in Arcade.
         {
-            float width = y == RoofY ? 8.3f : 10.8f;
+            const float y = Balcony, width = 10.8f;
             _j.Box(new(0, y - .28f, .34f), new(width, .12f, .92f), Indigo);
             _j.Box(new(0, y - .22f, .78f), new(width + .1f, .24f, .15f), Leaf, Gold);
             for (int i = -10; i <= 10; i++)

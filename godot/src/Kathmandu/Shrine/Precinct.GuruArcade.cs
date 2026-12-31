@@ -52,37 +52,37 @@ internal sealed partial class Precinct
         wood.Mount(_guru, "PaintedSpandrels", _j, Floral, 138);
         edging.Mount(_guru, "GiltScallops", _j, Gold, 65);
 
-        // The shaded underside is visible from the ring path. Relief is
-        // separate from the repeating fine brushwork on the soffit.
+        // From the inner edge of the kora, the line to the deer passes
+        // just over this 0.68 m projecting lip. Keep the fascia below it.
         for (int i = -4; i <= 4; i++)
         {
             float x = i * 1.095f;
-            _j.Box(new(x, RoofY - .262f, .576f), new(1.08f, .53f, 1.53f), i is -4 or 4 ? Oxblood : Teal);
-            _j.Box(new(x, RoofY - .54f, .619f), new(1.052f, .044f, 1.37f), "ffffff", Floral);
+            _j.Box(new(x, RoofY - .262f, .175f), new(1.08f, .53f, .766f), i is -4 or 4 ? Oxblood : Teal);
+            _j.Box(new(x, RoofY - .54f, .22f), new(1.052f, .044f, .633f), "ffffff", Floral);
             foreach (int s in new[] { -1, 1 })
-                _j.Box(new(x + s * .504f, RoofY - .556f, .62f), new(.046f, .054f, 1.44f), Leaf, Gold);
-            _j.Rim(new(x, RoofY - .573f, .68f), .54f, Indigo, Paint, Basis.Identity);
-            _j.Turned(new(x, RoofY - .589f, .68f), .116f, .083f, Leaf);
+                _j.Box(new(x + s * .504f, RoofY - .556f, .22f), new(.046f, .054f, .666f), Leaf, Gold);
+            _j.Rim(new(x, RoofY - .573f, .248f), .452f, Indigo, Paint, Basis.Identity);
+            _j.Turned(new(x, RoofY - .589f, .248f), .116f, .083f, Leaf);
         }
-        _j.Box(new(0, RoofY - .245f, 1.333f), new(9.96f, .49f, .12f), "de9133", Gold);
-        _j.Box(new(0, RoofY - .507f, 1.364f), new(10.07f, .086f, .13f), "f8c661", Gold);
+        _j.Box(new(0, RoofY - .245f, .545f), new(9.96f, .49f, .12f), "de9133", Gold);
+        _j.Box(new(0, RoofY - .507f, .555f), new(10.07f, .086f, .13f), "f8c661", Gold);
         for (int i = -20; i <= 20; i++)
         {
             float x = i * .24f;
-            _j.Box(new(x, RoofY - .257f, 1.39f), new(.211f, .408f, .053f), Leaf, Gold);
-            _j.Oval(new(x, RoofY - .15f, 1.417f), new(.177f, .19f, .06f), "e19a3a");
-            _j.Box(new(x, RoofY - .313f, 1.422f), new(.1f, .196f, .035f), "c58127", Gold);
-            _j.Oval(new(x, RoofY - .158f, 1.446f), new(.08f, .087f, .033f), Leaf);
+            _j.Box(new(x, RoofY - .257f, .605f), new(.211f, .408f, .053f), Leaf, Gold);
+            _j.Oval(new(x, RoofY - .15f, .632f), new(.177f, .19f, .06f), "e19a3a");
+            _j.Box(new(x, RoofY - .313f, .637f), new(.1f, .196f, .035f), "c58127", Gold);
+            _j.Oval(new(x, RoofY - .158f, .661f), new(.08f, .087f, .033f), Leaf);
         }
         foreach (int s in new[] { -1, 1 })
         {
             // Returning corners and the little projecting ridge end.
-            _j.Box(new(s * 4.96f, RoofY - .27f, .57f), new(.154f, .395f, 1.66f), Leaf, Gold);
+            _j.Box(new(s * 4.96f, RoofY - .27f, .206f), new(.154f, .395f, .833f), Leaf, Gold);
             _j.Box(new(s * 6.48f, RoofY + .40f, .091f), new(3.06f, .776f, .065f), "f3e0c2", Lacquer);
             _j.Box(new(s * 6.48f, RoofY + .81f, .108f), new(3.12f, .058f, .09f), Leaf, Gold);
             for (int i = 0; i < 12; i++)
                 _j.Oval(new(s * (5.1f + i * .248f), RoofY + .69f, .138f), new(.116f, .116f, .041f), Ivory, Paint);
-            var nose = new Vector3(4.89f * s, RoofY - .10f, 1.42f);
+            var nose = new Vector3(4.89f * s, RoofY - .10f, .623f);
             _j.Oval(nose, new(.34f, .334f, .38f), Leaf);
             _j.Oval(nose + new Vector3(0, .094f, .176f), new(.174f, .177f, .092f), Vermilion, Paint);
             _j.Rod(nose + Vector3.Up * .11f, nose + new Vector3(.08f * s, .46f, .165f), .095f, Leaf, Gold);

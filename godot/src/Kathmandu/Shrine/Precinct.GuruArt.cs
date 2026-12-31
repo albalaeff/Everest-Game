@@ -311,11 +311,16 @@ internal sealed partial class Precinct
             Vector3 Skirt(int i, int j)
             {
                 float u = i / 72f - .5f, t = j / 18f;
+                // Crossed shins and the raised band in buddhas.py reach
+                // Z 0.26. Turn the cloth over their crest before tucking
+                // it in below the hand. Keep the pleat valleys out of the gold.
                 float edge = Pow(Abs(2 * u), 4);
                 float folds = .009f * Cos(23 * PI * u + t) + .004f * Cos(46 * PI * u + t * 2);
-                return lap + size * new Vector3(u * (.83f - .13f * t),
-                    .004f + (.164f + edge * .013f) * t + .009f * Sin(PI * u * 5),
-                    .26f - edge * .097f + folds - .036f * Pow(t, 5) - .025f * Pow(1 - t, 3));
+                float turn = Mathf.SmoothStep(.82f, 1, t);
+                float front = .289f - .043f * edge + folds;
+                return lap + size * new Vector3(u * (.785f - .026f * t),
+                    .003f + (.188f + edge * .017f) * t + .007f * Sin(PI * u * 5),
+                    front - (.018f + .044f * edge) * turn - .021f * Pow(1 - t, 3));
             }
             for (int i = 0; i < 72; i++)
                 for (int j = 0; j < 18; j++)
