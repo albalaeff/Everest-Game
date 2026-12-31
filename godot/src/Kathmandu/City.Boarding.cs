@@ -116,17 +116,25 @@ public partial class City
         var gap = (Vehicle.GlobalTransform * _round.Peek() - Player) with { Y = 0 };
         bool last = _round.Count == 1;
         if (!last && gap.Length() < .3f) { _round.Dequeue(); return; }
-        float speed = last ? Mathf.Min(2.35f, .12f + 4.2f * gap.Length()) : 2.35f;
-        var velocity = _feet.Velocity.MoveToward(gap.LimitLength(speed * dt) / dt, dt * 16);
-        _feet.Velocity = velocity with { Y = -2 };
+        // On a cross-slope, sliding an extra gravity tick back towards a
+        // millimetre-sized gap can keep the stride alive indefinitely.
+        // Hold the grounded mark while the shoes settle and the body turns.
+        bool atHandle = last && gap.Length() < .012f && _feet.IsOnFloor();
         var from = Player;
-        _feet.MoveAndSlide();
+        if (atHandle) _feet.Velocity = Vector3.Zero;
+        else
+        {
+            float speed = last ? Mathf.Min(2.35f, .12f + 4.2f * gap.Length()) : 2.35f;
+            var velocity = _feet.Velocity.MoveToward(gap.LimitLength(speed * dt) / dt, dt * 16);
+            _feet.Velocity = velocity with { Y = -2 };
+            _feet.MoveAndSlide();
+        }
         float to = last && gap.Length() < .75f ? heading + Boarding.Facing : Mathf.Atan2(-gap.X, -gap.Z);
         float turn = Mathf.AngleDifference(_yaw, to);
         _yaw += Mathf.Sign(turn) * Mathf.Min(Mathf.Abs(turn), Mathf.Min(_outsideView ? 3.2f : 4.6f, .25f + 5.5f * Mathf.Abs(turn)) * dt);
         _pitch = Mathf.MoveToward(_pitch, -.12f, dt * .9f);
         _step += _traveller.Step(_feet, (Player - from) with { Y = 0 }, _yaw, dt);
-        if (last && gap.Length() < .012f && Mathf.Abs(turn) < .02f && _traveller.Still)
+        if (atHandle && Mathf.Abs(turn) < .02f && _traveller.Still)
         {
             float room = DoorRoom(Walls | Traffic);
             if (room >= DriverDoor.Narrow && Spot(Boarding.Within, Boarding.Inwards, Walls | Traffic | People) is { } within)
