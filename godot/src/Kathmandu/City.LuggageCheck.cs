@@ -307,6 +307,7 @@ public partial class City
                 await settle(18);
             }
             float left = 1, right = 0, path = 1, walk = 0, run = 0, motion = 0;
+            float walkingArm = 0, runningArm = 0, walkingHeight = 0;
             float widest = 0;
             _traveller.CheckOutfit();
             float highest = 1, lowest = 0, crown = 1, ground = 0, height = float.MaxValue;
@@ -347,8 +348,12 @@ public partial class City
                     if (!_camera.IsPositionInFrustum(ahead)) throw new InvalidOperationException($"Lost path at {i}");
                     path = Mathf.Min(path, (point.X - centre.X) * size.X / size.Y);
                 }
-                crown = Mathf.Min(crown, _camera.UnprojectPosition(floor + Vector3.Up * 1.82f).Y / size.Y);
-                ground = Mathf.Max(ground, _camera.UnprojectPosition(floor).Y / size.Y);
+                float top = _camera.UnprojectPosition(floor + Vector3.Up * 1.882f).Y / size.Y;
+                float bottom = _camera.UnprojectPosition(floor).Y / size.Y;
+                crown = Mathf.Min(crown, top);
+                ground = Mathf.Max(ground, bottom);
+                if (i == 12) (walkingArm, walkingHeight) = (_followDistance, bottom - top);
+                if (i is >= 21 and < 28) runningArm = Mathf.Max(runningArm, _followDistance);
                 height = Mathf.Min(height, _camera.GlobalPosition.Y - floor.Y);
                 motion = Mathf.Max(motion, _traveller.HemTravel);
                 if (i is >= 6 and < 16) walk = Mathf.Max(walk, _traveller.ShoeLift());
@@ -367,15 +372,19 @@ public partial class City
             // and the rendered 16:9 window share vertical FOV, not aspect ratio.
             var viewport = GetViewport().GetVisibleRect().Size;
             float aspect = viewport.X / viewport.Y;
-            GD.Print($"KTM FOLLOW viewport {viewport} aspect {aspect:F3}");
+            GD.Print($"KTM FOLLOW viewport {viewport} aspect {aspect:F3} walking height={walkingHeight:F3} " +
+                $"arm walk/run/rest={walkingArm:F3}/{runningArm:F3}/{_followDistance:F3}");
             GD.Print($"KTM FOLLOW reverse to sidestep peak lateral ankle span {widest:F3}m");
             verify(widest is > .2f and < .93f, "side step gathers without splitting the stance");
-            verify((.5f - right) * aspect > .105f && (.5f - left) * aspect < .15f &&
+            verify((.5f - right) * aspect > .13f && (.5f - left) * aspect < .175f &&
                 (right - left) * aspect < .025f, "steady right shoulder through steps and turns");
-            verify(path > .045f, "walking line clear of the torso");
-            verify(highest > .64f && lowest < .75f && height > 2.3f, "high follow view with traveller low in frame");
+            verify(path > .06f, "walking line clear of the torso");
+            verify(highest > .58f && lowest < .68f && height > 2.2f, "see the route over the shoulder");
+            verify(walkingArm is > 2.8f and < 2.95f && runningArm > walkingArm + .18f &&
+                Mathf.Abs(_followDistance - walkingArm) < .05f, "pull back at speed and recover the walking view");
             // Leave space for the trailing shoe above the controls at the bottom.
-            verify(crown > .49f && ground < .92f, "clear central sightline and room below shoes");
+            verify(walkingHeight is > .43f and < .51f && crown > .32f && ground < .88f,
+                "close walking silhouette with room below shoes");
             verify(walk > .03f && run > .145f && run > walk + .04f, "shoes clear the floor with higher recovery at a run");
             GD.Print($"KTM CLOTH peak={motion * 1000:F2}mm");
             verify(motion is > .0002f and <= .0111f, "bounded jacket movement during starts, running and turns");
@@ -407,18 +416,18 @@ public partial class City
                 using var image = GetViewport().GetTexture().GetImage();
                 render(name, image);
             }
-            await Shot("traveller-portrait", new(.38f, 1.61f, -.95f), 1.53f, 34);
-            await Shot("traveller-profile", new(-.79f, 1.63f, -.33f), 1.61f, 31);
-            await Shot("traveller-jacket", new(-.5f, 1.34f, -1.45f), 1.32f, 40);
-            await Shot("traveller-outfit", new(.74f, 1.14f, -2.1f), .92f, 49);
-            await Shot("traveller-face", new(0, 1.65f, -.88f), 1.645f, 26);
-            await Shot("traveller-chest", new(.17f, 1.32f, -1.32f), 1.25f, 32);
-            await Shot("traveller-sleeve", new(1.16f, 1.3f, .31f), 1.23f, 36);
-            await Shot("traveller-back", new(-.12f, 1.39f, 1.43f), 1.27f, 34);
+            await Shot("traveller-portrait", new(.38f, 1.69f, -.95f), 1.61f, 34);
+            await Shot("traveller-profile", new(-.79f, 1.71f, -.33f), 1.69f, 31);
+            await Shot("traveller-jacket", new(-.5f, 1.40f, -1.45f), 1.38f, 40);
+            await Shot("traveller-outfit", new(.74f, 1.18f, -2.22f), .96f, 49);
+            await Shot("traveller-face", new(0, 1.73f, -.88f), 1.725f, 26);
+            await Shot("traveller-chest", new(.17f, 1.38f, -1.32f), 1.31f, 32);
+            await Shot("traveller-sleeve", new(1.20f, 1.36f, .31f), 1.29f, 36);
+            await Shot("traveller-back", new(-.12f, 1.45f, 1.43f), 1.33f, 34);
             await Shot("traveller-trousers", new(-.85f, .71f, 1.58f), .56f, 37);
             _traveller.StartBlinkCheck();
             for (int i = 0; i < 9; i++)
-                await Shot($"traveller-lids-{i}", new(.015f, 1.68f, -.56f), 1.67f, 19);
+                await Shot($"traveller-lids-{i}", new(.015f, 1.76f, -.56f), 1.75f, 19);
 
             // Follow the rear pleats, hem and swinging sleeves through a start
             // and a stop. Restore the approach mark before the regular walk.
@@ -470,26 +479,34 @@ public partial class City
             "use own eyes when the lens cannot fit");
         verify(_traveller.VisiblePortrait() == null, "face and beard hidden in the eye view");
         await Settle(Streets.P(670, 148), "recovery");
-        verify(_outsideView && _followDistance > 3 && _camera.Position.Y > 2.2f,
-            "recover the high follow shot on leaving the wall");
+        verify(_outsideView && _followDistance is > 2.8f and < 2.95f && _camera.Position.Y > 2.2f,
+            "recover the close follow shot on leaving the wall");
         verify(ReferenceEquals(portrait, _traveller.VisiblePortrait()), "restore the same face after the cutaway");
 
-        await Settle(Streets.P(672.5f, 151.22f), "lane");
+        // Walker's right shoulder now runs parallel to the same wall, with
+        // room for the body and a full-length arm if the lens moves inward.
+        _yaw = 0;
+        await Settle(Streets.P(674, 145), "beside-wall");
+        verify(_showShoulder && _camera.Position.X + _lens.Radius < 674.5f && _camera.Position.Z > 147.4f,
+            "keep the follow view beside a wall without crossing it");
+        _yaw = Mathf.Pi / 2;
+        // Put the new, shorter arm at the same three pieces of trim.
+        await Settle(Streets.P(673.46f, 151.22f), "lane");
         verify(_camera.Position.X > 675.5f && Mathf.Abs(_camera.Position.Z - 151) < .18f,
             "pass through lane 03 between the divider panels");
-        await Settle(Streets.P(662.35f, 150), "exit");
+        await Settle(Streets.P(663.35f, 150), "exit");
         verify(Mathf.Abs(_camera.Position.X - 666) < .4f && _camera.Position.Y + _lens.Radius < 2.9f,
             "lens clears the exit sign");
         await Settle(Streets.P(658.5f, 150), "street");
         var arm = _camera.Position - Player;
         GD.Print($"KTM FOLLOW street arm {arm}");
-        verify(arm.Y > 2.95f && arm.X > 3.45f && arm.Z is < -.55f and > -.9f,
-            "higher right shoulder over the crossing");
+        verify(arm.Y is > 2.28f and < 2.45f && arm.X is > 2.55f and < 2.75f &&
+            arm.Z is < -.5f and > -.64f && Mathf.Abs(_camera.Fov - 64) < .1f, "close right shoulder over the crossing");
         verify(Mathf.Abs(_camera.GlobalBasis.Z.Z) < .005f, "street view parallel to movement");
 
         var room = GetNode<Node3D>("ShopRoom0");
         _yaw = room.Rotation.Y;
-        await Settle(room.ToGlobal(new(0, 0, -3.6f)), "shop");
+        await Settle(room.ToGlobal(new(0, 0, -2.65f)), "shop");
         var eye = room.ToLocal(_camera.Position);
         verify(Mathf.Abs(eye.Z) < .35f && eye.Y + _lens.Radius < 2.18f && eye.Y > 1.8f,
             "follow lens passes below the shop bell");
@@ -524,6 +541,7 @@ internal sealed partial class Traveller
     {
         using var data = _skin.Mesh.SurfaceGetArrays(0);
         var position = data[(int)Mesh.ArrayType.Vertex].AsVector3Array();
+        CheckProportions(data, position);
         var rest = data[(int)Mesh.ArrayType.TexUV2].AsVector2Array();
         if (position.Length == 0 || position.Length != rest.Length || _skin.GetActiveMaterial(0) != _canvas)
             throw new InvalidOperationException("Missing traveller cloth or rest coordinates");
@@ -547,7 +565,7 @@ internal sealed partial class Traveller
         var knee = Pose(limb.Knee).Origin;
         var world = _root.GlobalTransform * foot;
         var bend = (knee - Pose(limb.Hip).Origin).AngleTo(foot.Origin - knee);
-        return (limb.Loaded, world * Heel, world * Toe, Mathf.RadToDeg(bend));
+        return (limb.Loaded, world * Heel, world * ToeTip(limb), Mathf.RadToDeg(bend));
     }
 
     // Clearance of the higher shoe above the level arrivals floor, after IK.

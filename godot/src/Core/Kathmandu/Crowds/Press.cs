@@ -29,13 +29,13 @@ internal readonly record struct Gap(float Ahead, float Right, float Left, Passer
 /// what comes out is the wanted velocity, less what somebody stands in the way of.</summary>
 internal sealed partial class Press
 {
-    /// <summary>Anything narrower is no normal passage for the player, who is 54 cm wide: people start to turn their
+    /// <summary>Anything narrower is no normal passage for the player, who is 61 cm wide: people start to turn their
     /// shoulders below about 1.3 of their width between walls (Warren and Whang, 1987) and rather earlier between people
     /// (Hackney and others, 2015).</summary>
-    internal const float Passage = .6f;
+    internal const float Passage = .665f;
     /// <summary>What a body turned right round needs, and what the people on both sides try to make of a gap: enough to get
     /// through turned, not enough to walk through.</summary>
-    internal const float Thin = .325f, Wanted = .46f;
+    internal const float Thin = .355f, Wanted = .49f;
     private const float Most = 1.38f, Skin = .008f;
     // From this speed on the player runs.
     private const float Run = 3.1f;

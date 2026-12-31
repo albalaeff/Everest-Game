@@ -7,7 +7,7 @@ public partial class City
     // The view request survives a low ceiling or wall. The face and crowd clearance follow the
     // actual lens, not the C key, including while crossing between the two views.
     private bool _showShoulder, _tightPass, _viewReady, _sampleReady;
-    private float _viewTravel, _armYaw, _armPitch, _sprintFrame, _heightLag, _eyeBob;
+    private float _viewTravel, _armYaw, _armPitch, _sprintFrame, _heightLag, _eyeBob, _shoulderTuck;
     private Vector3 _tickStart, _tickEnd, _footSpeed, _visualFeet;
     private float _previousStep, _currentStep, _sway;
     private readonly PhysicsShapeQueryParameters3D _lensCast = new() { CollisionMask = 1 | 2 | 4 | 8 };
@@ -17,7 +17,7 @@ public partial class City
     private void ResetOnFootCamera()
     {
         _viewReady = _sampleReady = _showShoulder = _tightPass = false;
-        _cameraSwing = _followDistance = _heightLag = _sprintFrame = _sway = _eyeBob = 0;
+        _cameraSwing = _followDistance = _heightLag = _sprintFrame = _sway = _eyeBob = _shoulderTuck = 0;
         _footSpeed = Vector3.Zero;
     }
 
@@ -54,7 +54,7 @@ public partial class City
         float sway = !FlightActive && _feet.IsOnFloor() && !Loading ? Mathf.SmoothStep(.1f, 1.7f, speed) : 0;
         _sway = Mathf.Lerp(_sway, sway, 1 - Mathf.Exp(-15 * dt));
         float phase = Mathf.Lerp(_previousStep, _currentStep, fraction);
-        // At rest return to the nominal 1.63 m sightline, whatever the phase of the last step.
+        // At rest return to standing eye height, whatever the phase of the last step.
         _eyeBob = _sway * Mathf.Lerp(.008f, .012f, _sprintFrame) * Mathf.Sin(phase);
         // Dissipate a tread's rise over several draws without carrying the hips off the paving.
         float rise = _viewReady && free ? _visualFeet.Y - at.Y : 0;
@@ -81,11 +81,11 @@ public partial class City
         return Mathf.Max(0, safe);
     }
 
-    private (Vector3 Focus, Vector3 Offset, Vector3 Aim) FollowArm()
+    private (Vector3 Focus, Vector3 Offset, Vector3 Aim) FollowArm(float tuck = 0)
     {
-        // Sweep from shoulder height inside the walking capsule. Anchor to
-        // the feet so the camera never follows the head's stride or sway.
-        var focus = _visualFeet + Vector3.Up * (1.55f + _heightLag);
+        // Orbit just below the shoulder blades. Anchor to the feet so the
+        // camera never follows the head's stride or the jacket's sway.
+        var focus = _visualFeet + Vector3.Up * (1.39f + _heightLag);
         // Arc toward the loading side to see both the sill and the lifted
         // wheels. Hold this mark through the squat and the lift.
         float blend = Mathf.SmoothStep(0, 1, _cameraSwing);
@@ -94,12 +94,13 @@ public partial class City
         // Centre the follow camera through the opening, including on exit.
         float lane = (1 - Mathf.SmoothStep(2.9f, 4.9f, Mathf.Abs(_visualFeet.X - 675.5f))) *
             (1 - Mathf.SmoothStep(.55f, 1, Mathf.Abs(_visualFeet.Z - 151)));
-        // A little over 3 m above the street at the default pitch.
-        float reach = 3.9f + .19f * _sprintFrame;
-        float elevation = Mathf.Clamp(.37f - .68f * _armPitch, -.26f, 1.08f);
+        // Keep the route beside the shoulder as the arm extends at speed.
+        // At walking pace the standing silhouette fills about 47% of the height.
+        float reach = 2.82f + .42f * _sprintFrame;
+        float elevation = Mathf.Clamp(.325f - .68f * _armPitch, -.26f, 1.08f);
         var walk = reach * (axes.Z * Mathf.Cos(elevation) + Vector3.Up * Mathf.Sin(elevation));
         walk.Z = Mathf.Lerp(walk.Z, 151 - focus.Z, lane * Mathf.SmoothStep(.74f, .98f, Mathf.Abs(axes.Z.X)));
-        var shoulder = axes.X * ((.74f + .04f * _sprintFrame) * (1 - lane));
+        var shoulder = axes.X * ((.57f + .11f * _sprintFrame) * (1 - lane) * (1 - .8f * tuck));
         walk += shoulder;
         float rise = FollowHeight(focus + walk) - focus.Y;
         // When the player looks down under a low roof, let the aim drop
@@ -116,7 +117,7 @@ public partial class City
             offset = offset.Lerp(axes * new Vector3(-1.52f, .28f, -.21f), invite);
         }
         // Shorten the aim by the same proportion as the arm to avoid pitching up at a wall.
-        var aim = shoulder + Vector3.Up * (.32f - dip * .58f);
+        var aim = shoulder + Vector3.Up * (.08f - dip * .58f);
         return (focus, offset, aim * ((1 - blend) * (1 - invite)));
     }
 
@@ -148,7 +149,7 @@ public partial class City
             dt * (_outsideView ? .94f : 4));
         if (!_outsideView && _viewTravel == 0)
         {
-            _followDistance = 0;
+            _followDistance = _shoulderTuck = 0;
             _tightPass = false;
             SetOnFootView(eye, eyeFov, false);
             return;
@@ -157,6 +158,23 @@ public partial class City
         var (focus, offset, aim) = FollowArm();
         float length = offset.Length();
         float room = LensRoom(focus, offset, _lens);
+        // When only the outside shoulder catches an alley wall, slide the arm
+        // inward before shortening it. Test the blended arc too: trim and
+        // awning heights can differ between the two clear endpoints.
+        float tuck = 0;
+        if (room < length - .08f && !Loading && !AtDoor && !GreetingRudi)
+        {
+            var inner = FollowArm(1);
+            float gain = LensRoom(inner.Focus, inner.Offset, _lens) - room;
+            tuck = Mathf.SmoothStep(.08f, .55f, gain);
+        }
+        _shoulderTuck = Mathf.Lerp(_shoulderTuck, tuck, 1 - Mathf.Exp(-(tuck > _shoulderTuck ? 18 : 6) * dt));
+        if (_shoulderTuck > .001f)
+        {
+            (focus, offset, aim) = FollowArm(_shoulderTuck);
+            length = offset.Length();
+            room = LensRoom(focus, offset, _lens);
+        }
         // Anticipate the corner coming across the boom. Only this early warning may ease in.
         // The current sweep is always a hard upper bound, even on a very long frame.
         float target = room;
@@ -164,8 +182,11 @@ public partial class City
         if (!Loading && !AtDoor && !GreetingRudi && (_footSpeed.LengthSquared() > .25f || Mathf.Abs(turn) > .01f))
         {
             var ahead = (_footSpeed * .10f).LimitLength(.45f);
-            float future = LensRoom(focus, offset.Rotated(Vector3.Up, turn) + ahead, _lens);
-            target = Mathf.Min(room, future + .10f);
+            var forecast = offset.Rotated(Vector3.Up, turn) + ahead;
+            float future = LensRoom(focus, forecast, _lens);
+            // A forward step also makes an unobstructed forecast shorter.
+            // Only a real hit should counteract the sprint pullback.
+            if (future < forecast.Length() - .001f) target = Mathf.Min(room, future + .10f);
         }
         _followDistance = _followDistance == 0 ? room :
             Mathf.Min(room, Mathf.Lerp(_followDistance, target, 1 - Mathf.Exp(-(target < _followDistance ? 14 : 10) * dt)));
@@ -206,8 +227,10 @@ public partial class City
             var shift = view.Origin - pivot;
             view.Origin = pivot + shift.LimitLength(LensRoom(pivot, shift, _lens));
         }
-        bool external = view.Origin.DistanceSquaredTo(_visualFeet + Vector3.Up * 1.63f) > .50f * .50f && outside > .19f;
-        SetOnFootView(view, Mathf.Lerp(eyeFov, 71 + _sprintFrame * 1.2f, outside), external);
+        bool external = view.Origin.DistanceSquaredTo(_visualFeet + Vector3.Up * StandingEye) > .50f * .50f && outside > .19f;
+        float action = Mathf.Max(_cameraSwing, GreetingRudi ? _rudiInvite : 0);
+        float followFov = Mathf.Lerp(64 + 2 * _sprintFrame, 71, Mathf.SmoothStep(0, 1, action));
+        SetOnFootView(view, Mathf.Lerp(eyeFov, followFov, outside), external);
     }
 
     private void SetOnFootView(Transform3D view, float fov, bool external)

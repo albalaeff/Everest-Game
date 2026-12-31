@@ -88,8 +88,8 @@ internal sealed partial class Traveller
             if (gather <= 0) continue;
             // Raise the hands into the lower peripheral field. The free arm counterbalances
             // the sweep while the other one transitions into a load-bearing open palm.
-            var raised = new Vector3(sign * (.28f + .15f * swing), 1.34f + (leading ? .067f : -.043f) - .36f * Fold,
-                -.54f + (leading ? .12f : -.03f) * run);
+            var raised = new Vector3(sign * (.305f + .15f * swing), 1.40f + (leading ? .067f : -.043f) - .36f * Fold,
+                -.566f + (leading ? .12f : -.03f) * run);
             var hand = Pose(limb.Wrist);
             Reach(limb.Arm, limb.Elbow, limb.Wrist, hand.Origin.Lerp(raised, gather), new(sign * .78f, -.72f, .38f));
             var outwards = new Basis(Vector3.Forward, Vector3.Left * sign, Vector3.Up * sign);

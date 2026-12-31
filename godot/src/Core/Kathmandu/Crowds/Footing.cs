@@ -6,11 +6,11 @@ namespace Everest.Core.Kathmandu.Crowds;
 /// <summary>Keeps shoes where they were put down. An animation says where each shoe is while the body stands still in its
 /// own frame. This holds the one that carries weight to its place on the ground, however the body above moves, is pushed
 /// or turns, and once it is left too far behind lifts it and puts it down under the body again.</summary>
-internal sealed class Footing
+internal sealed class Footing(bool player = false)
 {
     /// <summary>Where the animation has a shoe: under the body, x to its left and y ahead, which way it points from there,
     /// and whether it stands.</summary>
-    internal readonly record struct Shoe(Vector2 Spot, float Toe, bool Down);
+    internal readonly record struct Shoe(Vector2 Spot, float Toe, bool Down, bool Guided = false);
 
     internal sealed class Foot
     {
@@ -67,16 +67,28 @@ internal sealed class Footing
         {
             var foot = Feet[i];
             var shoe = i == 0 ? left : right;
+            var last = foot.At;
+            float toe = foot.Way + foot.Turn;
             foot.Spot = hips + Body.Left(yaw) * shoe.Spot.X + Body.Ahead(yaw) * shoe.Spot.Y;
             foot.Way = yaw + shoe.Toe;
             Avoid(foot, foot.Spot + (walking ? default : velocity * .15f), hips, others, dt);
             if (!_begun) (foot.Shift, foot.Turn, foot.Lift, foot.Air, foot.Down, foot.Held, foot.Toe) = (default, 0, 0, -1, true, foot.Spot, foot.Way);
-            else if (walking) Stride(foot, shoe.Down, dt);
-            else if (!foot.Down && foot.Air < 0) Break(foot, velocity);
+            else if (walking) Stride(foot, shoe, dt, hips);
+            else if (!foot.Down && foot.Air < 0)
+            {
+                if (player)
+                {
+                    // An interrupted swing ends from the last actual pose,
+                    // not from the new stationary animation's ankle.
+                    foot.Shift = last - foot.Spot;
+                    foot.Turn = Body.Between(foot.Way, toe);
+                }
+                Break(foot, velocity);
+            }
             foot.Last = foot.Spot;
         }
         _begun = true;
-        if (!walking) Shuffle(dt, yaw, velocity);
+        if (!walking) Shuffle(dt, yaw, velocity, hips);
         else _settle = 0;
         float carried = !Feet[0].Down && Feet[1].Down ? -1 : Feet[0].Down && !Feet[1].Down ? 1 : 0;
         Weight += (carried - Weight) * (1 - MathF.Exp(-dt * 14));
@@ -112,14 +124,23 @@ internal sealed class Footing
     }
 
     // The walk itself says when a shoe stands. What it was off by goes while it is in the air.
-    private static void Stride(Foot foot, bool down, float dt)
+    private void Stride(Foot foot, in Shoe shoe, float dt, Vector2 hips)
     {
         foot.Air = -1;
         foot.Lift *= MathF.Exp(-dt * 18);
-        if (down)
+        if (shoe.Down)
         {
             if (!foot.Down) Land(foot, foot.At, foot.Way + foot.Turn);
-            Hold(foot);
+            Hold(foot, hips);
+            return;
+        }
+        // The player's open stride already starts at the last held print.
+        // Applying the clip's catch-up here would add its displacement twice.
+        if (shoe.Guided)
+        {
+            foot.Down = false;
+            foot.Off = foot.Shift = foot.OffSpeed = default;
+            foot.Turn = foot.OffToe = 0;
             return;
         }
         // From standing still on the ground, not at once with the speed of the swing it has missed the beginning of.
@@ -144,25 +165,29 @@ internal sealed class Footing
         foot.FromToe = foot.Way + foot.Turn / (1 - done);
     }
 
-    private static void Hold(Foot foot)
+    private void Hold(Foot foot, Vector2 hips)
     {
         foot.Shift = foot.Held - foot.Spot;
         foot.Turn = Body.Between(foot.Way, foot.Toe);
         float far = foot.Shift.Length();
         if (far <= Longest) return;
+        // A changing blend can ask for a very different mark while the
+        // planted ankle remains comfortably within the player's leg span.
+        if (player && Vector2.DistanceSquared(hips, foot.Held - Body.Ahead(foot.Toe) * .12f) < .5f * .5f) return;
         foot.Slid += far - Longest;
         foot.Shift *= Longest / far;
         foot.Held = foot.Spot + foot.Shift;
     }
 
     // On the spot, one shoe after the other follows the body.
-    private void Shuffle(float dt, float yaw, Vector2 velocity)
+    private void Shuffle(float dt, float yaw, Vector2 velocity, Vector2 hips)
     {
         float speed = velocity.Length();
         foreach (var foot in Feet)
         {
-            if (foot.Air < 0) { Hold(foot); continue; }
+            if (foot.Air < 0) { Hold(foot, hips); continue; }
             float takes = Math.Clamp(.36f - .2f * speed - .05f * MathF.Abs(_spin), .2f, .36f);
+            if (player) takes = MathF.Min(takes, .225f);
             foot.Air = MathF.Min(1, foot.Air + dt / takes);
             // It lands where the body is going to be, turned as it will be then.
             float later = takes * MathF.Max(.35f, 1 - foot.Air), t = foot.Air * foot.Air * (3 - 2 * foot.Air);
@@ -185,7 +210,8 @@ internal sealed class Footing
         float a = Off(Feet[0]), b = Off(Feet[1]);
         // Once everything is still, a shoe left askew is set right too.
         _settle = speed < .05f ? _settle + dt : 0;
-        float need = _settle > .45f ? .45f : 1;
+        // Accept a natural stagger at rest without a delayed cosmetic step.
+        float need = player ? 1 : _settle > .45f ? .45f : 1;
         if (MathF.Max(a, b) < need) return;
         // The one on the side one goes to leads, or the legs would cross.
         float side = Vector2.Dot(velocity, Body.Left(yaw));

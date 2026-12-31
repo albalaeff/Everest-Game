@@ -295,10 +295,12 @@ public partial class City
         float drop = place.Origin.Y - Vehicle.ToGlobal(at).Y;
         if (Mathf.Abs(drop) > .24f || place.Basis.Y.Y < Mathf.Cos(_feet.FloorMaxAngle)) return null;
         var space = GetWorld3D().DirectSpaceState;
-        using var shape = new CapsuleShape3D { Radius = .25f, Height = 1.6f };
+        // The player turns edge-on inside the open door. At the outside
+        // mark the standing capsule must be able to resume immediately.
+        using var shape = new CapsuleShape3D { Radius = at == Boarding.Within ? .25f : StandingRadius, Height = StandingHeight - .1f };
         using var query = new PhysicsShapeQueryParameters3D
         {
-            Shape = shape, CollisionMask = mask & ~2u, Transform = new(Basis.Identity, place.Origin + Vector3.Up * .98f)
+            Shape = shape, CollisionMask = mask & ~2u, Transform = new(Basis.Identity, place.Origin + Vector3.Up * (CentreHeight + .05f))
         };
         if (space.IntersectShape(query, 1).Count != 0) return null;
         using var across = PhysicsRayQueryParameters3D.Create(Vehicle.Position, place.Origin + Vector3.Up, mask & ~People);

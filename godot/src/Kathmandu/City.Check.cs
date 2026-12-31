@@ -172,7 +172,8 @@ public partial class City
                 var rail = room.ToLocal(panelContact.GlobalPosition);
                 Verify(shutter.CollisionLayer == 1 && Math.Abs(rail.Z - .221f) < .005f
                     && Math.Abs(panelBox.Size.Z - .057f) < .005f && panelBox.Size.Y > 2.45f
-                    && Math.Abs(capsule.Radius - .296f) < .002f, "closed panel and capsule match the fixture");
+                    && Math.Abs(capsule.Radius - StandingRadius) < .002f
+                    && Math.Abs(capsule.Height - StandingHeight) < .002f, "closed panel and capsule match the fixture");
                 var touchZ = rail.Z + panelBox.Size.Z * .5f + capsule.Radius;
                 float startZ = Along(), minClearance = float.PositiveInfinity;
                 bool hitPanel = false;

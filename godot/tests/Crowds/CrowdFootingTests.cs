@@ -96,6 +96,42 @@ public class CrowdFootingTests
     }
 
     [Fact]
+    public void GuidedSwingTakesOverAtThePrintAndBrakesFromTheLastAirbornePose()
+    {
+        var feet = new Footing(player: true);
+        feet.Step(Dt, default, 0, default, 0, Left, Right);
+        var leg = feet.Feet[0];
+        var print = leg.At;
+        var moving = Left with { Guided = true, Down = false };
+        feet.Step(Dt, new(0, .08f), 0, new(0, 2), 1, moving with { Spot = new(.1f, -.08f) }, Right);
+        Assert.False(leg.Down);
+        Assert.True(Vector2.Distance(print, leg.At) < .001f);
+        feet.Step(Dt, default, 0, default, 1, moving with { Spot = new(.1f, .26f) }, Right);
+        var at = leg.At;
+        Assert.InRange(at.Y, .259f, .261f);
+        feet.Step(Dt, default, 0, default, 0, Left, Right);
+        Assert.True(Vector2.Distance(at, leg.At) < .04f);
+        Assert.True(feet.Feet[1].Down);
+        for (int i = 0; i < 15; i++) feet.Step(Dt, default, 0, default, 0, Left, Right);
+        Assert.True(leg.Down);
+        Assert.True(Vector2.Distance(leg.At, print) < .001f);
+    }
+
+    [Fact]
+    public void AReachableSupportRemainsLockedAsTheOtherLegFinishes()
+    {
+        var feet = new Footing(player: true);
+        feet.Step(Dt, default, 0, default, 1, Left with { Spot = new(.1f, .39f) }, Right);
+        var leg = feet.Feet[0];
+        var at = leg.At;
+        feet.Step(Dt, default, 0, default, 1, Left, Right with { Down = false, Guided = true });
+        Assert.True(Vector2.Distance(leg.At, at) < .001f);
+        for (int i = 0; i < 36; i++) feet.Step(Dt, default, 0, default, 0, Left, Right);
+        Assert.Equal(0f, leg.Slid);
+        Assert.All(feet.Feet, foot => Assert.True(foot.Down));
+    }
+
+    [Fact]
     public void StartingWalkingTurningAndStoppingNeverDragsAShoe()
     {
         var w = new Watch();

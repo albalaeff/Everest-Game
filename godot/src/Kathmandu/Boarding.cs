@@ -66,7 +66,7 @@ internal sealed class Boarding
         // The camera is carried by the head. What lies between the two is as it was when this
         // began, and passes into what it will be once the feet or the wheel have the camera again.
         Place(act.Length);
-        var end = act.Entering ? car.GlobalTransform * Traveller.Seated(0, 0).Origin : outside * new Vector3(0, 1.63f, -.16f);
+        var end = act.Entering ? car.GlobalTransform * Traveller.Seated(0, 0).Origin : outside * new Vector3(0, City.StandingEye, -City.EyeForward);
         _eyeTo = Turned(act.Length).Inverse() * (end - body.Head);
         Place(0);
         _eyeFrom = Turned(0).Inverse() * (eye - body.Head);
