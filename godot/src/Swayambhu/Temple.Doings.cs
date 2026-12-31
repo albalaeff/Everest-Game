@@ -40,7 +40,7 @@ public partial class Temple
     internal float Zoom => 71 / _camera.Fov;
     internal float Blink => _blink;
     /// <summary>What the picture would show if it were taken now.</summary>
-    internal (string Id, int Stars)? Sees { get; private set; }
+    internal (string Id, int Stars, bool CanDevelop)? Sees { get; private set; }
 
     private void Say(string text, float seconds = 4.5f) => (Notice, Toast) = (text, seconds);
 
@@ -410,7 +410,11 @@ public partial class Temple
         if (_aiming < .5f) { Sees = null; return; }
         if ((_judged -= dt) > 0) return;
         _judged = .15f;
-        Sees = Judge() is [var best, ..] all ? all.Find(s => CanDevelop(s.Id, s.Stars)) is { Id: not null } fresh ? fresh : best : null;
+        var judged = Judge();
+        if (judged.Count == 0) { Sees = null; return; }
+        var fresh = judged.Find(s => CanDevelop(s.Id, s.Stars));
+        var best = judged[0];
+        Sees = fresh.Id is not null ? (fresh.Id, fresh.Stars, true) : (best.Id, best.Stars, false);
     }
 
     /// <summary>Where the notebook and its pictures are kept.</summary>

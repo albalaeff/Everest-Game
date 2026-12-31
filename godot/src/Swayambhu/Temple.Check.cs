@@ -275,6 +275,7 @@ public partial class Temple
         _album.Prints["harati"] = new(3, "harati.jpg", _day.Day, _day.Minute);
         _album.Save(Book);
         Remember();
+        if (!CanDevelop("harati", 3)) throw new InvalidOperationException("The legacy photo is not offered for repair.");
         Develop(image, [("harati", 2)]);
         if (File.Exists(missing) || Album.Load(Book).Prints["harati"].Stars != 3)
             throw new InvalidOperationException("Repair must not lower a legacy print's score.");
