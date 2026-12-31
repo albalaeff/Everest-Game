@@ -29,7 +29,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: '607624d3ab7859a21fcbbfdfa233fc027d4a2b0e'
+          ref: 'b51c4c2556b6f3003e4b1850931fa96456650c68'
           persist-credentials: false
 
       - uses: actions/setup-dotnet@v6
@@ -74,7 +74,7 @@ jobs:
               {
                   _hud.Visible=false;
                   var day=_valley.Day;
-                  day.Advance((float)(((day.LocalHour<10?10:34)-day.LocalHour)*300));
+                  day.Advance((float)(((day.LocalHour<9?9:33)-day.LocalHour)*300));
                   var view=GetViewport();
                   var lens=new Camera3D{Near=.12f,Far=_camera.Far,Fov=_camera.Fov};
                   AddChild(lens);
@@ -95,30 +95,30 @@ jobs:
                       for (int i=0;i<3;++i) await ToSignal(RenderingServer.Singleton,RenderingServer.SignalName.FramePostDraw);
                       using var image=view.GetTexture().GetImage();
                       if (image.SavePng(Path.Combine(_probe,"sight-"+id+".png"))!=Error.Ok) throw new IOException(id);
+                      foreach (var person in _life.Sights())
+                      {
+                          var where=Axes.Inverse()*(person.At-Point(0,0));
+                          if (Mathf.Abs(where.X)<16 && where.Z>5 && where.Z<35)
+                              GD.Print($"VISITOR {id} {where} {person.What} stuck={person.Stuck:F3}");
+                      }
                       GD.Print($"SIGHT {id} {lens.Position} {day.Rain} {StreetWeather.CoverAt(lens.Position)}");
                   }
                   var path=KnownWay("shechen");
-                  await Shot("court",Point(0,23),Point(0,0),.26f);
-                  await Shot("centre",Point(0,-14.52f),Point(0,-20),.52f);
-                  await Shot("lotus",Point(-4.6f,-14.98f),Point(-4.6f,-20),.50f);
-                  await Shot("altar",Point(0,-12.6f),Point(0,-20),.417f);
-                  await Shot("portrait",Point(4.6f,-14.98f),Point(4.6f,-20),.55f);
+                  GD.Print($"SIGHT scale={view.Scaling3DScale} antialias={view.Msaa3D}");
+                  await Shot("court",Point(0,23),Point(0,0),.255f);
+                  await Shot("wings",Point(-13,30),Point(-2,1),.215f);
+                  await Shot("hall",Point(0,-3.75f),Point(0,-20),.136f);
                   await Shot("angle",Point(5.9f,-13.85f),Point(-2,-18.2f),.255f);
-                  await Shot("mural",Point(-4.83f,-3.85f),Point(-4.83f,0),.22f);
-                  await Shot("hall",Point(0,-3),Point(0,-20),.15f);
-                  await Shot("steps",Point(0,11),Point(0,0),.35f);
-                  await Shot("garden",Point(0,53),Point(0,39),.31f);
-                  await Shot("left",Point(-3.72f,45.6f),Point(-3.72f,42.7f),.36f);
-                  await Shot("right",Point(3.72f,45.6f),Point(3.72f,42.7f),.36f);
+                  await Shot("lotus",Point(-4.6f,-14.86f),Point(-4.6f,-20),.5f);
+                  await Shot("portrait",Point(4.6f,-14.86f),Point(4.6f,-20),.51f);
+                  await Shot("crown",Point(1.52f,-13.8f),Point(0,-20),.56f);
+                  await Shot("altar",Point(0,-9),Point(0,-20),.227f);
+                  await Shot("aisle",Point(9.5f,-13.85f),Point(-2,-6),.14f);
+                  await Shot("garden",Point(0,53),Point(0,39),.315f);
+                  await Shot("relief",Point(3.72f,45.8f),Point(3.72f,42.7f),.32f);
                   await Shot("lane",path[^9],path[^8],.12f);
-                  await Shot("bend",path[11],path[12],.07f);
-                  await Shot("street",path[4],path[5],.04f);
-                  await Shot("return",Point(0,31),Point(0,39),.26f);
-                  day.Monsoon=true;
-                  day.Advance(14);
-                  await Shot("wet",Point(0,23),Point(0,0),.26f);
-                  await Shot("porch",Point(0,3),Point(0,0),.12f);
-                  await Shot("shelter",Point(0,-2),Point(0,5),.04f);
+                  await Shot("inside",Point(-6.8f,-9),Point(1.2f,0),.165f);
+                  await Shot("court-return",Point(0,31),Point(0,39),.245f);
                   lens.QueueFree();
               }
           }
@@ -131,18 +131,18 @@ jobs:
           dotnet build Everest.csproj -c Debug --nologo -warnaserror
 
       - name: Render independent views
-        timeout-minutes: 30
+        timeout-minutes: 43
         run: |
           $env:EVEREST_KTM_CHECK = (New-Item -ItemType Directory "$env:RUNNER_TEMP\sight").FullName
           $env:EVEREST_KTM_SHECHEN = '1'
           $log = Join-Path $env:RUNNER_TEMP sight.log
-          & $env:GODOT --path . --display-driver windows --rendering-method mobile --rendering-driver d3d12 --audio-driver Dummy --windowed --resolution 960x540 --fixed-fps 10 res://scenes/kathmandu.tscn -- --quality=medium 2>&1 | Tee-Object -FilePath $log
+          & $env:GODOT --path . --display-driver windows --rendering-method mobile --rendering-driver d3d12 --audio-driver Dummy --windowed --resolution 1920x1080 --fixed-fps 10 res://scenes/kathmandu.tscn -- --quality=high 2>&1 | Tee-Object -FilePath $log
           $lines = Get-Content $log
           if ($LASTEXITCODE -or $lines -cnotcontains 'DIAGNOSTIC VIEWS COMPLETE' -or ($lines -match '^((SHADER|SCRIPT) )?ERROR:')) { throw 'View diagnostic failed' }
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: sight
+          name: study
           path: ${{ runner.temp }}/sight/sight-*.png
           retention-days: 3
           if-no-files-found: warn
