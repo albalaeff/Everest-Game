@@ -102,7 +102,7 @@ internal sealed partial class Precinct
             for (int j=0;j<8;j++)
             {
                 float z = 50.88f+1.44f*j;
-                _m.Ball(W(s*2.84f,.61f,z), new(1.2f,.79f,1.41f),new Color(j%2==0?"587634":"476c33"),1,Finish.Leaves);
+                Hedge(s*2.84f,.61f,z,1.41f,j+s);
                 if (j%3 == 0) _m.Plant(W(s*4.5f,.46f,z), 4+j*.53f);
             }
         }
@@ -161,7 +161,7 @@ internal sealed partial class Precinct
             {
                 float z = 4.56f+i*.79f;
                 float x = side*15.73f;
-                _m.Ball(W(side*16.39f,Court+.52f,z),new(1.21f,.89f,1.1f),new Color(i%3==1?"33522c":"426132"),1,Finish.Leaves);
+                Hedge(side*16.39f,Court+.52f,z,1.1f,i+side);
                 for (int j=0;j<9;j++)
                 {
                     Vector3 Rail(float a) => W(x,Court+.29f+.65f*Sin(a),z-.395f*Cos(a));
@@ -175,13 +175,47 @@ internal sealed partial class Precinct
             _m.Wall(W(pole,Court+1.5f,2.1f),new(.57f,3,.57f),Yaw);
             _m.Drum(W(pole,Court+.55f,2.1f),.59f,1.1f,_white);
             _m.Ball(W(pole,Court+13.98f,2.1f),Vector3.One*.37f,StreetMesh.Gold);
-            for (int j=0;j<14;j++)
-            {
-                float x = pole-side*(.12f+j*.049f);
-                Box(x,Court+8.73f,2.1f+.048f*Sin(j*.89f),.051f,9.6f,.045f,j%3==0?_red:new("c64332"),Finish.Fabric);
-            }
+            Banner(pole,side);
             for (int j=0;j<6;j++) Planter(side*(8.2f+j*.89f),Court+Deck,4.67f,side+j);
         }
+    }
+
+    private readonly SphereMesh _sprig = new() { RadialSegments = 5, Rings = 2 };
+
+    private void Hedge(float x,float y,float z,float span,int seed)
+    {
+        var core = new Color(seed%3==1?"304828":"374f28");
+        _m.Ball(W(x,y,z),new(1.08f,.78f,span),core,1,Finish.Leaves);
+        // Small twig clusters break up the rim of the clipped hedge in
+        // silhouette without carrying individual leaves into the far view.
+        for (int i=0;i<32;i++)
+        {
+            float a = seed*5.1f+i*2.39996f, b = (i+.5f)/32;
+            float radius = Sqrt(1-b*b) * (.92f+.102f*Sin(7*a));
+            var tip = W(x+.535f*radius*Sin(a), y+.4f*b+.04f*Cos(4*a), z+span*.485f*radius*Cos(a));
+            var tint = core.Lerp(new("789440"),.34f+.27f*Sin(3*a)+.23f*b);
+            var turn = Axes * new Basis(Vector3.Up,a) * new Basis(Vector3.Right,.58f+b*.94f);
+            _m.Add(_sprig,tip,new(.247f,.263f,.176f),tint,turn,Finish.Leaves,2);
+            for (int j=-1;j<=1;j++)
+                _m.Add(_sprig,tip+turn.Y*.117f+turn.X*(.061f*j),new(.066f,.144f,.033f),
+                    tint,turn * new Basis(Vector3.Back,-.73f*j),Finish.Leaves,3);
+        }
+    }
+
+    private void Banner(float pole,int side)
+    {
+        var cloth = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/shechen_banner.gdshader") };
+        cloth.SetShaderParameter("fabric_scan",GD.Load<TextureLayered>("res://climbers/cloth/cloth.jpg"));
+        _root.AddChild(new MeshInstance3D
+        {
+            Name = side < 0 ? "WestBanner" : "EastBanner",
+            Mesh = new QuadMesh { Size = new(.72f,9.6f), SubdivideWidth = 23, SubdivideDepth = 95 },
+            Position = new(pole-side*.435f,Court+8.73f,2.1f),
+            Rotation = Vector3.Up * (side > 0 ? PI : 0),
+            MaterialOverride = cloth, ExtraCullMargin = .44f, VisibilityRangeEnd = 115
+        });
+        for (int j=0;j<13;j++)
+            _m.Drum(W(pole,Court+3.95f+j*.796f,2.1f),.183f,.028f,new("b89558"));
     }
 
     private readonly CylinderMesh _pot = new() { TopRadius = .183f, BottomRadius = .121f, Height = .31f, RadialSegments = 28, Rings = 1 };

@@ -52,7 +52,7 @@ internal sealed partial class Valley
         // A continuous flagstone lane even where the houses give way to the garden wall.
         for (int z = -652; z <= -492; z += LaneTexel)
             for (int x = 448; x <= 628; x += LaneTexel)
-                if (Shechen.Site.OnWay(P(x + 1, z + 1), 2.3f))
+                if (Shechen.Site.OnWay(P(x + 1, z + 1), z > -602 ? 6.5f : 2.3f))
                 {
                     int i = ((z + LaneHalfDepth) / LaneTexel * width + (x + LaneHalfWidth) / LaneTexel) * 2;
                     (paint[i], paint[i + 1]) = (255, 128);

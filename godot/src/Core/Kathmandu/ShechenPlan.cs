@@ -43,6 +43,17 @@ internal static class ShechenPlan
         return t * t * (3 - 2 * t);
     }
 
+    // The fixtures have open slots at x = ±14.9. Water films persist,
+    // but a freely draining edge cannot hold the same pool as the court.
+    internal static float Retention(Vector2 p)
+    {
+        var q = Local(p);
+        float dx = MathF.Abs(MathF.Abs(q.X) - 14.9f);
+        float dz = MathF.Max(0, MathF.Abs(q.Y - 20) - 14.5f);
+        float t = Math.Clamp((MathF.Sqrt(dx*dx + dz*dz) - .16f) / 1.24f, 0, 1);
+        return t * t * (3 - 2 * t);
+    }
+
     // Used for feet in the open court, whose paving is above the street mesh.
     internal static float WalkLevel(Vector2 p)
     {

@@ -24,6 +24,19 @@ public class ShechenPlanTests
     }
 
     [Fact]
+    public void Channels_drain_both_edges_but_leave_the_wet_court_and_street_alone()
+    {
+        foreach (int s in new[] { -1, 1 })
+        {
+            Assert.Equal(0f, Retention(At(s*14.9f, 20)));
+            Assert.InRange(Retention(At(s*14.12f, 20)), .499f, .501f);
+            Assert.Equal(1f, Retention(At(s*14.9f, 36)));
+        }
+        Assert.Equal(1f, Retention(At(0,20)));
+        Assert.Equal(1f, Retention(Vector2.Zero));
+    }
+
+    [Fact]
     public void Doors_stairs_and_restricted_areas_share_one_rotated_plan()
     {
         foreach (var z in new float[] { -20, 0, Porch, Foot, 30, 39, 55 })

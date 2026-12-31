@@ -180,17 +180,17 @@ internal sealed class Exterior : ExteriorCraft
             // Back the hem with three stepped strips for the shoulder camera.
             for (int j = 0; j < 3; j++)
             {
-                float low = 2.835f + .475f * j * j / 9;
+                float low = 3.076f + .278f * j * j / 9;
                 Solid(new(s * (.45f + j * .48f), (3.78f + low) * .5f, .917f),
                     new(.48f, 3.78f - low, .185f));
             }
-            for (int j = 0; j < 28; j++)
+            for (int j = 0; j < 112; j++)
             {
-                float f = (j + .5f) / 28, z = .917f + .041f * Sin(j * 1.4f), x = s * (.21f + f * 1.44f);
-                float h = .906f - .475f * f * f;
-                Box(new(x, 3.78f - h * .5f, z), new(.053f, h, .103f), new("823145"));
-                Box(new(x, 3.78f - h, z), new(.053f, .077f, .11f), Cream);
-                Box(new(x, 3.95f - h, z), new(.053f, .164f, .11f), Sun);
+                float f = (j + .5f) / 112, z = .917f + .041f * Sin(j * .35f), x = s * (.21f + f * 1.44f);
+                float h = .665f - .278f * f * f;
+                Box(new(x, 3.78f - h * .5f, z), new(.0136f, h, .057f), new("823145"));
+                Box(new(x, 3.78f - h, z), new(.0136f, .077f, .061f), Cream);
+                Box(new(x, 3.95f - h, z), new(.0136f, .164f, .061f), Sun);
             }
         }
         Box(new(0, 3.827f, .773f), new(6.96f, .45f, .49f), Ink);

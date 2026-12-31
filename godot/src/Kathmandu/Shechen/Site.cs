@@ -14,6 +14,7 @@ internal static class Site
     private static Flat Relative(Vector3 p) => new(p.X - Streets.Stupa.X, p.Z - Streets.Stupa.Z);
     internal static bool Protected(Vector3 p) => p.Z < -660 && ShechenPlan.Protected(Relative(p));
     internal static float Inside(Vector3 p) => p.Z < -660 ? Enclosure(Relative(p)) : 0;
+    internal static float PoolScale(Vector3 p) => p.Z < -655 ? Retention(Relative(p)) : 1;
     internal static float Raised(Vector3 p) => p.Z < -628 ? WalkLevel(Relative(p)) : 0;
     internal static float HalfWidth(int i) => i switch { < 5 => 2.15f, < 9 => 2.7f, < 15 => 1.9f, _ => 1.45f };
 

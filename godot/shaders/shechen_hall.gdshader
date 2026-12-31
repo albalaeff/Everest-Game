@@ -6,8 +6,11 @@ uniform sampler2D grain : repeat_enable, filter_linear_mipmap_anisotropic;
 varying flat float skin;
 varying vec3 metres;
 varying vec3 axis;
+varying float level;
+uniform float base_height;
 
 void vertex() {
+    level = (MODEL_MATRIX*vec4(VERTEX,1.)).y-base_height;
     skin = round(COLOR.a * 15.);
     // Keep the pigment pattern upright after the building's site rotation.
     metres = VERTEX * vec3(length(MODEL_MATRIX[0].xyz), length(MODEL_MATRIX[1].xyz), length(MODEL_MATRIX[2].xyz));
@@ -61,7 +64,14 @@ void fragment() {
         height = coat * (.00028 * wood + .0006 * grain_line);
     }
     NORMAL = interior_normal(NORMAL, VERTEX, plane, slope, height);
-    ALBEDO = pigment;
+    // Small undercuts along panel edges, floor bounce along the feet
+    // of the posts, and less reflected light above the clerestory.
+    float under = .65+.35*smoothstep(.0,.54,level);
+    float ceiling = 1.-.23*smoothstep(4.05,4.88,level)+.12*smoothstep(5.6,6.4,level);
+    float facing = (INV_VIEW_MATRIX*vec4(NORMAL,0.)).y;
+    float contact = under*ceiling*(.76+.24*smoothstep(-1.,.23,facing));
+    AO = contact;
+    ALBEDO = pigment * (.74+.26*contact);
     ROUGHNESS = rough;
     METALLIC = metal;
 }

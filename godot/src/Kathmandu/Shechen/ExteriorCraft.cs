@@ -98,6 +98,10 @@ internal abstract class ExteriorCraft
 
     protected void Finish()
     {
+        var lime = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/shechen_lime.gdshader") };
+        lime.SetShaderParameter("plaster", GD.Load<Texture2D>("res://textures/kt_plaster.jpg"));
+        lime.SetShaderParameter("grain", _grain);
+        lime.SetShaderParameter("base_height", _root.GlobalPosition.Y);
         var paint = new Dictionary<Skin, StandardMaterial3D>();
         foreach (var ((shape, skin, reach), pieces) in _batches)
         {
@@ -117,14 +121,6 @@ internal abstract class ExteriorCraft
                     mat.NormalTexture = _repousse;
                     mat.Uv1Scale = new(7, 2, 1);
                 }
-                if (skin == Skin.Lime)
-                {
-                    mat.NormalEnabled = true;
-                    mat.NormalTexture = _grain;
-                    mat.NormalScale = .044f;
-                    mat.Uv1Triplanar = true;
-                    mat.Uv1Scale = Vector3.One * .52f;
-                }
                 if (skin == Skin.Glass)
                 {
                     mat.Transparency = BaseMaterial3D.TransparencyEnum.Alpha;
@@ -138,7 +134,7 @@ internal abstract class ExteriorCraft
                 mesh.SetInstanceTransform(i, pieces[i].Pose);
                 mesh.SetInstanceColor(i, pieces[i].Dye);
             }
-            _root.AddChild(new MultiMeshInstance3D { Multimesh = mesh, MaterialOverride = mat, VisibilityRangeEnd = reach,
+            _root.AddChild(new MultiMeshInstance3D { Multimesh = mesh, MaterialOverride = skin == Skin.Lime ? lime : mat, VisibilityRangeEnd = reach,
                 CastShadow = skin == Skin.Glass || reach <= 28 ? GeometryInstance3D.ShadowCastingSetting.Off :
                     GeometryInstance3D.ShadowCastingSetting.On });
         }

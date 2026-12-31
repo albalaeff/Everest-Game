@@ -5,6 +5,8 @@ namespace Everest.Kathmandu.Shechen;
 
 internal sealed partial class Hall
 {
+    private readonly Texture2D _plaster;
+
     private void Paintings()
     {
         // South B is on the door side. The other surviving references do not
@@ -22,7 +24,8 @@ internal sealed partial class Hall
                 Transform = new(frame, at + frame.Z * .02f), Mesh = new QuadMesh { Size = size },
                 MaterialOverride = new StandardMaterial3D
                 {
-                    AlbedoTexture = map, Roughness = .82f, Uv1Scale = new(span, 1, 1),
+                    AlbedoTexture = map, Roughness = .82f,
+                    NormalEnabled = true, NormalTexture = _plaster, NormalScale = .055f, Uv1Scale = new(span, 1, 1),
                     Uv1Offset = new(u, 0, 0)
                 },
                 CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, VisibilityRangeEnd = 43

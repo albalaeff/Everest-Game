@@ -96,7 +96,7 @@ internal sealed partial class StreetWeather
     internal static float WaterAt(Vector3 at)
     {
         if (_active is not { } active || active._water < .035f || CoverAt(at) > 0) return 0;
-        return active._pools.Coverage(at.X, at.Z, active._water);
+        return active._pools.Coverage(at.X, at.Z, active._water) * Shechen.Site.PoolScale(at);
     }
 
     internal void Splash(Vector3 at, float power) => _impacts.Foot(at, power, OnHood(at) ? _car : null);

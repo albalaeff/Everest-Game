@@ -24,6 +24,7 @@ internal sealed partial class Hall
     internal Hall(Node3D root, Texture2D grain)
     {
         _root = root;
+        _plaster = grain;
         _root.AddChild(_solid);
         Beams();
         Seats();
@@ -78,6 +79,7 @@ internal sealed partial class Hall
     {
         var paint = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/shechen_hall.gdshader") };
         paint.SetShaderParameter("grain", grain);
+        paint.SetShaderParameter("base_height",_root.GlobalPosition.Y);
         paint.SetShaderParameter("fabric_scan", GD.Load<TextureLayered>("res://climbers/cloth/cloth.jpg"));
         foreach (var (mesh, parts) in _pieces)
         {

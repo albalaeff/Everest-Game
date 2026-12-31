@@ -50,6 +50,14 @@ internal sealed partial class Valley
                     float depth = 6.3f + ((i * 7 + n + side) % 4) * .61f;
                     var centre = front - face * (depth / 2);
                     var lot = new Lot(centre.X, centre.Z, w / 2, depth / 2, yaw, _block);
+                    // A house can turn its back into traffic even when the front
+                    // stands well clear. Reserve both kerbs and the whole footprint.
+                    if (Streets.Roads.Exists(road =>
+                    {
+                        var c = (road.A+road.B)/2;
+                        return Lots.Gap(lot,new(c.X,c.Z,road.Width/2+2.5f,road.Length/2+2.5f,
+                            Mathf.Atan2(road.Dir.X,road.Dir.Z),0)) < .02f;
+                    })) continue;
                     if (rows.Exists(other => Lots.Gap(lot,other) < .03f) ||
                         _trees.Exists(p => Lots.Outside(lot, p.X, p.Z) < .75f)) continue;
                     bool clear = true;
@@ -138,11 +146,19 @@ internal sealed partial class Valley
             if (i is 4 or 5 or 8 or 12)
             {
                 float yaw = Mathf.Atan2(-d.X,-d.Z);
-                var board = first + d * .132f + Y(2.94f);
-                _m.Box(board,new(2.63f,.525f,.079f),new("8d2825"),yaw);
-                _m.Sign(board - d*.044f,yaw,"Shechen Monastery",.173f,new("f9efda"),29);
-                _m.Box(board + Y(.256f),new(2.66f,.028f,.105f),new("e3b97c"),yaw);
-                _m.Box(board - Y(.256f),new(2.66f,.028f,.105f),new("e3b97c"),yaw);
+                // Project towards the lane, clear of nearby balconies. The
+                // bracket meets the back of the board, leaving its face clear.
+                var board = first - d*.159f - side*.94f + Y(3.94f);
+                _m.Wall(board,new(2.27f,.51f,.11f),yaw);
+                _m.Box(board,new(2.25f,.5f,.077f),new("86241d"),yaw);
+                _m.Sign(board-d*.045f,yaw,"Shechen Monastery",.157f,new("f9efda"),29);
+                foreach (int s in new[] {-1,1})
+                {
+                    _m.Box(board+Y(s*.241f),new(2.27f,.026f,.098f),new("e3b97c"),yaw);
+                    _m.Box(board+Y(s*.155f)+d*.085f,new(2.2f,.048f,.1f),Iron,yaw);
+                    foreach (int edge in new[] {-1,1})
+                        _m.Ball(board+side*(edge*1.043f)+Y(s*.155f)-d*.039f,Vector3.One*.034f,Iron,2);
+                }
             }
         }
     }

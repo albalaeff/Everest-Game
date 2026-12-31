@@ -57,6 +57,36 @@ internal sealed partial class Gate : ExteriorCraft
         for (int i = 0; i < 3; i++)
             Cornice(0, 4.627f + i * .289f, 4.931f + .116f * i, 11.63f + i * .18f, 57 + i * 2);
         Box(new(0, 5.186f, 4.41f), new(11.95f, .137f, 1.8f), Ox);
+        // Frame the other side of the cut through the residence as well.
+        // A thin return hides the joint between the two plaster colours.
+        foreach (int s in new[] {-1,1})
+        {
+            float x = s*2.16f;
+            Box(new(x,2.025f,-3.545f),new(.775f,4.05f,.135f),Ox);
+            Box(new(x,.345f,-3.618f),new(.736f,.69f,.092f),Beam);
+            Box(new(x,2.187f,-3.627f),new(.591f,2.88f,.101f),Red);
+            foreach (float y in new[] {.69f,.758f,3.568f,3.632f})
+                Box(new(x,y,-3.689f),new(.681f,.047f,.046f),y<.72f||y>3.6f?Sun:Jade);
+            for (int j=0;j<3;j++)
+            {
+                float z = -3.36f+j*3.36f;
+                Box(new(1.806f*s,2,z),new(.061f,3.92f,.202f),Ox);
+                Box(new(1.774f*s,2,z),new(.013f,3.92f,.052f),Sun,Skin.Incised);
+                Box(new(1.704f*s,3.684f,z),new(.219f,.42f,.287f),Jade);
+                Box(new(1.596f*s,3.811f,z),new(.344f,.159f,.327f),Red);
+            }
+            Box(new(1.814f*s,.392f,0),new(.054f,.056f,6.96f),Ox);
+            Box(new(1.814f*s,3.502f,0),new(.057f,.119f,6.96f),Beam);
+        }
+        for (int j=-1;j<=1;j++)
+        {
+            Box(new(0,3.928f,j*3.36f),new(3.62f,.16f,.28f),Beam);
+            Box(new(0,3.844f,j*3.36f),new(3.37f,.028f,.125f),Ox);
+        }
+        Box(new(0,4.046f,-3.6f),new(5.2f,.43f,.243f),Ox);
+        Box(new(0,4.101f,-3.737f),new(5.48f,.183f,.238f),Jade);
+        Box(new(0,4.235f,-3.69f),new(5.74f,.107f,.53f),Beam);
+        Box(new(0,4.016f,-3.87f),new(5.52f,.034f,.124f),Sun,Skin.Incised);
         // Painted and gilt fillets continue along the underside of the eaves.
         for (int i = 0; i < 5; i++)
             Box(new(0, 4.236f, 3.648f + i * .126f), new(11.37f, .035f, .109f),

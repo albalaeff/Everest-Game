@@ -146,23 +146,28 @@ public partial class City
         for (int lane = 0; lane < 4; lane++)
             for (float r = BoudhaPlan.KoraOut; r < BoudhaPlan.LaneEnd; r += step)
                 foreach (float aside in new[] { -1.2f, 0, 1.2f }) lines.Add(($"in lane {lane}", new Vector3(aside, 0, r).Rotated(Vector3.Up, lane * PI / 2)));
-        var shechen = KnownWay("shechen");
-        for (int i = 1; i < shechen.Length; i++)
+        void ClearWalk(Vector3[] path)
         {
-            var from = shechen[i-1];
-            var to = shechen[i];
-            for (float t = 0; t < from.DistanceTo(to); t += step)
-                lines.Add(("on the walk to Shechen", from.MoveToward(to,t) - Stupa));
+            for (int i = 1; i < path.Length; i++)
+            {
+                var from = path[i-1];
+                var to = path[i];
+                for (float t = 0; t < from.DistanceTo(to); t += step)
+                    lines.Add(("on the walk to Shechen", from.MoveToward(to,t) - Stupa));
+            }
         }
+        ClearWalk(KnownWay("shechen"));
+        ClearWalk([Shechen.Site.Point(0,-13.8f), Shechen.Site.Point(9.5f,-13.85f), Shechen.Site.Point(9.5f,-3),
+            Shechen.Site.Point(0,-2), Shechen.Site.Point(-4.83f,-3.85f)]);
         using var shape = new CapsuleShape3D { Radius = .25f, Height = 1.6f };
+        using var wide = new CapsuleShape3D { Radius = .34f, Height = 1.90f };
         using var query = new PhysicsShapeQueryParameters3D { Shape = shape, CollisionMask = 1 | 4 };
         var found = new Dictionary<(string, string), (int Count, Vector3 First)>();
         foreach (var (line, p) in lines)
         {
             var at = Stupa + p;
             bool compound = line == "on the walk to Shechen";
-            shape.Radius = compound ? .32f : .25f;
-            shape.Height = compound ? 1.76f : 1.6f;
+            if (compound && query.Shape != wide) query.Shape = wide;
             query.Transform = new(Basis.Identity, at with { Y = _valley.Grade.WalkHeight(at) + 1.05f });
             foreach (var hit in GetWorld3D().DirectSpaceState.IntersectShape(query, 4))
             {
