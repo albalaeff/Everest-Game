@@ -4,8 +4,8 @@ namespace Everest.Core.Kathmandu;
 /// Photographic constraints and the dimensions inferred between them are in docs/guru-lhakhang.md.</summary>
 internal static class GuruPlan
 {
-    internal const float Half = 8.2f, Divider = 4.24f, Front = 2.04f, Rear = 6.1f;
-    internal const float Porch = .34f, Balcony = 5.38f, Roof = 10.42f, Cap = 11.36f;
+    internal const float HalfWidth = 8.2f, Divider = 4.24f, Front = 2.04f, Rear = 6.1f;
+    internal const float Porch = .34f, Balcony = 5.38f, RoofY = 10.42f, Cap = 11.36f;
     internal const float Left = 5.22f, Right = 7.06f, Spine = 6.14f, Width = 1.72f;
     internal enum Direction { In, Across, Out }
 

@@ -21,11 +21,11 @@ public class GuruPlanTests
             floor = f.Top;
             if (i == 2) Assert.Equal(GuruPlan.Balcony, floor, 4);
         }
-        Assert.Equal(GuruPlan.Roof, floor, 4);
+        Assert.Equal(GuruPlan.RoofY, floor, 4);
         Assert.InRange(BoudhaPlan.Deep - GuruPlan.Rear - .22f, 1.4f, 1.8f);
         Assert.InRange(GuruPlan.Front - .24f, 1.6f, 2f);
         Assert.InRange(GuruPlan.Cap + .125f - floor, .95f, 1.16f);
-        Assert.Equal(GuruPlan.Roof - GuruPlan.Balcony, GuruPlan.Balcony - GuruPlan.Porch, 4);
+        Assert.Equal(GuruPlan.RoofY - GuruPlan.Balcony, GuruPlan.Balcony - GuruPlan.Porch, 4);
     }
 
     [Fact]
@@ -34,7 +34,7 @@ public class GuruPlanTests
         var flight = GuruPlan.Flights[0];
         var back = GuruPlan.Flights[2];
         Assert.True(flight.X - flight.Width / 2 >= GuruPlan.Divider);
-        Assert.True(back.X + back.Width / 2 <= GuruPlan.Half - .16f);
+        Assert.True(back.X + back.Width / 2 <= GuruPlan.HalfWidth - .16f);
         Assert.InRange(back.X - flight.X - flight.Width, .07f, .18f);
         Assert.Equal(GuruPlan.Rear, GuruPlan.Front + flight.Going * flight.Count, 4);
         Assert.Equal(GuruPlan.Rear, -back.Z, 4);

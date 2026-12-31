@@ -32,25 +32,27 @@ internal sealed partial class Precinct
             Cornice(x, 4.22f, .055f, 2.83f, .31f);
         }
         Wall(new(0, Balcony - .46f, -.05f), new(10.76f, .56f, .52f), Oxblood);
-        Wall(new(0, Roof - .43f, -.05f), new(7.36f, .46f, .5f), Oxblood);
+        Wall(new(0, RoofY - .43f, -.05f), new(7.36f, .46f, .5f), Oxblood);
         // The balcony parapet is solid. Only its seven circular medallions project.
         Wall(new(0, Balcony + .49f, -.11f), new(8.4f, .98f, .28f), "7f3335");
         _j.Box(new(0, Balcony + 1, -.11f), new(8.58f, .09f, .40f), Umber, Timber);
         Cornice(0, Balcony - .48f, .12f, 10.96f, .62f);
-        Cornice(0, Roof - .28f, .12f, 16.54f, .56f);
+        Cornice(0, RoofY - .28f, .12f, 16.54f, .56f);
         for (int i = -3; i <= 3; i++) Jewel(new(i * 1.15f, Balcony + .49f, .073f), .40f, i);
         foreach (float h in new[] { Balcony + .10f, Balcony + .90f })
             _j.Box(new(0, h, .049f), new(8.46f, .052f, .047f), Leaf, Gold);
         // Downward-facing painted soffits are visible from both balconies.
-        foreach (float y in new[] { Balcony, Roof })
+        foreach (float y in new[] { Balcony, RoofY })
         {
-            float width = y == Roof ? 8.3f : 10.8f;
+            float width = y == RoofY ? 8.3f : 10.8f;
             _j.Box(new(0, y - .28f, .34f), new(width, .12f, .92f), Indigo);
             _j.Box(new(0, y - .22f, .78f), new(width + .1f, .24f, .15f), Leaf, Gold);
             for (int i = -10; i <= 10; i++)
                 _j.Box(new(width * i / 22, y - .225f, .87f), new(width / 24, .19f, .038f), "d79138", Gold);
         }
         _j.Mount(_guru, "Facade", 165);
+        EntranceBell();
+        _j.Mount(_guru, "EntranceBell", 160);
         StairPaint();
         _j.Mount(_guru, "Landing", 27);
     }
@@ -134,10 +136,49 @@ internal sealed partial class Precinct
         }
     }
 
+    private void EntranceBell()
+    {
+        // In front of the right arcade, within the setback from the kora.
+        const float x = 5.02f, z = 1.27f;
+        foreach (int s in new[] { -1, 1 })
+        {
+            var p = new Vector3(x + 1.04f * s, 0, z);
+            _j.Box(p + Vector3.Up * 1.58f, new(.19f, 3.16f, .28f), Leaf, Gold);
+            Hit(p + Vector3.Up * 1.58f, new(.24f, 3.16f, .32f));
+            _j.Box(p + Vector3.Up * .17f, new(.37f, .34f, .43f), Slate, Stone);
+            Jewel(p + new Vector3(0, 3.13f, .148f), .27f, 1);
+        }
+        Vector3 Arch(int i) => new(x + 1.04f * Cos(i * PI / 20), 3.12f + .50f * Sin(i * PI / 20), z);
+        for (int i = 0; i < 20; i++)
+        {
+            _j.Rod(Arch(i), Arch(i + 1), .26f, Leaf, Gold);
+            _j.Rod(Arch(i) + Vector3.Up * .15f, Arch(i + 1) + Vector3.Up * .15f, .062f, "ca872b", Gold);
+        }
+        Hit(new(x, 3.35f, z), new(2.08f, .39f, .30f));
+        _j.Turned(new(x, 3.27f, z), .11f, .71f, "79533b", Gold);
+        _j.Turned(new(x, 2.84f, z), .77f, .41f, "a78057", Gold);
+        _j.Turned(new(x, 2.28f, z), 1.19f, .77f, "a78057", Gold, true, new Basis(Vector3.Right, PI));
+        _j.Turned(new(x, 1.90f, z), 1.26f, .09f, "85633c", Gold);
+        _j.Oval(new(x, 1.814f, z), new(.12f, .27f, .12f), Umber, Steel);
+        foreach (float y in new[] { 2.71f, 2.93f, 3f }) _j.Turned(new(x, y, z), .81f, .026f, "cba568", Gold);
+        Hit(new(x, 2.45f, z), new(1.16f, 1.27f, 1.16f));
+    }
+
     private void StairPaint()
     {
         // Painted dado under the metal rail. A restrained radial layout stands in
         // for the narrative scenes of the Wheel of Life, without invented lettering.
+        var painting = new StandardMaterial3D
+        {
+            AlbedoTexture = GuruLanding.Painting(), Roughness = .9f,
+            TextureFilter = BaseMaterial3D.TextureFilterEnum.LinearWithMipmapsAnisotropic
+        };
+        _guru.AddChild(new MeshInstance3D
+        {
+            Name = "ElephantPainting", Position = new(4.346f, Balcony + 3.84f, -6.40f),
+            Rotation = Vector3.Up * (PI / 2), VisibilityRangeEnd = 23,
+            Mesh = new QuadMesh { Size = new(2.30f, 1.4375f), Material = painting }
+        });
         foreach (float y in new[] { Porch, Balcony })
         {
             for (int k = 0; k < 2; k++)

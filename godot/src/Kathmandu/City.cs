@@ -31,7 +31,7 @@ public partial class City : Node3D
         {
             var p = _valley.Boudhanath.InGuru(Player);
             return Shrine.Precinct.InHouse(p) && p.Z < -2.1f &&
-                (p.Y < GuruPlan.Roof - .1f || p.X > GuruPlan.Divider || p.Z < -4.7f);
+                (p.Y < GuruPlan.RoofY - .1f || p.X > GuruPlan.Divider || p.Z < -4.7f);
         }
     }
     internal bool Driving => Vehicle.Driving;

@@ -14,7 +14,7 @@ internal sealed partial class Precinct
     private readonly Node3D _guru = new() { Name = "GuruLhakhang" };
     private readonly Node3D _hall = new() { Name = "Hall", Position = Vector3.Up * Porch };
     private readonly Node3D _chapel = new() { Name = "UpperRoom", Position = Vector3.Up * Balcony };
-    private readonly Node3D _terrace = new() { Name = "LampCourt", Position = Vector3.Up * Roof };
+    private readonly Node3D _terrace = new() { Name = "LampCourt", Position = Vector3.Up * RoofY };
     private readonly StaticBody3D _slopes = new() { Name = "Flights", CollisionLayer = 4, CollisionMask = 0 };
     internal StaticBody3D Treads { get; } = new() { Name = "Treads", CollisionLayer = 2, CollisionMask = 0 };
     private readonly StaticBody3D _walls = new() { Name = "Joinery" };
@@ -23,7 +23,7 @@ internal sealed partial class Precinct
     private readonly GuruJoinery _j = new();
 
     internal Vector3 InGuru(Vector3 world) => _toHouse * world;
-    internal static bool InHouse(Vector3 p) => Abs(p.X) < Half && p.Z is >= -7.8f and <= .72f && p.Y < 14;
+    internal static bool InHouse(Vector3 p) => Abs(p.X) < HalfWidth && p.Z is >= -7.8f and <= .72f && p.Y < 14;
 
     private void Guru(Transform3D frame)
     {
@@ -32,12 +32,22 @@ internal sealed partial class Precinct
         _toHouse = new Transform3D(frame.Basis, Centre + frame.Origin).AffineInverse();
         foreach (var node in new Node3D[] { _hall, _chapel, _terrace, _walls, Treads, _slopes }) _guru.AddChild(node);
         // The shell and the two landings are real slabs. Never span the stair opening.
-        Slab(-Half, Half, -7.8f, 0, Porch, "b06d4b", .38f);
-        Slab(-Half, Divider, -7.8f, 0, Balcony, "bf7856");
-        Slab(Divider, Half, -Front, 0, Balcony, Sand);
-        Slab(-Half, Divider, -7.8f, 0, Roof, Slate);
-        Slab(Divider, Half, -Front, 0, Roof, Slate);
-        Wall(new(0, 5.31f, -7.69f), new(16.4f, 10.22f, .22f), "e5cba8");
+        Slab(-HalfWidth, HalfWidth, -7.8f, 0, Porch, "b06d4b", .38f);
+        Slab(-HalfWidth, Divider, -7.8f, 0, Balcony, "bf7856");
+        Slab(Divider, HalfWidth, -Front, 0, Balcony, Sand);
+        Slab(-HalfWidth, Divider, -7.8f, 0, RoofY, Slate);
+        Slab(Divider, HalfWidth, -Front, 0, RoofY, Slate);
+        Wall(new(-.90f, 5.31f, -7.69f), new(14.6f, 10.22f, .22f), "e5cba8");
+        Wall(new(7.94f, 5.31f, -7.69f), new(.52f, 10.22f, .22f), "e5cba8");
+        float low = .20f;
+        foreach (float level in new[] { Porch, Balcony })
+        {
+            float sill = level + 3.49f;
+            Wall(new(7.04f, (low + sill) / 2, -7.69f), new(1.28f, sill - low, .22f), "b9553e");
+            Window(7.04f, sill, -7.69f, 1.28f, 1.23f, 2, true);
+            low = sill + 1.23f;
+        }
+        Wall(new(7.04f, (low + RoofY) / 2, -7.69f), new(1.28f, RoofY - low, .22f), "b9553e");
         foreach (int s in new[] { -1, 1 })
         {
             Wall(new(s * 8.1f, 5.31f, -3.79f), new(.20f, 10.22f, 7.58f), Saffron);
@@ -56,8 +66,8 @@ internal sealed partial class Precinct
         foreach (var f in Flights) Stair(f);
         // Stop before the void under the returning flight and over the last upward run.
         Wall(new(Right, Porch + 1.36f, -2.14f), new(1.84f, 2.72f, .15f), "bb735b");
-        Rail(new(4.34f, Roof, -2.09f), new(Spine, Roof, -2.09f), Vector3.Zero, 5);
-        Hit(new(5.24f, Roof + .49f, -2.09f), new(1.8f, .98f, .085f));
+        Rail(new(4.34f, RoofY, -2.09f), new(Spine, RoofY, -2.09f), Vector3.Zero, 5);
+        Hit(new(5.24f, RoofY + .49f, -2.09f), new(1.8f, .98f, .085f));
         _j.Mount(_guru, "Steps", 37);
         Frontage();
         Room(_hall, Porch, false);
@@ -140,10 +150,10 @@ internal sealed partial class Precinct
         var world = _toHouse.AffineInverse();
         void Cover(float x, float y, float z, float width, float depth) =>
             rain.Add(world * new Vector3(x, y, z), world.Basis, width, depth);
-        Cover(0, Roof, -3.85f, 16.5f, 7.94f);
-        Cover(6.18f, Roof + 2.84f, -3.95f, 4.12f, 7.75f);
-        Cover(-.96f, Roof + 3.0f, -6.06f, 10.5f, 3.96f);
-        Cover(-7.03f, Roof + 2.26f, -4.98f, 2.13f, 5.14f);
+        Cover(0, RoofY, -3.85f, 16.5f, 7.94f);
+        Cover(6.18f, RoofY + 2.84f, -3.95f, 4.12f, 7.75f);
+        Cover(-.96f, RoofY + 3.0f, -6.06f, 10.5f, 3.96f);
+        Cover(-7.03f, RoofY + 2.26f, -4.98f, 2.13f, 5.14f);
     }
 
     private void GuruView(Vector3 view, CityDay day)
@@ -152,7 +162,7 @@ internal sealed partial class Precinct
         // A window or doorway can be seen from outside. Cull only behind a whole opaque slab.
         bool inStack = InHouse(p) && p.Z < -.15f;
         _hall.Visible = !inStack || p.Y < Balcony;
-        _chapel.Visible = !inStack || p.Y is > Balcony - .3f and < Roof;
+        _chapel.Visible = !inStack || p.Y is > Balcony - .3f and < RoofY;
         _roofStone.Roughness = .79f - .46f * day.Wetness;
         _roofStone.AlbedoColor = new Color("94816e").Darkened(.23f * day.Wetness);
     }

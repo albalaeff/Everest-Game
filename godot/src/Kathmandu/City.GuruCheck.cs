@@ -29,8 +29,39 @@ public partial class City
         using var support = PhysicsRayQueryParameters3D.Create(Vector3.Zero, Vector3.Zero, 1 | 2);
         Vector3 Here() => local * Player;
         static Vector3 Flat(Vector3 p) => p with { Y = 0 };
+        var top = centre + Vector3.Up * BoudhaPlan.Finial;
+        // Middle of the north pair of irises, using the painted grid in
+        // tools/boudha/eyes.py and the face plane in build.py: its own bearing
+        // differs from the line between the monastery and the spire.
+        var irises = centre + new Vector3(0, 18.65f + (1085 - 465) / 281f, -BoudhaPlan.Harmika / 2);
         GD.Print($"KTM GURU adapter={RenderingServer.GetVideoAdapterName()} viewport={view.GetVisibleRect().Size} scale={view.Scaling3DScale} physics={Engine.PhysicsTicksPerSecond} origin={world.Origin}");
         verify(Engine.PhysicsTicksPerSecond == 60 && Engine.TimeScale == 1, "Guru visit uses normal physics");
+
+        // Keep the full ordinary gameplay shot as well as a 4:3 crop at the
+        // estimated field of the comparison photograph. No camera overrides.
+        void ComparePhoto(Image image, Action<string, Image> save)
+        {
+            var size = image.GetSize();
+            float scale = Mathf.Tan(Mathf.DegToRad(37f / 2)) / Mathf.Tan(Mathf.DegToRad(_camera.Fov / 2));
+            int units = Mathf.Max(1, Mathf.RoundToInt(size.Y * scale / 3));
+            var crop = new Vector2I(4 * units, 3 * units);
+            var origin = (size - crop) / 2;
+            using var comparison = image.GetRegion(new Rect2I(origin, crop));
+            save("guru-eye-photo-crop", comparison);
+            Vector2 Frame(Vector3 p)
+            {
+                var pixel = _camera.UnprojectPosition(p);
+                return new((pixel.X - origin.X) / crop.X, (pixel.Y - origin.Y) / crop.Y);
+            }
+            var from = _camera.GlobalPosition - centre;
+            var foot = centre + Flat(from).Normalized() * BoudhaPlan.DomeRadius + Vector3.Up * BoudhaPlan.DomeFoot;
+            // Measure the actual placed cast at the outer rim from dharma.py.
+            var wheel = (Node3D)building.GetParent().FindChild("Dharma*", false, false);
+            var a = Frame(wheel.ToGlobal(new(-.534f, 1.152f, 0)));
+            var b = Frame(wheel.ToGlobal(new(.534f, 1.152f, 0)));
+            GD.Print($"KTM GURU PHOTO local={local * _camera.GlobalPosition} distance={Flat(from).Length():F2} height={from.Y:F2} " +
+                $"crop={origin}+{crop} finial={Frame(top)} eyes={Frame(irises)} dome={Frame(foot)} wheel_width={Mathf.Abs(b.X - a.X):F3}");
+        }
 
         async Task Visit(bool outside)
         {
@@ -110,6 +141,7 @@ public partial class City
                 var (draws, faces) = ViewCost.Drawn();
                 using var image = view.GetTexture().GetImage();
                 render($"guru-{mode}-{name}", image);
+                if (name == "photo") ComparePhoto(image, render);
                 GD.Print($"KTM GURU {mode} {name} player={Here()} lens={local * _camera.GlobalPosition} FOV={_camera.Fov:F1} draws={draws} primitives={faces} rain={day.Rain:F2}");
                 view.Disable3D = true;
             }
@@ -244,18 +276,28 @@ public partial class City
                 await Go("parapet", new(2.8f, roof, -.84f));
                 verify(StreetWeather.CoverAt(Player + Vector3.Up) == 0, "open to the rain at parapet");
                 var target = local * centre;
-                await Face(target, .1f);
+                await Face(target, outside ? .34f : .1f);
                 await Picture("clear");
-                var top = centre + Vector3.Up * BoudhaPlan.Finial;
-                var eye = centre + Vector3.Up * ((BoudhaPlan.HarmikaFoot + BoudhaPlan.Spire) / 2);
-                verify(_camera.IsPositionInFrustum(top) && _camera.IsPositionInFrustum(eye), mode + " sees the spire and eyes within the frame");
-                GD.Print($"KTM GURU panorama {mode} distance={Flat(_camera.GlobalPosition - centre).Length():F2} height={_camera.GlobalPosition.Y - centre.Y:F2} top={_camera.UnprojectPosition(top)} eyes={_camera.UnprojectPosition(eye)}");
+                verify(_camera.IsPositionInFrustum(top) && _camera.IsPositionInFrustum(irises), mode + " sees the spire and eyes within the frame");
+                GD.Print($"KTM GURU panorama {mode} distance={Flat(_camera.GlobalPosition - centre).Length():F2} height={_camera.GlobalPosition.Y - centre.Y:F2} top={_camera.UnprojectPosition(top)} eyes={_camera.UnprojectPosition(irises)}");
                 await Go("right-deer", new(.9f, roof, -2.55f));
                 await Face(target, .1f);
                 await Picture("right-deer");
                 await Go("left-deer", new(-.88f, roof, -2.55f));
                 await Face(target, .1f);
                 await Picture("reference");
+                if (!outside)
+                {
+                    // Frame the tip just right of centre, looking out between
+                    // the lamp tables. The eye stays at its natural resting height.
+                    await Go("photo-position", new(-.88f, roof, -3.70f));
+                    await Face(target + Vector3.Right * 2.32f, .139f);
+                    await Picture("photo");
+                    await Go("rear-room", new(-.8f, roof, -5.62f));
+                    verify(StreetWeather.CoverAt(Player + Vector3.Up) > 0, "rear chamber sheltered");
+                    await Face(new(-.8f, roof, -7.02f), -.2f);
+                    await Picture("rear-room");
+                }
                 await Go("lamps", new(-1, roof, -1));
                 await Face(new(-2.6f, roof, -5.9f), -.09f);
                 await Picture("lamps");

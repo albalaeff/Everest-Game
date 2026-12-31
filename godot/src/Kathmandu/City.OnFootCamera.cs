@@ -130,7 +130,9 @@ public partial class City
         float stair = Mathf.SmoothStep(2.4f, 4.25f, p.X);
         float inside = 1 - Mathf.SmoothStep(9.7f, 10.39f, p.Y);
         float rear = 1 - Mathf.SmoothStep(-4.72f, -3.10f, p.Z);
-        return behind * Mathf.Max(inside, Mathf.Max(stair, rear));
+        float parapet = Mathf.SmoothStep(-2.1f, -.9f, p.Z) *
+            (1 - Mathf.SmoothStep(1.7f, 2.55f, Mathf.Abs(p.X)));
+        return behind * Mathf.Max(Mathf.Max(inside, parapet), Mathf.Max(stair, rear));
     }
 
     private void OnFootCamera(float dt)

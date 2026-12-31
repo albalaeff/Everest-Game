@@ -137,7 +137,7 @@ public partial class City
         Task ThamelView(string name) => StreetView(name, Thamel, North, 26, .12f);
 
         await Shot("morning", Valley.Market(48,0), Towards(Valley.Market(48,0),Valley.Market(43,-5)), .14f);
-        // The Guru Lhakhang walk already advanced the clock to late morning.
+        day.SkipHours(4); // 11:30, clear after the first morning shower.
         await ClaySquare(Shot);
         await Shot("square", Durbar + P(-4,53), -.065f, -.64f, 37);
         await Shot("palace", Durbar + P(-7,-12), -1.32f, .22f);

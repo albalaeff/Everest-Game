@@ -129,7 +129,7 @@ internal sealed class CityAmbience
         }
 
         var here = _precinct.InGuru(player);
-        float openRoof = Shrine.Precinct.InHouse(here) ? Mathf.SmoothStep(GuruPlan.Roof - .3f, GuruPlan.Roof, here.Y)
+        float openRoof = Shrine.Precinct.InHouse(here) ? Mathf.SmoothStep(GuruPlan.RoofY - .3f, GuruPlan.RoofY, here.Y)
             * (1 - StreetWeather.CoverAt(player + Vector3.Up)) : 0;
         float wind = new Vector2(day.WindX, day.WindZ).Length();
         Bed(_roofWind, openRoof * (.028f + .06f * Mathf.SmoothStep(0, 9, wind)));
