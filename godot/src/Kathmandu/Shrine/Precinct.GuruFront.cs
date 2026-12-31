@@ -58,7 +58,7 @@ internal sealed partial class Precinct
         _j.Mount(_guru, "Facade", 165);
         Arcade();
         EntranceBell();
-        _j.Mount(_guru, "EntranceBell", 160);
+        _j.Mount(_guru, "EntranceBell", 95);
         StairPaint();
         _j.Mount(_guru, "Landing", 27);
     }
@@ -211,7 +211,7 @@ internal sealed partial class Precinct
                 var b = new Vector3(x, y + 3.23f + k * .36f, -Rear);
                 _j.Rod(a, b, .046f, Umber, Timber);
             }
-            var hub = new Vector3(5.38f, y + 3.92f, -7.539f);
+            var hub = new Vector3(5.38f, y + 3.92f, -7.572f);
             var roundel = new GuruCarving();
             _j.Box(hub, new(1.754f, 1.97f, .018f), "ecd9b3", Floral);
             _j.Box(hub with { Z = hub.Z + .012f }, new(1.625f, 1.822f, .013f), "4f2634");

@@ -93,12 +93,14 @@ internal sealed partial class Precinct
         {
             float extent = y > 8 ? 8.16f : y > Balcony ? 4.2f : 5.4f;
             int count = (int)(extent * 2 / .202f);
-            float z = y > Balcony && y < 8 ? .123f : .97f;
+            float z = y > 8 ? .517f : y > Balcony ? .117f : .916f;
+            _j.Box(new(0, y - .041f, z - .101f), new(2 * extent, .216f, .162f), "623123", Timber);
             for (int i = 0; i < count; i++)
             {
                 float x = extent * (2f * (i + .5f) / count - 1);
+                if (y > 8 && Abs(x) < 5.05f) continue;
                 _j.Box(new(x, y, z), new(.13f, .112f, .116f), i % 2 == 0 ? Teal : Ivory);
-                _j.Oval(new(x, y - .12f, z), new(.072f, .077f, .061f), Ivory, Paint);
+                _j.Oval(new(x, y - .088f, z), new(.072f, .077f, .061f), Ivory, Paint);
             }
         }
         _j.Mount(_guru, "ArcadeJoinery", 112);
@@ -145,7 +147,7 @@ internal sealed partial class Precinct
             _j.Box(new(x + s * 1.04f, .372f, z), new(.32f, .069f, .39f), "ce8e36", Gold);
         }
         Jewel(new(x, 3.745f, z + .152f), .307f, 1);
-        frame.Mount(_guru, "BellSurround", _j, Gold, 74);
+        frame.Mount(_guru, "BellSurround", _j, Gold, 95);
 
         var cast = new GuruCarving();
         cast.Spin(new(x, 0, z), [

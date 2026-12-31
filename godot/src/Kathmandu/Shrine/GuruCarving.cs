@@ -2,7 +2,6 @@ using Godot;
 using System;
 using System.Collections.Generic;
 using static System.MathF;
-using static Everest.Kathmandu.Shrine.GuruJoinery;
 
 namespace Everest.Kathmandu.Shrine;
 
@@ -92,7 +91,7 @@ internal sealed class GuruCarving
         var tint = new Color(colour);
         for (int i = 0; i < profile.Length; i++)
         {
-            var delta = (profile[Min(i + 1, profile.Length - 1)] - profile[Max(i - 1, 0)]).Normalized();
+            var delta = (profile[Math.Min(i + 1, profile.Length - 1)] - profile[Math.Max(i - 1, 0)]).Normalized();
             var p = profile[i];
             int start = _positions.Count;
             for (int j = 0; j < facets; j++)
@@ -121,7 +120,7 @@ internal sealed class GuruCarving
         return mesh;
     }
 
-    internal void Mount(Node3D room, string name, GuruJoinery kit, Finish finish, float range)
+    internal void Mount(Node3D room, string name, GuruJoinery kit, GuruJoinery.Finish finish, float range)
     {
         if (_indices.Count == 0) return;
         room.AddChild(new MeshInstance3D

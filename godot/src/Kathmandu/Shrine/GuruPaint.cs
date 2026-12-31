@@ -37,7 +37,7 @@ internal static class GuruPaint
         surface.NormalTexture = ImageTexture.CreateFromImage(relief);
         surface.NormalScale = .65f;
         surface.AlbedoTexture = ImageTexture.CreateFromImage(image);
-        surface.Uv1Triplanar = true;
+        surface.Uv1Triplanar = surface.Uv1WorldTriplanar = true;
         surface.Uv1Scale = Vector3.One * (red ? 1.85f : 1.11f);
         surface.Roughness = .49f;
         surface.TextureFilter = BaseMaterial3D.TextureFilterEnum.LinearWithMipmapsAnisotropic;
