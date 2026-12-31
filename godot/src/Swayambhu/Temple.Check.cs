@@ -252,6 +252,14 @@ public partial class Temple
             throw new InvalidOperationException("A mixed shot must retain its successful print and report the failed write.");
         GD.Print("PHOTO PARTIAL successful print retained, blocked subject omitted");
 
+        var previous = File.ReadAllBytes(existing);
+        using (File.Open(existing, FileMode.Open, System.IO.FileAccess.Read, FileShare.Read))
+            Develop(image, [("eyes", 3)]);
+        if (!File.ReadAllBytes(existing).SequenceEqual(previous) || Album.Load(Book).Prints["eyes"].Stars != 2 ||
+            !_album.Better("eyes", 3) || Notice != "The picture could not be saved.")
+            throw new InvalidOperationException("A failed upgrade must preserve the previous JPEG and score.");
+        GD.Print("PHOTO LOCKED previous bytes and score preserved");
+
         Directory.Delete(blocked);
         Develop(image, [("vajra", 2)]);
         using var saved = new Image();

@@ -84,7 +84,7 @@ jobs:
           Write-Host "PHOTO EXIT code=$code cursor=$cursor desktop=$desktop"
           $residue = @(Get-CimInstance Win32_Process | Where-Object { $_.ExecutablePath -and $_.ExecutablePath.StartsWith((Split-Path $env:GODOT), [System.StringComparison]::OrdinalIgnoreCase) -and $_.CommandLine -match 'scenes/swayambhu\.tscn' })
           if ($code -ne 0 -or $cursor -ne $desktop -or $residue.Count -ne 0) { throw 'Photo proof or teardown failed' }
-          foreach ($marker in @('PHOTO BLOCKED phantom=False notebookChanged=False', 'PHOTO PARTIAL successful print retained', 'PHOTO RETRY same score saved', 'TEMPLE PASS')) {
+          foreach ($marker in @('PHOTO BLOCKED phantom=False notebookChanged=False', 'PHOTO PARTIAL successful print retained', 'PHOTO LOCKED previous bytes and score preserved', 'PHOTO RETRY same score saved', 'TEMPLE PASS')) {
             if (!(Select-String -Quiet -SimpleMatch -Path $log -Pattern $marker)) { throw "Missing $marker" }
           }
           if (Select-String -Quiet -Path $log -Pattern '^(SCRIPT )?ERROR:') { throw 'Unexpected engine error' }
