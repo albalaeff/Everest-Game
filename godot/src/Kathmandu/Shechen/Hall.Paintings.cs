@@ -29,7 +29,7 @@ internal sealed partial class Hall
                 AlbedoTexture = texture, Roughness = .83f, MetallicSpecular = .23f,
                 TextureFilter = BaseMaterial3D.TextureFilterEnum.LinearWithMipmapsAnisotropic,
                 NormalEnabled = true, NormalTexture = _plaster, NormalScale = .045f,
-                EmissionEnabled = true, Emission = Colors.White, EmissionTexture = texture
+                EmissionEnabled = true, Emission = Colors.Black, EmissionTexture = texture
             };
             _pigments.Add(mineral);
             wall.Index();

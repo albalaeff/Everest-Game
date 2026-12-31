@@ -18,7 +18,7 @@ internal sealed partial class Hall
         var pigment = new StandardMaterial3D
         {
             AlbedoTexture = map, Roughness = .55f, EmissionEnabled = true,
-            Emission = Colors.White, EmissionTexture = map
+            Emission = Colors.Black, EmissionTexture = map
         };
         _pigments.Add(pigment);
         // Use a smaller mask for raised mordant, tracing the warm yellow strokes

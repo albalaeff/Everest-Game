@@ -309,7 +309,7 @@ internal sealed partial class Hall
         // Both front feet remain on the dais. The long scarf falls clear
         // of its projecting gold rail at z = -15.075.
         const float z = -15.395f, top = 1.323f;
-        Block(new(0, 1.09f, z + .066f), new(1.511f, .515f, .716f));
+        Block(new(0, 1.09f, z + .087f), new(1.511f, .515f, .758f));
         Block(new(0, 1.428f, z + .02f), new(1.151f, .239f, .5f));
         Piece(new(0, .879f, z), new(1.465f, .089f, .54f), _ox, Skin.Timber);
         Piece(new(0, .925f, z), new(1.44f, .025f, .537f), _gold, Skin.Leaf);
@@ -326,11 +326,12 @@ internal sealed partial class Hall
                     Piece(leg with { Y = y }, new(.093f, .037f, .096f), _gold, Skin.Leaf);
             }
 
+        // Allow for two opposing 15 mm pleats and the raised gold hems.
         float front = z + .282f;
         Drapery(work, 0, front, top, 1.508f, .375f, _indigo, 9, 0);
-        Drapery(work, .119f, front, top + .008f, .528f, .851f, _red, 4, .026f);
-        Drapery(work, .117f, front, top + .016f, .436f, .535f, _yellow, 4, .052f);
-        Drapery(work, -.483f, front, top + .009f, .319f, .859f, _scarf, 3, .03f);
+        Drapery(work, .119f, front, top + .008f, .528f, .851f, _red, 4, .044f);
+        Drapery(work, .117f, front, top + .016f, .436f, .535f, _yellow, 4, .092f);
+        Drapery(work, -.483f, front, top + .009f, .319f, .859f, _scarf, 3, .046f);
 
         // Raised hems, a silver cup with a repousse band, the adjacent
         // lidded brass vessel and a folded dark silk cover. No invented text.
@@ -359,7 +360,7 @@ internal sealed partial class Hall
             new(.004f, 0, .001f), new(.011f, 0, 0), _honey, _edge);
         var ribbon = new Color("075745");
         Piece(new(.501f, top + .007f, z + .075f), new(.111f, .014f, .444f), ribbon, Skin.Silk);
-        Drapery(work, .501f, front, top + .017f, .114f, .325f, ribbon, 2, .034f);
+        Drapery(work, .501f, front, top + .017f, .114f, .325f, ribbon, 2, .043f);
     }
 
     private void Lamp(Openwork metal, Vector3 baseAt, float scale)
