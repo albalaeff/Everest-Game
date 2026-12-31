@@ -9,28 +9,39 @@ namespace Everest.Kathmandu.Shrine;
 /// Each storey gets one draw per profile and finish, independent of the number of repeats.</summary>
 internal sealed class GuruJoinery
 {
-    internal enum Finish { Paint, Timber, Stone, Gold, Steel, Glass, Lamp, Brocade }
-    private enum Profile { Panel, Shaft, Flare, Bead, Ring }
+    internal enum Finish { Paint, Timber, Stone, Gold, Steel, Glass, Lamp, Brocade, Floral, Lacquer }
+    private enum Profile { Panel, Moulding, Shaft, Flare, Bead, Ring }
     private readonly record struct Piece(Transform3D Pose, Color Colour);
     private readonly Dictionary<(Profile, Finish), List<Piece>> _pieces = [];
     private readonly Dictionary<Finish, StandardMaterial3D> _surface = [];
     private readonly Dictionary<Profile, Mesh> _forms = new()
     {
         [Profile.Panel] = new BoxMesh(),
-        [Profile.Shaft] = new CylinderMesh { Height = 1, RadialSegments = 16, Rings = 1 },
-        [Profile.Flare] = new CylinderMesh { Height = 1, RadialSegments = 24, Rings = 1, BottomRadius = .32f, TopRadius = .5f },
-        [Profile.Bead] = new SphereMesh { RadialSegments = 16, Rings = 9 },
-        [Profile.Ring] = new TorusMesh { InnerRadius = .38f, OuterRadius = .5f, Rings = 32, RingSegments = 8 }
+        [Profile.Moulding] = GuruCarving.Moulding(),
+        [Profile.Shaft] = new CylinderMesh { Height = 1, RadialSegments = 28, Rings = 1 },
+        [Profile.Flare] = new CylinderMesh { Height = 1, RadialSegments = 48, Rings = 1, BottomRadius = .32f, TopRadius = .5f },
+        [Profile.Bead] = new SphereMesh { RadialSegments = 24, Rings = 13 },
+        [Profile.Ring] = new TorusMesh { InnerRadius = .38f, OuterRadius = .5f, Rings = 48, RingSegments = 12 }
+    };
+
+    private readonly Dictionary<Profile, Mesh> _distant = new()
+    {
+        [Profile.Moulding] = new BoxMesh(),
+        [Profile.Shaft] = new CylinderMesh { Height = 1, RadialSegments = 8, Rings = 0 },
+        [Profile.Flare] = new CylinderMesh { Height = 1, RadialSegments = 12, Rings = 0, BottomRadius = .32f, TopRadius = .5f },
+        [Profile.Bead] = new SphereMesh { RadialSegments = 8, Rings = 4 },
+        [Profile.Ring] = new TorusMesh { InnerRadius = .38f, OuterRadius = .5f, Rings = 12, RingSegments = 5 }
     };
 
     // Bake the gradient of a periodic height field once, not per fragment. Cut lines
     // follow the grain. The gilding has a much shallower chased repeat than the timber.
-    private static Texture2D Relief(Finish finish)
+    private static Texture2D Relief(Finish finish, out Texture2D albedo)
     {
         const int n = 256;
         var heights = new float[n * n];
         byte[] pixels = new byte[n * n * 3];
         var rng = new Random(898 + (int)finish);
+        byte[] patina = new byte[n * n * 3];
         for (int y = 0; y < n; y++)
             for (int x = 0; x < n; x++)
             {
@@ -47,7 +58,24 @@ internal sealed class GuruJoinery
                     Finish.Brocade => .17f * (Sin(62 * v) + Sin(56 * u)) + tooth * .12f,
                     _ => .18f * tooth + .13f * Sin(9 * u + 3 * Sin(4 * v))
                 };
+                float brush = Sin(6 * u + 3 * Sin(v)) * Sin(5 * v + Sin(3 * u));
+                float light = finish switch
+                {
+                    Finish.Timber => .84f + .25f * grain + .04f * brush,
+                    Finish.Paint => .938f + .067f * grain + .04f * brush,
+                    Finish.Steel => .978f + .014f * tooth,
+                    Finish.Gold => .955f + .04f * brush - .135f * Max(0, 1.7f * brush + tooth - .76f),
+                    Finish.Brocade => .9f + .09f * heights[y * n + x] + .04f * brush,
+                    _ => .938f + .035f * brush + .06f * tooth
+                };
+                int k = (y * n + x) * 3;
+                patina[k] = (byte)(255 * Min(1, light));
+                patina[k + 1] = (byte)(255 * Min(1, light * .992f));
+                patina[k + 2] = (byte)(255 * Min(1, light * .983f));
             }
+        using var tint = Image.CreateFromData(n, n, false, Image.Format.Rgb8, patina);
+        tint.GenerateMipmaps();
+        albedo = ImageTexture.CreateFromImage(tint);
         float H(int x, int y) => heights[(y & (n - 1)) * n + (x & (n - 1))];
         for (int y = 0; y < n; y++)
             for (int x = 0; x < n; x++)
@@ -63,7 +91,7 @@ internal sealed class GuruJoinery
         return ImageTexture.CreateFromImage(image);
     }
 
-    private Material Surface(Finish f)
+    internal Material Surface(Finish f)
     {
         if (_surface.TryGetValue(f, out var found)) return found;
         var m = new StandardMaterial3D
@@ -73,7 +101,9 @@ internal sealed class GuruJoinery
                 Finish.Paint => .52f, Finish.Timber => .66f, _ => .85f },
             Metallic = f switch { Finish.Gold => .76f, Finish.Steel => .85f, _ => 0 }
         };
-        if (f == Finish.Lamp)
+        if (f is Finish.Floral or Finish.Lacquer)
+            GuruPaint.Apply(m, f == Finish.Lacquer);
+        else if (f == Finish.Lamp)
         {
             m.EmissionEnabled = true;
             m.Emission = new Color("ffe5af");
@@ -89,7 +119,8 @@ internal sealed class GuruJoinery
             m.Uv1Triplanar = m.Uv1WorldTriplanar = true;
             m.Uv1Scale = Vector3.One * 1.55f;
             m.NormalEnabled = true;
-            m.NormalTexture = Relief(f);
+            m.NormalTexture = Relief(f, out var grain);
+            m.AlbedoTexture = grain;
             m.NormalScale = .64f;
         }
         return _surface[f] = m;
@@ -102,7 +133,7 @@ internal sealed class GuruJoinery
     }
 
     internal void Box(Vector3 at, Vector3 size, string colour, Finish f = Finish.Paint, Basis? axes = null) =>
-        PieceAt(Profile.Panel, at, size, colour, f, axes ?? Basis.Identity);
+        PieceAt(f is Finish.Stone or Finish.Glass || Max(size.X, Max(size.Y, size.Z)) > 1.9f ? Profile.Panel : Profile.Moulding, at, size, colour, f, axes ?? Basis.Identity);
 
     internal void Oval(Vector3 at, Vector3 size, string colour, Finish f = Finish.Gold, Basis? axes = null) =>
         PieceAt(Profile.Bead, at, size, colour, f, axes ?? Basis.Identity);
@@ -124,23 +155,34 @@ internal sealed class GuruJoinery
     {
         foreach (var ((profile, f), pieces) in _pieces)
         {
-            var many = new MultiMesh
+            void Instances(Mesh form, float from, float to)
             {
-                TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, Mesh = _forms[profile],
-                UseColors = true, InstanceCount = pieces.Count
-            };
-            for (int i = 0; i < pieces.Count; i++)
-            {
-                many.SetInstanceTransform(i, pieces[i].Pose);
-                many.SetInstanceColor(i, pieces[i].Colour);
+                var many = new MultiMesh
+                {
+                    TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, Mesh = form,
+                    UseColors = true, InstanceCount = pieces.Count
+                };
+                for (int i = 0; i < pieces.Count; i++)
+                {
+                    many.SetInstanceTransform(i, pieces[i].Pose);
+                    many.SetInstanceColor(i, pieces[i].Colour);
+                }
+                room.AddChild(new MultiMeshInstance3D
+                {
+                    Name = $"{name}{profile}{f}{(int)from}", Multimesh = many, MaterialOverride = Surface(f),
+                    VisibilityRangeBegin = from, VisibilityRangeEnd = to,
+                    CastShadow = f is Finish.Glass or Finish.Lamp
+                        ? GeometryInstance3D.ShadowCastingSetting.Off : GeometryInstance3D.ShadowCastingSetting.On
+                });
             }
-            room.AddChild(new MultiMeshInstance3D
+            // Keep each piece in place at distance, reducing only the number
+            // of subdivisions on mouldings, round shafts and small ornaments.
+            if (reach > 22 && _distant.TryGetValue(profile, out var simpler))
             {
-                Name = $"{name}{profile}{f}", Multimesh = many, MaterialOverride = Surface(f),
-                VisibilityRangeEnd = reach, VisibilityRangeEndMargin = 1,
-                CastShadow = f is Finish.Glass or Finish.Lamp
-                    ? GeometryInstance3D.ShadowCastingSetting.Off : GeometryInstance3D.ShadowCastingSetting.On
-            });
+                Instances(_forms[profile], 0, 22);
+                Instances(simpler, 22, reach);
+            }
+            else Instances(_forms[profile], 0, reach);
         }
         _pieces.Clear();
     }

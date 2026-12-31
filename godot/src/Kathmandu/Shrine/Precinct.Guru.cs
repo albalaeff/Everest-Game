@@ -118,6 +118,13 @@ internal sealed partial class Precinct
             float x = side * (f.Width / 2 - .022f);
             var a = Point(x, 0, 0);
             var b = Point(x, lift, f.Run);
+            if (Abs(a.X - Spine) > .26f)
+            {
+                float wall = a.X < Spine ? 4.362f : 7.976f;
+                var at = middle with { X = wall };
+                _j.Box(at + Vector3.Up * .346f, new(.032f, .369f, length), "973d2b", Paint, slope);
+                _j.Box(at + Vector3.Up * .58f, new(.046f, .054f, length), "d69a62", Timber, slope);
+            }
             Rail(a, b, Vector3.Up * f.Rise, f.Count);
             Hit((a + b) / 2 + Vector3.Up * .5f, new(.081f, .92f, length), slope);
         }
@@ -134,6 +141,14 @@ internal sealed partial class Precinct
             _j.Rod(shoe, mid + Vector3.Up * .98f, .044f, steel);
             _j.Turned(shoe + Vector3.Up * .017f, .106f, .034f, "8d8b85", Steel);
             _j.Oval(mid + Vector3.Up * .945f, new(.065f, .062f, .065f), steel, Steel);
+            // Seated flange and two fixing heads, then the ferrule just
+            // beneath the timber grip. The shoe itself rests on the tread.
+            _j.Turned(shoe + Vector3.Up * .048f, .067f, .036f, "8f9398", Steel);
+            foreach (int sign in new[] { -1, 1 })
+                _j.Turned(shoe + Vector3.Up * .038f + ((b - a) with { Y = 0 }).Normalized() * (.039f * sign),
+                    .013f, .012f, "4f5257", Steel);
+            foreach (float h in new[] { .31f, .51f, .71f, .904f })
+                _j.Turned(mid + Vector3.Up * h, h > .90f ? .065f : .055f, .044f, "a3a8a5", Steel);
         }
         foreach (float h in new[] { .31f, .51f, .71f, .98f })
         {
@@ -141,7 +156,13 @@ internal sealed partial class Precinct
             _j.Rod(a + Vector3.Up * h, b + Vector3.Up * h, grip ? .075f : .019f,
                 grip ? "342526" : steel, grip ? Timber : Steel);
             if (grip)
-                foreach (var end in new[] { a, b }) _j.Oval(end + Vector3.Up * h, Vector3.One * .078f, "503833", Timber);
+                foreach (var end in new[] { a, b })
+                {
+                    var at = end + Vector3.Up * h;
+                    var inward = ((a + b) * .5f - end).Normalized();
+                    _j.Oval(at, Vector3.One * .078f, "503833", Timber);
+                    _j.Rod(at + inward * .031f, at + inward * .061f, .081f, "b79257", Gold);
+                }
         }
     }
 

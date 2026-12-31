@@ -341,6 +341,13 @@ public partial class City
                 await Go("lamps", new(-1, roof, -1));
                 await Face(new(-2.6f, roof, -5.9f), -.09f);
                 await Picture("lamps");
+                if (!outside)
+                {
+                    await Go("lamp-table", new(-3.14f, roof, -2.18f));
+                    await Face(new(-3.14f, roof, -3.61f), -.58f);
+                    await Picture("brass-cups");
+                    await Go("back-to-deer", new(-1, roof, -1));
+                }
                 day.Monsoon = true;
                 day.Advance(9);
                 await Wait(20);
@@ -365,11 +372,25 @@ public partial class City
             ResetLuggage();
             await frames(24);
             await Picture("facade");
+            if (!outside)
+            {
+                await Go("right-arcade", new(3.64f, 0, 3.62f));
+                await Face(new(5.02f, 2.62f, 1.27f), .37f);
+                await Picture("bell");
+                await Face(new(1.82f, 3.75f, -.18f), .54f);
+                await Picture("brackets");
+                await Go("square-centre", new(0, 0, 3.62f));
+            }
             support.From = world * new Vector3(5.02f, 1.4f, 1.27f);
             support.To = support.From + Vector3.Up * .39f;
             using (var bell = space.IntersectRay(support))
                 verify(bell.Count != 0, "bell clapper has head contact");
             await Go("threshold", new(0, .34f, -1.1f));
+            if (!outside)
+            {
+                await Face(new(0, 2.35f, -2.15f), .22f);
+                await Picture("portal");
+            }
             await Room("ground", .34f);
             await Up("ground", .34f);
             await Go("upper-landing", new(0, 5.38f, -1.1f));

@@ -50,6 +50,7 @@ internal sealed partial class Precinct
         _j.Box(new(0, y + 4.63f, -4.36f), new(8.27f, .4f, .48f), Oxblood);
         _j.Box(new(0, y + 4.426f, -4.36f), new(8.24f, .055f, .35f), Teal);
         _j.Mount(_guru, upper ? "UpperDoor" : "Entry", 57);
+        RoomLinings(upper);
         float height = upper ? 4.25f : 3.6f;
         Hit(new(0, y + height / 2, -6.77f), new(upper ? 7.90f : 5.6f, height, 1.54f));
         // Furniture and fittings belong to the room's visibility group. The doorway
@@ -57,7 +58,7 @@ internal sealed partial class Precinct
         for (int i = 0; i < 32; i++)
         {
             string tint = upper ? (i % 3 == 0 ? "ca8154" : "d78e5d") : (i % 2 == 0 ? "805037" : "89563c");
-            _j.Box(new(0, .003f, -2.24f - (i + .5f) * .166f), new(8.26f, .009f, .164f), tint, upper ? Stone : Timber);
+            _j.Box(new(0, .003f, -2.24f - (i + .5f) * .166f), new(8.26f, .009f, .164f), tint, Timber);
         }
         if (upper)
         {
@@ -87,6 +88,53 @@ internal sealed partial class Precinct
             LightColor = new Color("ffe6c6"), DistanceFadeEnabled = true, DistanceFadeBegin = 16, DistanceFadeLength = 8
         });
         _j.Mount(room, "Room", 27);
+    }
+
+    private void RoomLinings(bool upper)
+    {
+        // Recessed red wall panels sit below the painted frieze. These
+        // surrounds continue behind the side desks, inside the wall faces.
+        foreach (int s in new[] { -1, 1 })
+        {
+            float x = s * 4.118f;
+            _j.Box(new(x, .503f, -4.902f), new(.035f, 1, 5.226f), "60212b", Timber);
+            foreach (float h in new[] { .118f, .885f, 1.01f, 3.824f, 4.32f, 4.425f })
+            {
+                _j.Box(new(s * 4.076f, h, -4.914f), new(.072f, .082f, 5.204f), h < 1 ? Umber : "902822", Timber);
+                _j.Box(new(s * 4.037f, h + .023f, -4.914f), new(.019f, .018f, 5.204f), "c89438", Gold);
+            }
+            _j.Box(new(x, 4.074f, -4.91f), new(.068f, .48f, 5.216f), "fff0d5", Floral);
+            for (int i = 0; i < 6; i++)
+            {
+                float z = -2.734f - i * .868f;
+                _j.Box(new(s * 4.092f, .496f, z), new(.042f, .616f, .741f), "a5332a", Timber);
+                _j.Box(new(s * 4.067f, .496f, z), new(.023f, .494f, .60f), "f3d3a2", Lacquer);
+                _j.Box(new(s * 4.069f, 2.415f, z - .411f), new(.06f, 2.744f, .101f), "693324", Timber);
+                _j.Box(new(s * 4.032f, 2.415f, z - .411f), new(.017f, 2.716f, .029f), Saffron, Gold);
+                if (!upper) continue;
+                _j.Box(new(x, 2.412f, z), new(.039f, 2.741f, .805f), "2d3233", Paint);
+                _j.Box(new(s * 4.092f, 2.412f, z), new(.039f, 2.602f, .715f), "b79876", Floral);
+                _j.Box(new(s * 4.062f, 2.411f, z), new(.026f, 2.602f, .715f), "bbb8ac", Glass);
+            }
+            // Recesses, beading, hinge leaves and pins on the two folded doors.
+            float door = s * 1.125f;
+            foreach (float h in new[] { .52f, 1.248f, 1.945f, 2.458f })
+            {
+                var panel = new Vector3(door, h, -2.87f);
+                _j.Box(panel, new(.043f, .498f, .83f), "56221e", Timber);
+                _j.Box(panel - s * Vector3.Right * .024f, new(.019f, .433f, .758f), "b43e2a", Timber);
+                _j.Box(panel - s * Vector3.Right * .038f, new(.018f, .369f, .692f), "f0cfa7", Lacquer);
+            }
+            foreach (float h in new[] { .27f, 1.53f, 2.63f })
+            {
+                _j.Turned(new(s * 1.21f, h, -2.265f), .056f, .247f, "7b5838", Gold);
+                _j.Box(new(s * 1.121f, h, -2.397f), new(.042f, .149f, .238f), "925e34", Gold);
+                foreach (float d in new[] { -.07f, .07f })
+                    _j.Oval(new(s * 1.095f, h, -2.397f + d), Vector3.One * .033f, Leaf);
+            }
+        }
+        _j.Box(new(0, 4.624f, -4.108f), new(8.154f, .357f, .023f), "eeeeee", Floral);
+        _j.Box(new(0, 4.617f, -4.613f), new(8.154f, .331f, .022f), "eeeeee", Floral);
     }
 
     private void PaintedCeiling()

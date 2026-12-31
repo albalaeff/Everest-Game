@@ -22,6 +22,12 @@ The existing [ring](../godot/src/Core/Kathmandu/BoudhaPlan.cs) provides a wider 
 
 Each storey rises 5.04 m including a 0.20 m slab. These are reconstructed heights constrained by the existing ornament seat. Door heads, beams and stairs reduce clearance locally.
 
+## Modelling from the photographs
+
+Compare the [full street elevation](https://anotherglobaleater.wordpress.com/wp-content/uploads/2023/12/boudhnathbuilding.jpg?w=1280), [oblique approach](https://bluelapisroad.wordpress.com/wp-content/uploads/2026/01/dsc_3625.jpg) and [view under the canopy](https://gallery.thelongestwayhome.com/img/s5/v129/p401092896-2.jpg). All three show scalloped timber bays, ranks of painted beam ends, a projecting blue soffit, patterned red balcony, gold fascia, red casements and open shutters. The embossed bell arch stands forward of the right bay. The game keeps it inside the existing setback from the pilgrims. The [paired drums](https://gallery.thelongestwayhome.com/img/s12/v179/p176594748-2.jpg), [central figure](https://commons.wikimedia.org/wiki/File:Guru_Lhakhang_Statue_at_Guru_Lhakhang_Monastery.jpg) and [lamp court](https://bluelapisroad.wordpress.com/wp-content/uploads/2026/01/dsc_3606.jpg) inform the close views.
+
+The bell turns through its lip to the inside wall. The bracket contours, timber bevels, chased scrolls, dome of each finial and ridges and scallops of the copper roof use solid meshes. Panel brushwork and shallow marks use original colours and baked relief maps. Small turnings share geometry and switch to simpler sections at a distance. The carved motifs, patina, side panels, folds, vase placement, paint colours in shadow and the backing behind the rooftop figure interpret the sources. Fine inscriptions and unidentified figures are omitted. The adjacent buildings retain their existing game models.
+
 ## Sheet 1 · Entrance and lower room
 
 **Documented.** The [entry sequence at 0:02–0:12](https://www.youtube.com/watch?v=0g_KVLI0k9s&t=2s) passes flowers at the entrance and shows relief lettering on the red wheel. [Jonny Blair's walk around the wheel](https://www.youtube.com/watch?v=EzQCOodY7do&t=2s) shows a low metal foot, a braced axle, a dark floor border around the walking area, painted walls above a dark dado and daylight from the side. The wheel is on the visitor's left. [Pikturenama](https://pikturenama.com/5-reasons-visit-boudhanath-kathmandu/) and the visitor guide describe a prayer room straight ahead and a stair leading to a second prayer space.
