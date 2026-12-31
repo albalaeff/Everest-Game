@@ -205,12 +205,18 @@ internal sealed partial class Press
             }
             if (i < _abreast.Count && _abreast[i].High > from) (from, before) = (_abreast[i].High, _abreast[i].Who);
         }
-        // When a person fills a narrow corridor there may be no gap
-        // beside them. Turn to enter the corridor itself, so the body
-        // reaches the person before contact handling decides to stop.
+        // A person may fill the passage beyond a narrow entrance. Turn for
+        // the jambs, not for the person. A walker already inside a parallel
+        // corridor can reach them and back away without starting a new turn.
         if (best == null && wallLeft + wallRight < Passage &&
             MathF.Min(wallLeft, wallRight) > Build.Deep + .03f)
-            return new Gap(first, -wallRight, wallLeft, null, null, 0);
+        {
+            float across = Build.Across(0) + .03f;
+            float here = MathF.Min(ground.Clear(at, left, across, .05f),
+                ground.Clear(at, -left, across, .05f)) + .05f;
+            if (MathF.Abs(Turn) > .1f || here > MathF.Min(wallLeft, wallRight) + .02f)
+                return new Gap(first, -wallRight, wallLeft, null, null, 0);
+        }
         return best;
     }
 
