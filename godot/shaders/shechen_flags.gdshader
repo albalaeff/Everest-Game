@@ -1,5 +1,6 @@
 shader_type spatial;
 #include "res://shaders/city_weather.gdshaderinc"
+#include "res://shaders/interior_surface.gdshaderinc"
 uniform sampler2D limestone : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
 uniform vec3 threshold;
 uniform vec3 forward;
@@ -57,8 +58,11 @@ void fragment(){
     bool horizontal = n.y > .7;
     bool hall = abs(room.x)<13.55 && room.z < .56 && room.y>3.32;
     vec2 uv = horizontal ? room.xz : vec2(room.x+room.z,room.y);
-    vec2 grid = uv / (hall ? vec2(.65,.65) : vec2(.94,.63));
-    if(!hall) grid.x += .5 * mod(floor(grid.y),2.);
+    // Lacquered boards in the assembly room. Stagger cut ends, keeping the
+    // fibre continuous along a board and breaking it at the trimmed edge.
+    vec2 grid = uv / (hall ? vec2(.218,2.63) : vec2(.94,.63));
+    if(hall) grid.y += fract(floor(grid.x)*.381966);
+    else grid.x += .5 * mod(floor(grid.y),2.);
     vec2 gap = .5-abs(fract(grid)-.5);
     float aa = clamp(length(fwidth(grid)),.001,.16);
     float edge = 1.-smoothstep(.002,.009+aa,min(gap.x,gap.y));
@@ -66,8 +70,16 @@ void fragment(){
     vec3 cut = textureGrad(limestone,uv*.37+variegation,dFdx(uv)*.37,dFdy(uv)*.37).rgb;
     float vein = dot(cut,vec3(.25,.55,.2))-.24;
     float height = vein*.002 - .0035*edge;
-    vec3 base = hall ? vec3(.44,.225,.092) : vec3(.58,.49,.386);
-    base *= 1.+(variegation-.5)*.2+vein*.84;
+    vec3 base = vec3(.58,.49,.386) * (1.+(variegation-.5)*.2+vein*.84);
+    if(hall){
+        float grain = interior_timber(uv);
+        float growth = textureGrad(limestone,uv*vec2(2.31,.081)+variegation,
+            dFdx(uv)*vec2(2.31,.081),dFdy(uv)*vec2(2.31,.081)).g-.21;
+        base = vec3(.265,.109,.048)*(1.+.24*(variegation-.5)+1.17*growth+.72*grain);
+        // The finite footprint of a seam fades along oblique sightlines.
+        edge *= 1.-.88*smoothstep(.02,.145,aa);
+        height=.00034*growth+.00021*grain-.00084*edge;
+    }
     // Hold the rain film under open sky. Suppress standing water towards each
     // slotted drain, matching ShechenPlan.Retention for footfalls and drops.
     vec2 drain = vec2(abs(abs(room.x)-14.9),max(0.,abs(room.z-20.)-14.5));
@@ -80,7 +92,8 @@ void fragment(){
     float shade = horizontal ? contact(room.xz,hall) : .91;
     ALBEDO = base * (1.-edge*.45) * (1.-.31*wet) * shade;
     AO = shade;
-    ROUGHNESS = mix(hall ? .39 : .78,.23,wet)+.07*edge+.14*sheet;
+    ROUGHNESS = mix(hall ? .34+.12*variegation : .78,.23,wet)+.07*edge+.14*sheet;
+    SPECULAR = hall ? .36 : .50;
     height += sheet*runnel*.00032;
     vec3 a = dFdx(VERTEX), b = dFdy(VERTEX);
     vec3 x = cross(b,NORMAL), y = cross(NORMAL,a);

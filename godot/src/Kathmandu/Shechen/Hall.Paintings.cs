@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Godot;
 using static System.MathF;
 
@@ -6,46 +7,98 @@ namespace Everest.Kathmandu.Shechen;
 internal sealed partial class Hall
 {
     private readonly Texture2D _plaster;
+    private readonly List<StandardMaterial3D> _pigments = [];
+    private float _lastBounce = -1;
 
+    // One indexed surface per painting for the whole room. Split the plaster
+    // at the reveals so none of the pictures spans a real window or a door.
     private void Paintings()
     {
-        // South B is on the door side. The other surviving references do not
-        // establish the figure sequence past the windows. Continue just the
-        // landscape and cloud borders in those bays, without adding teachers.
-        var border = GD.Load<Texture2D>("res://textures/shechen/borders.svg");
-        var south = GD.Load<Texture2D>("res://textures/shechen/south_b.svg");
-        void Paint(Vector3 at, float yaw, float width, float height, Texture2D map, float u = 0, float span = 1)
+        using var south = new SurfaceTool();
+        using var valley = new SurfaceTool();
+        using var bays = new SurfaceTool();
+        using var upper = new SurfaceTool();
+        foreach (var wall in new[] { south, valley, bays, upper })
+            wall.Begin(Mesh.PrimitiveType.Triangles);
+
+        void Mount(SurfaceTool wall, string name)
         {
-            var frame = new Basis(Vector3.Up, yaw);
-            var size = new Vector2(width, height);
+            var texture = GD.Load<Texture2D>($"res://textures/shechen/fresco_{name}.png");
+            var mineral = new StandardMaterial3D
+            {
+                AlbedoTexture = texture, Roughness = .83f, MetallicSpecular = .23f,
+                TextureFilter = BaseMaterial3D.TextureFilterEnum.LinearWithMipmapsAnisotropic,
+                NormalEnabled = true, NormalTexture = _plaster, NormalScale = .045f,
+                EmissionEnabled = true, Emission = Colors.White, EmissionTexture = texture
+            };
+            _pigments.Add(mineral);
+            wall.Index();
+            wall.GenerateTangents();
             _root.AddChild(new MeshInstance3D
             {
-                Name = map == south ? "SouthBStudy" : "PaintedBorder",
-                Transform = new(frame, at + frame.Z * .02f), Mesh = new QuadMesh { Size = size },
-                MaterialOverride = new StandardMaterial3D
-                {
-                    AlbedoTexture = map, Roughness = .82f,
-                    NormalEnabled = true, NormalTexture = _plaster, NormalScale = .055f, Uv1Scale = new(span, 1, 1),
-                    Uv1Offset = new(u, 0, 0)
-                },
-                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, VisibilityRangeEnd = 43
+                Name = $"Fresco_{name}", Mesh = wall.Commit(), MaterialOverride = mineral,
+                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off, VisibilityRangeEnd = 48
             });
+        }
+
+        void Paint(SurfaceTool wall, Vector3 at, float yaw, float width, float height,
+            float u = 0, float span = 1, float v = 0, float h = 1)
+        {
+            var frame = new Basis(Vector3.Up, yaw);
+            void Corner(float x, float y)
+            {
+                wall.SetNormal(frame.Z);
+                wall.SetUV(new(u + span*x, v + h*y));
+                wall.AddVertex(at + frame * new Vector3((x-.5f)*width, (.5f-y)*height, .024f));
+            }
+            Corner(0,0); Corner(1,0); Corner(1,1);
+            Corner(0,0); Corner(1,1); Corner(0,1);
             foreach (int s in new[] { -1, 1 })
             {
-                Piece(at + frame.X * (s * (width * .5f + .014f)), new(.046f, height + .066f, .065f), _gold, Skin.Leaf, yaw: yaw);
-                Piece(at + frame.Y * (s * (height * .5f + .018f)), new(width, .055f, .07f), _gold, Skin.Leaf, yaw: yaw);
+                Piece(at + frame.X * (s * (width * .5f + .009f)), new(.028f, height + .03f, .063f), _gold, Skin.Leaf, yaw: yaw);
+                Piece(at + frame.Y * (s * (height * .5f + .009f)), new(width, .028f, .062f), _gold, Skin.Leaf, yaw: yaw);
             }
         }
 
-        Paint(new(-4.826f, 2.68f, 0), PI, 5.09f, 3.8175f, south);
-        Paint(new(4.826f, 2.68f, 0), PI, 5.09f, 3.8175f, border);
-
+        // The full-width South B composition is a study. The continuous
+        // mountain border and the teachers above the transoms are separate
+        // interpretations. Do not crop the lotus seats or mirror the hands.
+        Paint(south, new(-4.91f, 2.706f, 0), PI, 5.59f, 3.881f);
+        Paint(valley, new(4.91f, 2.706f, 0), PI, 5.59f, 3.881f);
+        Paint(upper, new(0, 4.099f, -.16f), PI, 3.12f, .759f, v:.102f, h:.685f);
+        for (int i = -1; i <= 1; i++)
+        {
+            Paint(upper, new(i * 4.5f, 5.576f, -5), PI, 4.418f, .768f, v:.147f, h:.642f);
+            Paint(valley, new(i * 4.5f, 8.765f, -5), PI, 4.418f, .62f, v:.774f, h:.226f);
+        }
         foreach (int s in new[] { -1, 1 })
         {
             float yaw = -s * PI / 2;
+            Paint(valley, new(11.87f*s,2.706f,0),PI,2.14f,3.881f, s<0 ? .016f : .617f, .367f);
+            // In the side aisles the painted shell runs from the wainscot to
+            // the lintel. The three individual bays are divided at the folds
+            // of the landscape between figures.
             for (int j = 0; j < 4; j++)
-                Paint(new(13 * s, 2.75f, -5.5f - j * 5), yaw, 1.71f, 3.34f, border,
-                    s < 0 ? j * .193f : .614f - j * .195f, .384f);
+            {
+                float z = -5.5f - j * 5;
+                bool portrait = s < 0 ? j is 0 or 2 : j == 1;
+                if (portrait)
+                    Paint(bays, new(13*s,2.885f,z), yaw, 2.184f,3.542f,j/3f,1/3f);
+                else
+                    Paint(valley, new(13*s,2.885f,z), yaw, 2.184f,3.542f,.054f+j*.179f,.404f);
+                Sash(new(13*s,2.575f,z+2.5f),yaw,2.7f,2.65f);
+                if (j != 0)
+                {
+                    float mid = z+2.5f;
+                    Paint(upper, new(7*s,5.576f,mid), yaw,4.91f,.766f,v:.144f,h:.64f);
+                    Paint(valley, new(7*s,8.765f,mid),yaw,4.91f,.62f,v:.774f,h:.226f);
+                    Paint(valley, new(7*s,7.195f,z),yaw,2.195f,2.4f,j*.127f,.581f);
+                    Sash(new(7*s,7.2f,mid),yaw,2.7f,2.4f);
+                }
+            }
+            Paint(valley, new(13*s,2.885f,-.875f),yaw,1.43f,3.542f,s<0 ? .12f : .66f,.28f);
+            Sash(new(9.3f*s,2.575f,0),PI,2.7f,2.65f);
+            Paint(upper, new(9.3f*s,4.296f,0),PI,2.925f,.669f,v:.108f,h:.676f);
             // Dark wainscot and narrow painted rails wrap the openings.
             Piece(new(12.963f * s, .48f, -11), new(.082f, .96f, 21.99f), _ox, Skin.Timber);
             Piece(new(12.931f * s, .995f, -11), new(.143f, .108f, 22), _jade);
@@ -72,7 +125,35 @@ internal sealed partial class Hall
             }
             Block(new(10 * s, 2.43f, -21.79f), new(5.96f, 4.86f, .42f));
         }
+        Mount(south, "study");
+        Mount(valley, "valley");
+        Mount(upper, "register");
+        Mount(bays, "bays");
         Piece(new(0, 4.09f, -.071f), new(3.2f, .98f, .162f), _ox, Skin.Brocade);
         Piece(new(0, 3.65f, -.125f), new(3.78f, .095f, .239f), _gold, Skin.Leaf);
+    }
+
+    // A scarlet inner face to the tenon frame and a separate gilt bead on the
+    // return. Leave the real mullions, glass and daylight in the outside wall.
+    private void Sash(Vector3 centre, float yaw, float width, float height)
+    {
+        var frame = new Basis(Vector3.Up, yaw);
+        void Rail(float x, float y, float depth, float span, float rise, float thickness, Color tint, Skin finish) =>
+            Piece(centre + frame * new Vector3(x,y,depth), new(span,rise,thickness),tint,finish,yaw:yaw);
+        foreach (int s in new[] { -1, 1 })
+        {
+            Rail(s*width*.5f,0,.004f,.106f,height+.16f,.157f,_red,Skin.Lacquer);
+            Rail(s*(width*.5f-.031f),0,.09f,.017f,height+.045f,.02f,_gold,Skin.Leaf);
+            Rail(0,s*height*.5f,.019f,width+.13f,.121f,.148f,_red,Skin.Lacquer);
+            Rail(0,s*(height*.5f-.035f),.104f,width+.052f,.019f,.017f,_gold,Skin.Leaf);
+            Rail(0,s*(height*.5f+.083f),.052f,width+.195f,.044f,.119f,_lapis,Skin.Timber);
+        }
+        for (int i = -5; i <= 5; i++)
+        {
+            float x = i*(width-.17f)/10;
+            Rail(x,height*.5f+.082f,.119f,.067f,.046f,.026f,_gold,Skin.Leaf);
+            Piece(centre + frame * new Vector3(x,height*.5f+.082f,.136f),new(.039f,.036f,.016f),
+                i%2==0 ? _red : _jade, Skin.Lacquer,_bud,yaw);
+        }
     }
 }

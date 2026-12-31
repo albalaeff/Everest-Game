@@ -3,6 +3,7 @@ render_mode diffuse_burley, specular_schlick_ggx;
 #include "res://shaders/interior_surface.gdshaderinc"
 
 uniform sampler2D grain : repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2D silk_flowers : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
 varying flat float skin;
 varying vec3 metres;
 varying vec3 axis;
@@ -31,23 +32,37 @@ void fragment() {
         pigment *= 1. + .09 * speck;
         height = speck * .00019;
     } else if (skin == 2. || skin == 3. || skin == 5.) {
+        // Folded cloth supplies a continuous cut in metres. Its U offset
+        // separates it from the unit UVs on the ordinary solids.
+        if (UV.x >= 3.) plane = UV - vec2(3.,0.);
         vec3 yarn = scanned_fabric(plane, skin == 3. ? 2 : 0);
-        pigment *= 1. + .56 * yarn.z + .08 * speck;
-        slope = yarn.xy * .78;
-        rough = skin == 3. ? .9 : .51;
-        if (skin == 5.) {
-            // Paired gold threads, eight petal rosettes and a central seed.
-            vec2 q = plane / .113;
-            float blur = max(length(fwidth(q)),.003);
-            vec2 d = fract(q + .5) - .5;
-            float r = length(d);
-            float petal = .24 + .126 * cos(8. * atan(d.y, d.x+.00001));
-            float thread = min(abs(r - petal), min(abs(r - .064), abs(abs(d.x)+abs(d.y)-.49)));
-            float filigree = mix(1. - smoothstep(.012,.02 + .4*blur,thread),.14,smoothstep(.05,.29,blur));
-            pigment = mix(pigment,vec3(.91,.485,.102),.78*filigree);
-            metal = .35 * filigree;
-            height = .00031 * filigree;
+        if (skin == 3.) {
+            slope = yarn.xy * .86;
+            rough = .91;
+        } else {
+            vec4 stitch = texture(silk_flowers,plane*vec2(2.16,-2.16)+vec2(.25,.286));
+            // The rose and pale petals sit in coloured silk, with the
+            // outlines and coiling stems picked out in couched gold.
+            float gilt = smoothstep(.32,.65,stitch.r)*smoothstep(.08,.41,stitch.g-stitch.b);
+            float grazing = 1.-max(0.,dot(NORMAL,VIEW));
+            float lustre = grazing*grazing;
+            pigment += min(vec3(.15),sqrt(pigment)*.24)*lustre;
+            float thread = stitch.a;
+            if (skin == 5.) {
+                pigment = mix(pigment,stitch.rgb,.93*thread);
+                metal = .41*gilt*thread;
+                rough = .48-.11*thread-.08*metal;
+                height = .00056*thread*(1.+.28*gilt);
+            } else {
+                // The unembroidered lengths carry a much fainter
+                // self-coloured damask, visible mainly at grazing angles.
+                pigment *= .98+thread*(.057+.096*lustre);
+                rough = .48-.088*thread;
+                height = .00009*thread;
+            }
+            slope = yarn.xy * (.58 + .29*thread);
         }
+        pigment *= 1. + .56*yarn.z + .08*speck;
     } else if (skin == 4.) {
         rough = .77;
         pigment *= .94 + .17 * speck + .13 * texture(grain, plane * .076).b;

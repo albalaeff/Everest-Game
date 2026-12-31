@@ -212,7 +212,11 @@ public partial class City
                     if (i == path.Length-2) await Photo(mode+"-hall",Yaw,.11f);
                 }
                 await Photo(mode+"-altar",Yaw,.43f);
-                if (!shoulder) await Listen("inside");
+                if (!shoulder)
+                {
+                    await Photo("first-seat",Yaw,.037f);
+                    await Listen("inside");
+                }
                 if (_rudi.Root.Visible && (_rudiAt - Point(0,0)).Dot(Axes.Z) < 1.35f)
                     throw new InvalidOperationException("Companion followed through the hall door");
                 if (!Protected(Player) || CanJump || TryVault(-Axes.Z, 4, out _) ||
@@ -224,9 +228,19 @@ public partial class City
                 await Go(Point(5.9f,-13.85f));
                 await Photo(mode+"-side",Look(Player,Point(-2,-18.2f)),.255f);
                 await Go(Point(9.5f,-13.85f));
+                if (!shoulder)
+                {
+                    await Photo("first-windows",Look(Player,Point(13,-10.5f)),.294f);
+                    await Photo("first-textile",Look(Player,Point(7,-10)),.431f);
+                }
                 await Go(Point(9.5f,-3));
                 await Photo(mode+"-aisle",Look(Player,Point(9.5f,-16)),.06f);
                 await Go(Point(0,-2));
+                if (!shoulder)
+                {
+                    await Photo("first-capital",Look(Player,Point(2.45f,-5)),.446f);
+                    await Photo("first-ceiling",Yaw,.76f);
+                }
                 await Go(Point(-4.83f,-3.85f));
                 await Photo(mode+"-mural",Yaw+Mathf.Pi,.22f);
                 await Go(Point(0,-2));

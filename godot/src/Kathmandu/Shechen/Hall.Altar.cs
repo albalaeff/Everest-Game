@@ -81,9 +81,11 @@ internal sealed partial class Hall
             Piece(new(x, .76f, -17.16f), new(.34f, .34f, .041f), _gold, Skin.Leaf, roll: PI * .25f);
             Piece(new(x, .76f, -17.13f), new(.299f, .299f, .032f), _jade, roll: PI * .25f);
         }
+        var carving = new Openwork();
         foreach (int side in new[] { -1, 1 })
-            Offerings(side);
-        Dais();
+            Offerings(carving, side);
+        Dais(carving);
+        carving.Fit(this);
     }
 
     // Gilt stems climbing either side of the seated figures, turning in under
@@ -93,7 +95,9 @@ internal sealed partial class Hall
         foreach (int s in new[] { -1, 1 })
         {
             float post = x + s * 1.98f;
-            Piece(new(post, 5.08f, -20.055f), new(.155f, 5.62f, .2f), _gold, Skin.Leaf, _disc);
+            Piece(new(post, 4.79f, -20.055f), new(.155f, 6.58f, .2f), _gold, Skin.Leaf, _disc);
+            Piece(new(post, 1.62f, -20.055f), new(.264f, .24f, .279f), _red);
+            Piece(new(post, 1.755f, -20.055f), new(.26f, .053f, .28f), _gold, Skin.Leaf, _disc);
             for (int i = 0; i < 17; i++)
             {
                 float y = 3.25f + i * .262f;
@@ -116,61 +120,88 @@ internal sealed partial class Hall
         }
     }
 
-    private void Offerings(int side)
+    private void Offerings(Openwork metal, int side)
     {
         float x = 4.26f * side;
-        Block(new(x, .502f, -16.57f), new(5.14f, 1.004f, 1.04f));
+        Block(new(x, .502f, -16.54f), new(5.14f, 1.004f, 1.13f));
         Piece(new(x, .45f, -16.57f), new(4.94f, .9f, .929f), _ox);
         Piece(new(x, .927f, -16.57f), new(5.11f, .088f, 1.028f), _oak, Skin.Timber);
-        Piece(new(x, .985f, -16.57f), new(5.14f, .028f, 1.04f), _yellow, Skin.Brocade);
+        Piece(new(x, .985f, -16.57f), new(5.14f, .028f, 1.04f), _indigo, Skin.Brocade);
         Piece(new(x, .102f, -16.57f), new(5.06f, .204f, .99f), _oak, Skin.Timber);
+        Piece(new(x, .185f, -16.058f), new(5.06f, .033f, .049f), _gold, Skin.Leaf);
+        Piece(new(x, .22f, -16.074f), new(4.99f, .04f, .077f), _red);
+        // An indigo apron falling in front of the lower rail. The underside
+        // turns out at the corners. The two outer silk scarves overlap it.
+        Drapery(metal, x, -16.05f, 1, 5.14f, .381f, _indigo, 28, 0);
         for (int i = -2; i <= 2; i++)
         {
             float u = x + i * .976f;
-            Piece(new(u, .54f, -16.083f), new(.895f, .565f, .094f), _red);
-            Piece(new(u, .54f, -16.02f), new(.8f, .482f, .051f), _jade, Skin.Brocade);
-            Piece(new(u, .74f, -15.983f), new(.624f, .018f, .032f), _gold, Skin.Leaf);
-            Piece(new(u, .34f, -15.983f), new(.624f, .018f, .032f), _gold, Skin.Leaf);
+            Piece(new(u, .501f, -16.09f), new(.895f, .508f, .094f), _red);
+            Piece(new(u, .448f, -16.054f), new(.753f, .323f, .054f), _ox);
+            Piece(new(u, .606f, -16.022f), new(.772f, .014f, .032f), _gold, Skin.Leaf);
+            Piece(new(u, .29f, -16.022f), new(.772f, .014f, .032f), _gold, Skin.Leaf);
             foreach (int edge in new[] { -1, 1 })
-                Piece(new(u + .317f * edge, .54f, -15.983f), new(.018f, .418f, .032f), _gold, Skin.Leaf);
-            float scale = i == 0 ? 1.41f : Abs(i) == 1 ? 1.19f : .97f;
-            Piece(new(u, 1, -16.77f), Vector3.One * scale, _gold, Skin.Leaf, _lamp);
-            Piece(new(u, 1 + .383f * scale, -16.77f), new(.299f * scale, .006f, .299f * scale), _cream, Skin.Silk, _disc);
-            Piece(new(u, 1 + .409f * scale, -16.77f), new(.009f, .059f * scale, .009f), _oak, Skin.Timber, _disc);
-            Piece(new(u, 1 + .45f * scale, -16.77f), new(.026f, .068f * scale, .026f), _yellow, Skin.Wick, _bud);
+                Piece(new(u + .388f * edge, .45f, -16.022f), new(.016f, .33f, .032f), _gold, Skin.Leaf);
+            if (Abs(i) == 2)
+            {
+                Drapery(metal, u, -16.05f, 1.008f, .62f, .79f, _scarf, 5, .054f);
+                Block(new(u, .631f, -15.951f), new(.623f, .736f, .081f));
+                Bouquet(metal, new(u, .999f, -16.75f), i + 3 * side);
+                Block(new(u, 1.36f, -16.75f), new(.594f, .73f, .55f));
+                continue;
+            }
+            FoliatePanel(metal, new(u, .446f, -16.017f), .324f);
+            float scale = i == 0 ? 1.36f : 1.12f;
+            Lamp(metal, new(u, .999f, -16.77f), scale);
+            Block(new(u, 1 + .2f * scale, -16.77f), new(.32f * scale, .41f * scale, .32f * scale));
         }
         for (int i = -3; i <= 3; i++)
         {
             float u = x + i * .574f;
-            Piece(new(u, 1, -16.278f), Vector3.One * 1.31f, _gold, Skin.Leaf, _water);
+            Piece(new(u, .999f, -16.278f), Vector3.One * 1.31f, _gold, Skin.Leaf, _water);
             Piece(new(u, 1.125f, -16.278f), new(.251f, .004f, .251f), new("afaf94"), Skin.Leaf, _disc);
+            metal.Ring(new(u, 1.119f, -16.278f), .142f, .0034f, _honey);
         }
     }
 
-    private void Dais()
+    private void Dais(Openwork relief)
     {
-        // Vacant central seat. Leave the middle of the case visible above it.
-        Block(new(0, .63f, -16.08f), new(2.49f, 1.26f, 2.01f));
-        Block(new(0, 1.51f, -16.91f), new(2.014f, 3.02f, .37f));
-        Piece(new(0, .55f, -16.08f), new(2.24f, 1.1f, 1.82f), _red, Skin.Brocade);
-        foreach (float y in new[] { .074f, .98f, 1.09f })
+        // Only the crest, finial and gilt foliage break the sight line over
+        // the back of the empty seat. Light comes through between the branches.
+        Block(new(0, .418f, -16.08f), new(2.49f, .836f, 2.01f));
+        Block(new(0, 1.796f, -16.896f), new(1.76f, 1.56f, .311f));
+        Block(new(0, 2.743f, -16.846f), new(.328f, .412f, .16f));
+        Block(new(0, 1.049f, -16.282f), new(1.94f, .444f, 1.038f));
+        Piece(new(0, .406f, -16.08f), new(2.24f, .812f, 1.82f), _red, Skin.Timber);
+        Piece(new(0, .022f, -16.08f), new(2.38f, .044f, 1.93f), _inside, Skin.Timber);
+        foreach (float y in new[] { .074f, .663f, .781f })
         {
             Piece(new(0, y, -16.08f), new(2.46f, .1f, 1.98f), _ox);
             Piece(new(0, y + .039f, -16.08f), new(2.49f, .025f, 2.01f), _gold, Skin.Leaf);
         }
-        Piece(new(0, 1.239f, -15.987f), new(2.3f, .21f, 1.456f), _yellow, Skin.Silk, _pillow);
-        Piece(new(0, 2.04f, -16.91f), new(2.014f, 2, .37f), _red, Skin.Brocade);
-        Piece(new(0, 2.158f, -16.71f), new(1.79f, 1.539f, .076f), _yellow, Skin.Brocade);
-        Piece(new(0, 2.128f, -16.626f), new(1.589f, 1.346f, .159f), _ox, Skin.Silk);
-        Piece(new(0, 3.075f, -16.91f), new(2.148f, .105f, .454f), _gold, Skin.Leaf);
+        Piece(new(0, .404f, -15.15f), new(2.14f, .412f, .076f), _ox);
+        for (int i = -1; i <= 1; i++)
+            FoliatePanel(relief, new(.69f * i, .409f, -15.108f), .302f);
+        for (int j = 0; j < 3; j++)
+        {
+            float w = 1.949f - j * .065f;
+            Piece(new(0, .898f + j * .124f, -16.282f), new(w, .153f, 1.026f - j * .036f),
+                j == 1 ? _yellow : _indigo, Skin.Brocade, _pillow);
+        }
+        Piece(new(0, 1.465f, -16.91f), new(1.633f, 1.266f, .193f), _ox, Skin.Timber);
+        Piece(new(0, 1.59f, -16.805f), new(1.417f, .96f, .074f), _scarf, Skin.Silk);
+        Piece(new(0, 1.597f, -16.766f), new(1.26f, .788f, .049f), _red, Skin.Brocade);
+        Piece(new(0, 1.586f, -16.732f), new(1.146f, .683f, .045f), _indigo, Skin.Brocade);
         foreach (int s in new[] { -1, 1 })
         {
-            float x = s * .968f;
-            Piece(new(x, 2.09f, -16.659f), new(.142f, 1.849f, .141f), _gold, Skin.Leaf, _disc);
-            Piece(new(x, 1.422f, -16), new(.26f, .3f, 1.31f), _red, Skin.Brocade, _pillow);
-            Piece(new(s * .777f, 2.176f, -16.502f), new(.183f, 1.536f, .132f), _cream, Skin.Silk, _flute);
+            Piece(new(.765f * s, 1.49f, -16.818f), new(.114f, 1.241f, .107f), _red);
+            foreach (int edge in new[] { -1, 1 })
+                Piece(new(.765f * s + .056f * edge, 1.49f, -16.759f), new(.015f, 1.243f, .019f), _gold, Skin.Leaf);
+            for (int i = 0; i < 7; i++)
+                Tendril(relief, new(.765f * s, 1.082f + i * .14f, -16.765f), s * (i % 2 == 0 ? 1 : -1), .046f);
+            Piece(new(s * .67f, 1.322f, -16.395f), new(.302f, .295f, .564f), _yellow, Skin.Silk, _pillow, roll: s * .13f);
         }
-        Piece(new(0, .666f, -15.074f), new(1.062f, .93f, .047f), _lapis, Skin.Brocade);
-        Piece(new(0, .208f, -15.068f), new(1.066f, .052f, .052f), _yellow, Skin.Silk);
+        Crest(relief);
+        ReadingTable(relief);
     }
 }

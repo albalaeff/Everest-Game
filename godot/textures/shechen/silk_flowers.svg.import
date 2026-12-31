@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://ds2m8k0z13yaq"
-path="res://.godot/imported/borders.svg-838f1c3ee1c26d3472bc561d501bb89a.ctex"
+uid="uid://dgmw3gn5jouxy"
+path="res://.godot/imported/silk_flowers.svg-99043dc218d3d9fcb9e9dd0a8e3359fd.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://textures/shechen/borders.svg"
-dest_files=["res://.godot/imported/borders.svg-838f1c3ee1c26d3472bc561d501bb89a.ctex"]
+source_file="res://textures/shechen/silk_flowers.svg"
+dest_files=["res://.godot/imported/silk_flowers.svg-99043dc218d3d9fcb9e9dd0a8e3359fd.ctex"]
 
 [params]
 

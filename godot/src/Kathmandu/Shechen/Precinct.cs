@@ -26,6 +26,7 @@ internal sealed partial class Precinct
         _root.AddChild(_walk);
         _root.AddChild(Treads);
         _flags.SetShaderParameter("limestone", GD.Load<Texture2D>("res://textures/rock_albedo.jpg"));
+        _flags.SetShaderParameter("fabric_scan", GD.Load<TextureLayered>("res://climbers/cloth/cloth.jpg"));
         _flags.SetShaderParameter("threshold", _root.Position);
         _flags.SetShaderParameter("forward", Axes.Z);
         // The passage, veranda, and closed rooms all use the same doorway datum.

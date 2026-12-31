@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bkd4yvrnm28gs"
-path="res://.godot/imported/south_b.svg-0579239a4d75ead30ac550b2e37fbdbd.ctex"
+uid="uid://b4zfyx8t2hd7n"
+path="res://.godot/imported/joinery_beam.svg-cc0c1826a1f67cb4817e4b564e00bea6.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://textures/shechen/south_b.svg"
-dest_files=["res://.godot/imported/south_b.svg-0579239a4d75ead30ac550b2e37fbdbd.ctex"]
+source_file="res://textures/shechen/joinery_beam.svg"
+dest_files=["res://.godot/imported/joinery_beam.svg-cc0c1826a1f67cb4817e4b564e00bea6.ctex"]
 
 [params]
 
