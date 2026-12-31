@@ -9,7 +9,7 @@ internal sealed partial class Traveller
     private float _trackYaw, _sidestep, _reverse, _sprint;
     private bool _wasAirborne, _sampled;
     private float _restTime, _reception = 1;
-    private int _receiver;
+    private int _receiver, _firstSwing;
     private int _contacts;
     private Vector3 _velocity, _brakeWay;
     private readonly PhysicsRayQueryParameters3D _floorRay =
@@ -70,6 +70,7 @@ internal sealed partial class Traveller
             _sampled = _wasAirborne = false;
             _restTime = 1;
             _reception = 1;
+            _firstSwing = 0;
         }
         float before = _velocity.Length();
         var last = _velocity.Normalized();
@@ -112,7 +113,11 @@ internal sealed partial class Traveller
         {
             // Only choose a lead foot while both shoes are down. A change
             // of mind mid-step must never restart the support clock.
-            _phase = Mathf.Tau * (local.X < -.1f ? .72f : .22f);
+            // From parallel feet the support is already under the hip.
+            // Starting at heel strike instead would hold that boot for
+            // a whole step behind the body and straighten the knee.
+            _firstSwing = local.X < -.1f ? -1 : 1;
+            _phase = _firstSwing < 0 ? 0 : Mathf.Pi;
         }
         _restTime = speed <= .09f && !InFlight ? _restTime + dt : 0;
         float open = (1 - stairs) * (1 - Crowded);
@@ -132,6 +137,7 @@ internal sealed partial class Traveller
         // takeoff interrupted a sprint's unsupported part of the cycle.
         if (InFlight)
         {
+            _firstSwing = 0;
             _receiver = -(Air.Crossing?.Side ?? 1);
             _reception = 0;
             foreach (var arc in _arcs) arc.Active = false;
@@ -145,6 +151,9 @@ internal sealed partial class Traveller
         _lastTravel = travel.Length();
         float advance = _lastTravel * Mathf.Tau / Mathf.Max(.28f, _distance);
         if (!InFlight && (Underfoot is not null || feet.IsOnFloor())) _phase = Mathf.PosMod(_phase + advance, Mathf.Tau);
+        if (_firstSwing != 0 && (_restTime > .2f ||
+            _phase >= (_firstSwing < 0 ? 0 : Mathf.Pi) + Mathf.Tau * (.5f - SupportHalf)))
+            _firstSwing = 0;
         return advance;
     }
 
@@ -255,8 +264,11 @@ internal sealed partial class Traveller
 
     private readonly Swing[] _arcs = [new(), new()];
 
-    private float Recovery(int side) => Mathf.Clamp(
-        (Mathf.PosMod(Phase(side), 1) - SupportHalf) / (1 - 2 * SupportHalf), 0, 1);
+    private float Recovery(int side)
+    {
+        float lift = side == _firstSwing ? .5f : SupportHalf;
+        return Mathf.Clamp((Mathf.PosMod(Phase(side), 1) - lift) / (1 - lift - SupportHalf), 0, 1);
+    }
 
     private Vector3 KneePath(Limb limb, Transform3D foot, Vector3 pole)
     {
@@ -285,7 +297,8 @@ internal sealed partial class Traveller
         var home = axes * new Vector3(limb.Side * width, 0, .026f + .061f * lead);
         // The stance trajectory is a reference for the world lock. During
         // recovery predict the next print including the remaining hip travel.
-        float step = swing ? half + (1 - 2 * half) * (1 - t) : -cycle;
+        float flight = 1 - half - (limb.Side == _firstSwing ? .5f : half);
+        float step = swing ? half + flight * (1 - t) : -cycle;
         var print = home + way * (_distance * step);
         var flat = limb.Idle.Basis;
         float toe = Mathf.Atan2(-flat.Y.X, -flat.Y.Z);
@@ -438,7 +451,8 @@ internal sealed partial class Traveller
         else
         {
             float t = Recovery(limb.Side);
-            float fold = Mathf.Lerp(-.48f, -.91f, _run) * forward + .17f * _reverse;
+            float fold = Mathf.Lerp(-.43f, -.89f, _sprint) * forward + .17f * _reverse;
+            if (limb.Side == _firstSwing) { push = 0; fold *= .33f; }
             float early = Mathf.SmoothStep(0, .20f, t);
             float recover = Mathf.SmoothStep(.20f, .64f, t);
             float prepare = Mathf.SmoothStep(.65f, .96f, t);
@@ -461,7 +475,7 @@ internal sealed partial class Traveller
         static float Hump(float start, float peak, float end, float p) =>
             Mathf.SmoothStep(start, peak, p) * (1 - Mathf.SmoothStep(peak, end, p));
         float walk = .044f * Hump(0, .31f, .76f, t) + .036f * Hump(.36f, .73f, 1, t);
-        float jog = .091f * Hump(0, .34f, 1, t);
+        float jog = .076f * Hump(0, .34f, 1, t);
         float sprint = .19f * Hump(0, .36f, .97f, t);
         float running = Mathf.Lerp(jog, sprint, _sprint);
         float high = Mathf.Lerp(walk, running, Mathf.SmoothStep(0, .36f, _run));
