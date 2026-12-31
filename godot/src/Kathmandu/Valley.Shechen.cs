@@ -17,8 +17,8 @@ internal sealed partial class Valley
         var rows = new List<Lot>();
         for (int i = 1; i <= Approach.Length - 3; i++)
         {
-            var a = World(Approach[i-1]);
-            var b = World(Approach[i]);
+            var a = Shechen.Site.World(Approach[i-1]);
+            var b = Shechen.Site.World(Approach[i]);
             var along = a.DirectionTo(b);
             float length = a.DistanceTo(b);
             var mid = (a + b) / 2;
@@ -31,8 +31,8 @@ internal sealed partial class Valley
         // street crossings. Only the compound has a straight, paired frontage.
         for (int i = 1; i <= Approach.Length - 3; i++)
         {
-            var a = World(Approach[i-1]);
-            var b = World(Approach[i]);
+            var a = Shechen.Site.World(Approach[i-1]);
+            var b = Shechen.Site.World(Approach[i]);
             var along = a.DirectionTo(b);
             float length = a.DistanceTo(b);
             int count = Math.Max(1, Mathf.RoundToInt(length / 7.1f));
@@ -55,8 +55,8 @@ internal sealed partial class Valley
                     bool clear = true;
                     for (int j = 1; j < Approach.Length; j++)
                     {
-                        var start = World(Approach[j-1]);
-                        var end = World(Approach[j]);
+                        var start = Shechen.Site.World(Approach[j-1]);
+                        var end = Shechen.Site.World(Approach[j]);
                         var mid = (start + end) / 2;
                         if (Lots.Gap(lot, new(mid.X, mid.Z, HalfWidth(j) + .52f,
                             start.DistanceTo(end) / 2, Mathf.Atan2(end.X-start.X, end.Z-start.Z), 0)) < 0)
@@ -64,7 +64,7 @@ internal sealed partial class Valley
                     }
                     if (!clear) continue;
                     // The back boundary of the lower garden closes this view.
-                    if (Local(new(centre.X - Streets.Stupa.X, centre.Z - Streets.Stupa.Z)) is { X: < 17, Y: < 79 }) continue;
+                    if (Local(new(centre.X - Streets.Stupa.X, centre.Z - Streets.Stupa.Z)) is { X: < 29, Y: < 78 }) continue;
                     Clear(lot with { HalfWidth = w / 2 + .15f, HalfDepth = depth / 2 + .15f });
                     rows.Add(lot);
                     var design = CityArchitecture.Plan(District.Boudha, (int)front.X, (int)front.Z, w);
@@ -79,5 +79,71 @@ internal sealed partial class Valley
             }
         }
         _m.Sill = 0;
+        BehindShechen(rows);
+        LanePosts(rows);
+    }
+
+    private void BehindShechen(List<Lot> rows)
+    {
+        // The old perimeter used to stop the second row here. Retain the
+        // dense residential backdrop along the new edge of the playable area.
+        for (int r = 0; r < 8; r++)
+            for (int j = 0; j < 13; j++)
+            {
+                var at = Streets.P(449 + j*11 + 1.7f*Mathf.Sin(r*3+j), -580 - r*12);
+                var q = Local(new(at.X - Streets.Stupa.X,at.Z - Streets.Stupa.Z));
+                if (q.X is > -34 and < 34 && q.Y < 81 || OnWay(at, 7.4f)) continue;
+                float width = 6.3f + (j*13+r*3)%5 * .58f;
+                const float depth = 8.2f;
+                float yaw = (r%2)*Mathf.Pi + .11f*Mathf.Sin(j*4+r);
+                var block = new Lot(at.X,at.Z,width/2,depth/2,yaw,++_block);
+                if (!_lots.Free(block,.6f) || rows.Exists(other => Lots.Gap(other,block) < .63f)) continue;
+                var design = CityArchitecture.Plan(District.Boudha,(int)at.X,(int)at.Z,width);
+                var front = at + Vector3.Back.Rotated(Vector3.Up,yaw) * (depth / 2);
+                front.Y = at.Y = _m.Sill = Math.Max(Grade.Height(at),Grade.Height(front));
+                Footing(at,width,depth,yaw);
+                Lay(new HouseKit(_parts,_m,design,front,width,depth,yaw,false));
+                _plots.Add(at);
+            }
+        _m.Sill = 0;
+    }
+
+    private void LanePosts(List<Lot> rows)
+    {
+        // Carry a short bundle along each straight run. The wire stops at a
+        // corner rather than taking a shortcut through a bay window.
+        for (int i=4; i<Approach.Length-3; i++)
+        {
+            var a = Shechen.Site.World(Approach[i-1]);
+            var b = Shechen.Site.World(Approach[i]);
+            float length = a.DistanceTo(b);
+            if (length < 14) continue;
+            var d = a.DirectionTo(b);
+            var side = d.Cross(Vector3.Up);
+            var off = side * (HalfWidth(i) - .38f);
+            var first = a + d*2.5f + off;
+            var last = b - d*2.5f + off;
+            if (rows.Exists(lot => Lots.Outside(lot,first.X,first.Z) < .7f ||
+                Lots.Outside(lot,last.X,last.Z) < .7f)) continue;
+            first.Y = Grade.Height(first);
+            last.Y = Grade.Height(last);
+            foreach (var p in new[] { first,last })
+            {
+                _m.Drum(p+Y(3.61f),.186f,7.22f,new("89847c"));
+                _m.Wall(p+Y(2.5f),new(.19f,5,.19f));
+                _posts.Add((p,d,-side));
+            }
+            for (int t=0;t<4;t++) _wiring[t] = .47f+.095f*t;
+            Wires(first,last);
+            if (i is 4 or 5 or 8 or 12)
+            {
+                float yaw = Mathf.Atan2(-d.X,-d.Z);
+                var board = first + d * .132f + Y(2.94f);
+                _m.Box(board,new(2.63f,.525f,.079f),new("8d2825"),yaw);
+                _m.Sign(board - d*.044f,yaw,"Shechen Monastery",.173f,new("f9efda"),29);
+                _m.Box(board + Y(.256f),new(2.66f,.028f,.105f),new("e3b97c"),yaw);
+                _m.Box(board - Y(.256f),new(2.66f,.028f,.105f),new("e3b97c"),yaw);
+            }
+        }
     }
 }

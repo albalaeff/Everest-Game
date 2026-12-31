@@ -19,13 +19,14 @@ internal abstract class ExteriorCraft
     private readonly CylinderMesh _pole = new() { RadialSegments = 10, Rings = 1, Height = 1 };
     private readonly StaticBody3D _body = new() { Name = "ShechenWalls" };
     private readonly Node3D _root;
-    private readonly Texture2D _grain;
+    private readonly Texture2D _grain, _repousse;
     protected Transform3D Frame = Transform3D.Identity;
 
-    protected ExteriorCraft(Node3D root, Texture2D grain)
+    protected ExteriorCraft(Node3D root, Texture2D grain, Texture2D repousse)
     {
         _root = root;
         _grain = grain;
+        _repousse = repousse;
         root.AddChild(_body);
     }
 
@@ -55,30 +56,43 @@ internal abstract class ExteriorCraft
             new Basis(x, y, x.Cross(y)));
     }
 
-    // Periodic petal relief sampled from a ridged eight-lobed height field. The texture
-    // carries the low cuts on the frame faces, under the much deeper scrolls and beads.
-    private static Texture2D Repousse()
+    // A half-million source triangles per repeating tile. Bake both faces of
+    // each cell into the normal map, then discard the source. Coordinates
+    // increase down the image here, so Y is reversed in the tangent frame.
+    internal static Texture2D Repousse()
     {
-        const int n = 128;
-        static float Height(float u, float v)
+        const int n = 256, cells = n * 2, stride = cells + 1;
+        var source = new Vector3[stride * stride];
+        for (int i = 0; i < source.Length; i++)
         {
-            float x = u - Floor(u) - .5f, y = v - Floor(v) - .5f;
-            float r = Sqrt(x * x + y * y);
-            float petal = r - .3f - .089f * Cos(8 * Atan2(y, x));
-            return Exp(-640 * petal * petal) + .72f * Exp(-95 * r * r)
-                + .55f * Exp(-1900 * (r - .45f) * (r - .45f));
+            float x = (i % stride) / (float)cells - .5f, y = (i / stride) / (float)cells - .5f;
+            float r = Sqrt(x*x + y*y), angle = Atan2(y,x);
+            float petal = r - .3f - .089f*Cos(8*angle);
+            float ring = r - .45f;
+            float h = Exp(-640*petal*petal) + .72f*Exp(-95*r*r) + .55f*Exp(-1900*ring*ring)
+                + .14f*Exp(-1700*(petal+.068f)*(petal+.068f)) + .085f*Exp(-1200*ring*ring)*Cos(64*angle);
+            source[i] = new(x,y,h*.022f);
         }
         var pixels = new byte[n * n * 3];
         for (int i = 0; i < n * n; i++)
         {
-            float u = i % n / (float)n, v = i / n / (float)n;
-            const float h = 1f / n;
-            var normal = new Vector3(Height(u - h, v) - Height(u + h, v),
-                Height(u, v - h) - Height(u, v + h), .68f).Normalized();
+            int top = (i / n * stride + i % n)*2;
+            Vector3 sum = default;
+            for (int j = 0; j < 4; j++)
+            {
+                int k = top + j % 2 + j / 2 * stride;
+                var a = source[k];
+                var b = source[k+1];
+                var c = source[k+stride];
+                var d = source[k+stride+1];
+                sum += (b-a).Cross(c-a) + (c-d).Cross(b-d);
+            }
+            var normal = sum.Normalized();
+            normal.Y = -normal.Y;
             for (int j = 0; j < 3; j++) pixels[i * 3 + j] = (byte)(127.5f * (1 + normal[j]));
         }
-        var image = Image.CreateFromData(n, n, false, Image.Format.Rgb8, pixels);
-        image.GenerateMipmaps();
+        using var image = Image.CreateFromData(n, n, false, Image.Format.Rgb8, pixels);
+        image.GenerateMipmaps(true);
         return ImageTexture.CreateFromImage(image);
     }
 
@@ -100,7 +114,7 @@ internal abstract class ExteriorCraft
                 if (skin == Skin.Incised)
                 {
                     mat.NormalEnabled = true;
-                    mat.NormalTexture = Repousse();
+                    mat.NormalTexture = _repousse;
                     mat.Uv1Scale = new(7, 2, 1);
                 }
                 if (skin == Skin.Lime)

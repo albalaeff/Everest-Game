@@ -1,0 +1,24 @@
+# Walking to Shechen from Boudha
+
+Leave the kora through the north opening. Follow the turns west through the houses past the red Shechen signs. Take the narrow final lane to the metal gate and turn right inside the garden. Climb the pot-lined stair, pass between the paired reliefs, then cross the court to the red hall. The entire visit takes place in the Kathmandu scene. Return through the same passage. The monks' residence, side buildings and upper storeys are closed.
+
+## Which monastery
+
+[Shechen Tennyi Dargyeling in Kathmandu](https://shechen.org/spiritual-development/monasteries/shechen-tennyi-dargyeling-monastery-kathmandu-nepal/) occupies its own [Nyingma compound](https://www.openstreetmap.org/way/340775555) northwest of the [stupa](https://www.openstreetmap.org/way/56688295). The [courtyard film](https://www.youtube.com/watch?v=ZLyT_IVKvlY) begins in the lower garden. The gate through the yellow wing in that footage is the second entrance in the game. The [street description](https://www.lonelyplanet.com/points-of-interest/shechen-tengyi-dargyeling-gompa/1172099) places a metal gate in the alley. The older shrine on the kora keeps its own porch and rooftop group.
+
+## Plan and limits
+
+Map geometry © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL. The compressed walk in [ShechenPlan](../godot/src/Core/Kathmandu/ShechenPlan.cs) uses metres east and south from the centre of the stupa.
+
+- The [pedestrian exit](https://www.openstreetmap.org/way/31537362) and [continuation](https://www.openstreetmap.org/way/517239900) feed [two](https://www.openstreetmap.org/way/438570879) [residential bends](https://www.openstreetmap.org/way/687446910). The approach turns towards [Hyatt–Boudha Marg](https://www.openstreetmap.org/way/112563249), [a service road](https://www.openstreetmap.org/way/301743397) and [a paved footway](https://www.openstreetmap.org/way/31537568). The last is tagged 2 m wide. Here it has a clear strip of paving, drainage and extra shoulder clearance. Residential street widths vary from 3.8 to 5.4 m in the model.
+- The [courtyard entrance](https://www.openstreetmap.org/node/6434459655) is at 27.7240292, 85.360616. The [main doorway](https://www.openstreetmap.org/node/6434459654) is at 27.7243508, 85.360789. This puts the gate about 17 m west and 35 m south of the door. The door faces roughly 206° and the gate is 39 m away. The [inner path](https://www.openstreetmap.org/way/686481059), [stair](https://www.openstreetmap.org/way/686481058) and [enclosure](https://www.openstreetmap.org/way/112563246) confirm the axis. The model takes about 21 m of northing out of the approach to fit the existing streets. The door sits at world X 502, Z −697.
+- The [mapped building](https://www.openstreetmap.org/way/112563248) has a coarse core outline about 18 × 20 m. The in-game 26 × 22 m clear room includes lateral bays fitted to the photographed façade and altar. The [west wing](https://www.openstreetmap.org/way/911730361) and [buildings at the gate](https://www.openstreetmap.org/way/911730359) anchor the returns. Ground levels, individual step counts, the width of the upper flight, garden gate hardware, street façades and signs are estimates. The final turn controls the view into the garden. No uninterrupted geolocated street sequence establishes the exact first glimpse.
+- [Architecture](shechen-architecture.md), [hall and paintings](shechen-hall.md) and [sculpture](shechen-sculpture.md) list the individual photographs, positions, visual inferences and omissions. The hall is the only open room. English signs are game wayfinding. No uncertain inscriptions have been transcribed.
+
+## Game checks
+
+The Boudha obstacle scan includes a 64 cm wide capsule along the approach, both flights and the central aisle. The [dedicated Windows workflow](../.github/workflows/shechen.yml) uses normal held walking input for round trips from the kora in both views. Inspect the `shechen-*.png` files and `samples.txt` in its `kathmandu-shechen` artifact. Compare the last lane, garden looking both ways, passage reliefs, frontal court, porch and the frontal and oblique hall views. Watch for gaps at the stair edges, the shoulder camera hitting masonry, and registration of the windows and inside walls.
+
+The second walk uses monsoon weather. Check the crossing sequences for dry flooring, particles, the change in exposure and the return of rain outside. Rendering times include hosted Windows rendering at a fixed simulation cadence. They help isolate expensive transitions and cannot predict a particular player's frame rate.
+
+The flower relief is sampled from a 512 × 512 cell triangular surface once per precinct. The two gates and hall share its filtered 256 × 256 normal map. Deep edges, figures and capitals keep their silhouettes. The hall hides outside the court approach, with separate distance cuts for the sculpture and small hardware.

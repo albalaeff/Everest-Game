@@ -1,22 +1,25 @@
 using System;
 using System.IO;
-using System.Linq;
 using System.Threading.Tasks;
 using Godot;
 using static Everest.Kathmandu.Shechen.Site;
+using Plan = Everest.Core.Kathmandu.ShechenPlan;
 using Info = Godot.RenderingServer.RenderingInfo;
 
 namespace Everest.Kathmandu;
 
 public partial class City
 {
-    // Last in the isolated Windows architecture survey. Each trip begins at the
+    // An isolated Windows walkthrough. Each trip begins at the
     // kora. Use the normal controller for both directions, including every turn.
     private async Task CheckShechen()
     {
         var view = GetViewport();
         var day = _valley.Day;
-        day.Advance((float)((24 + 10 - day.LocalHour) * 300));
+        day.Advance((float)(((day.LocalHour < 10 ? 10 : 34) - day.LocalHour) * 300));
+        _camera.MakeCurrent();
+        Open(Page.Play);
+        GD.Print($"KTM ARCH adapter={RenderingServer.GetVideoAdapterName()} scale={GetViewport().Scaling3DScale}");
         var path = KnownWay("shechen");
         var space = GetWorld3D().DirectSpaceState;
         using var lens = new PhysicsShapeQueryParameters3D { Shape = _closeLens, CollisionMask = 1 | 2 | 4 | 8 };
@@ -38,7 +41,7 @@ public partial class City
         {
             lens.Shape = _viewTravel == 0 ? _closeLens : _lens;
             lens.Transform = new(Basis.Identity,_camera.GlobalPosition);
-            using var hits = space.IntersectShape(lens,1);
+            var hits = space.IntersectShape(lens,1);
             if (hits.Count == 0) return;
             if (++blocked < 4) GD.Print($"KTM ARCH lens overlap eye={_camera.GlobalPosition} player={Player}");
         }
@@ -63,12 +66,16 @@ public partial class City
             _pitch = -.07f;
         }
         float peakGrade = 0;
-        async Task Go(Vector3 end)
+        async Task Go(Vector3 end, string? sequence = null)
         {
             static Vector3 Flat(Vector3 p) => p with { Y = 0 };
             var start = Flat(Player);
             var delta = end - start;
             _yaw = Mathf.Atan2(-delta.X,-delta.Z);
+            if (sequence != null) view.Disable3D = false;
+            float exposure = _valley.Sky.Exposure, peak = 0;
+            ulong last = Time.GetTicksUsec();
+            int frames = 0;
             Forward(true);
             int limit = (int)(delta.Length()*50)+220;
             int i = 0;
@@ -79,9 +86,29 @@ public partial class City
                 _yaw = Mathf.Atan2(-delta.X,-delta.Z);
                 await Tick();
                 if (i%6 == 0) Lens();
+                if (sequence != null && i%6 == 5)
+                {
+                    await Draw();
+                    ulong now = Time.GetTicksUsec();
+                    float adapted = _valley.Sky.Exposure;
+                    peak = Mathf.Max(peak,Mathf.Abs(adapted-exposure));
+                    exposure = adapted;
+                    GD.Print($"KTM ARCH crossing={sequence} frame={frames} eye={_camera.GlobalPosition} exposure={adapted:F4} draw_ms={(now-last)/1000f:F2} coverage={StreetWeather.CoverAt(_camera.GlobalPosition)}");
+                    if (frames % 3 == 0)
+                    {
+                        using var image = view.GetTexture().GetImage();
+                        if (image.SavePng(Path.Combine(_probe,$"shechen-{sequence}-{frames:D2}.png")) != Error.Ok)
+                            throw new IOException(sequence);
+                    }
+                    last = Time.GetTicksUsec();
+                    frames++;
+                }
                 peakGrade = Mathf.Max(peakGrade,Mathf.Abs(_traveller.StairGrade));
             }
+            view.Disable3D = true;
             await Rest(12);
+            if (sequence != null && (frames < 4 || peak > .15f))
+                throw new InvalidOperationException($"Shechen crossing {sequence} frames={frames} exposure jump={peak:F3}");
             if (Flat(Player).DistanceTo(end) > .38f || !_feet.IsOnFloor())
                 throw new InvalidOperationException($"Shechen stopped at {Player}, aiming for {end} from {start}, ticks {i}, support {_feet.IsOnFloor()}");
             GD.Print($"KTM ARCH Shechen walked to {Player} in {i} ticks");
@@ -89,6 +116,7 @@ public partial class City
         static float Look(Vector3 a, Vector3 b) => Mathf.Atan2(a.X-b.X,a.Z-b.Z);
         try
         {
+            _hud.Visible = false;
             view.Disable3D = true;
             foreach (bool shoulder in new[] { true,false })
             {
@@ -110,19 +138,25 @@ public partial class City
                 }
                 for (int i=1;i<path.Length;i++)
                 {
-                    await Go(path[i]);
-                    if (i == 4 || i == 11 || i == path.Length-8)
+                    await Go(path[i], i == path.Length-2 ? mode+"-enter" :
+                        i == path.Length-3 && shoulder ? "climb" : null);
+                    if (i == 4 || i == 11 || i == path.Length-9 || i == path.Length-8)
                         await Photo($"{mode}-lane-{i}",Look(path[i],path[i+1]),.04f);
                     if (i == path.Length-8 && !shoulder)
-                        await Photo("first-metal",Yaw+Mathf.Pi/2,.2f);
+                        await Photo("first-metal",Look(Player,Point(6.8f,Plan.StreetGate+1.04f)),.2f);
                     if (i == path.Length-7)
                     {
                         await Photo(mode+"-garden",Yaw,.14f);
-                        await Photo(mode+"-street",Yaw+Mathf.Pi/2,.05f);
+                        await Photo(mode+"-street",Look(Player,Point(6.8f,Plan.StreetGate+1.04f)),.05f);
                     }
                     if (i == path.Length-6)
                     {
                         await Photo(mode+"-passage",Yaw,.11f);
+                        if (!shoulder)
+                        {
+                            await Photo("first-kings-left",Yaw+Mathf.Pi/2,.14f);
+                            await Photo("first-kings-right",Yaw-Mathf.Pi/2,.14f);
+                        }
                         await Photo(mode+"-return",Yaw+Mathf.Pi,-.05f);
                     }
                     if (i == path.Length-5)
@@ -148,15 +182,16 @@ public partial class City
                 await Go(Point(9.5f,-13.85f));
                 await Photo(mode+"-side",Look(Player,Point(-2,-18.2f)),.16f);
                 await Go(Point(9.5f,-3));
-                await Photo(mode+"-mural",Look(Player,Point(-5,0)),.06f);
+                await Photo(mode+"-aisle",Look(Player,Point(9.5f,-16)),.06f);
+                await Go(Point(0,-2));
+                await Go(Point(-4.83f,-3.85f));
+                await Photo(mode+"-mural",Yaw+Mathf.Pi,.22f);
                 await Go(Point(0,-2));
                 for (int i=path.Length-3;i>=0;i--)
                 {
-                    await Go(path[i]);
+                    await Go(path[i], i == path.Length-3 ? mode+"-leave" : null);
                     if (i == path.Length-5) await Photo(mode+"-court-back",Yaw+Mathf.Pi,.18f);
-                    if (i == path.Length-8 && !shoulder)
-                        await Photo("first-metal",Yaw+Mathf.Pi/2,.2f);
-                    if (i == path.Length-7) await Photo(mode+"-garden-back",Yaw+.48f,.22f);
+                    if (i == path.Length-7) await Photo(mode+"-garden-back",Yaw+Mathf.Pi,.015f);
                 }
                 GD.Print($"KTM ARCH Shechen complete {mode} lensHits={blocked} grade={peakGrade:F3}");
             }

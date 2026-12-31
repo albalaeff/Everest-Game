@@ -38,9 +38,10 @@ internal sealed partial class Precinct
         Garden();
         CourtDetail();
         var front = Place("Front", 0, Court + Deck, 0);
-        _ = new Exterior(front, mesh.Grain);
-        _ = new Gate(Place("GardenGate",6.8f,0,StreetGate + 1.04f,Mathf.Pi / 2), mesh.Grain);
-        _ = new Gate(Place("Passage",0,Court,Passage), mesh.Grain, true);
+        var relief = ExteriorCraft.Repousse();
+        _ = new Exterior(front, mesh.Grain, relief);
+        _ = new Gate(Place("GardenGate",6.8f,0,StreetGate + 1.04f,Mathf.Pi / 2), mesh.Grain, relief);
+        _ = new Gate(Place("Passage",0,Court,Passage), mesh.Grain, relief, true);
         _inside = Place("Assembly", 0, Court + Deck, 0);
         _hall = new Hall(_inside, mesh.Grain);
         _inside.Visible = false;

@@ -9,7 +9,7 @@ internal sealed partial class Gate : ExteriorCraft
 {
     private static readonly Color Metal = new("5d3830");
 
-    internal Gate(Node3D root, Texture2D grain, bool inner = false) : base(root, grain)
+    internal Gate(Node3D root, Texture2D grain, Texture2D repousse, bool inner = false) : base(root, grain, repousse)
     {
         if (inner) Passage();
         else Street();

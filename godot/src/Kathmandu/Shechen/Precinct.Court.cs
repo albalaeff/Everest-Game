@@ -108,9 +108,43 @@ internal sealed partial class Precinct
         }
         Pave(new(0,.026f,58),new(4.37f,18.42f),.135f);
         Pave(new(0,.026f,69.97f),new(13.46f,5.52f),.135f);
-        // The name is legible without inventing an inscription in another script.
-        Box(7.05f,1.65f,63.22f,.11f,.58f,3.48f,_red);
-        _m.Sign(W(7.12f,1.65f,63.22f),Yaw+PI/2,"Shechen Monastery",.23f,_white,27);
+        Alley();
+    }
+
+    private void Alley()
+    {
+        // Return the high walls along the last length of paving. Their line is
+        // taken from the lane rather than the perpendicular garden axis.
+        var corner = Local(Approach[^4]);
+        float angle = Yaw - Atan2(corner.Y-StreetGate,corner.X);
+        var axis = new Basis(Vector3.Up,angle);
+        Vector3 AtWall(float x,float y,float z) => W(0,0,StreetGate) + axis * new Vector3(x,y,z);
+        foreach (int side in new[] { -1,1 })
+        {
+            float start = 7.13f+.33f*side, end = 23.58f;
+            float length = end-start, x = (start+end)/2;
+            float z = 2.16f*side;
+            void Part(float y,float h,float d,Color dye,Finish surface,bool solid=false) =>
+                _m.Box(AtWall(x,y,z),new(length,h,d),dye,angle,surface,1,solid);
+            Part(1.16f,2.57f,.32f,new(side>0?"c8956b":"e3c599"),Finish.Stucco,true);
+            Part(.2f,.52f,.372f,_sill,Finish.Stone);
+            Part(2.53f,.17f,.41f,_red,Finish.Paint);
+            Part(2.66f,.09f,.49f,_white,Finish.Stone);
+            for (int j=0;j<=4;j++)
+            {
+                float at = start+.24f+(length-.48f)*j/4;
+                _m.Box(AtWall(at,1.31f,z),new(.4f,2.81f,.43f),_cream,angle,Finish.Stucco);
+                _m.Box(AtWall(at,2.74f,z),new(.54f,.116f,.57f),_sill,angle,Finish.Stone);
+                if (j%2==1) _m.Plant(AtWall(at,0,side*(4.7f+j*.44f)),6.6f+.94f*j);
+            }
+            // Dark slotted stone gutter just inside each curb.
+            _m.Box(AtWall(x,.012f,1.777f*side),new(length,.036f,.25f),_dark,angle,Finish.Stone);
+            for (int i=0;i<65;i++)
+                _m.Box(AtWall(start+(i+.5f)*length/65,.04f,1.777f*side),
+                    new(length/65-.026f,.024f,.241f),_sill,angle,Finish.Stone,2);
+        }
+        _m.Box(AtWall(9.4f,1.68f,-1.927f),new(3.37f,.58f,.15f),_red,angle);
+        _m.Sign(AtWall(9.4f,1.68f,-1.845f),angle,"Shechen Monastery",.218f,_white,24);
     }
 
     private void CourtDetail()

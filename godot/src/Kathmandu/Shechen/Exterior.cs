@@ -8,7 +8,7 @@ namespace Everest.Kathmandu.Shechen;
 /// is at the middle of the inner face of the main doorway, on the floor.</summary>
 internal sealed class Exterior : ExteriorCraft
 {
-    internal Exterior(Node3D root, Texture2D grain) : base(root, grain)
+    internal Exterior(Node3D root, Texture2D grain, Texture2D repousse) : base(root, grain, repousse)
     {
         Envelope();
         Porch();
