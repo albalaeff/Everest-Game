@@ -119,7 +119,10 @@ internal sealed partial class Hall
         void Ceiling(Vector3 centre, Vector3 size)
         {
             Piece(centre, size, _ox, Skin.Timber);
-            Block(centre, size);
+            // The coffer ribs project below the boards. Looking straight
+            // down raises the shoulder camera to their level over the aisles.
+            const float ribs = .172f;
+            Block(centre - Vector3.Up * (ribs / 2), size + Vector3.Up * ribs);
         }
         Ceiling(new(0, 5.06f, -2.5f), new(26, .12f, 5));
         Ceiling(new(0, 9.56f, -13.5f), new(14, .12f, 17));

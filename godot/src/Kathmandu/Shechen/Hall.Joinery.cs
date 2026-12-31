@@ -162,6 +162,10 @@ internal sealed partial class Hall
     private void Frieze(Vector3 at, float length, float height, float depth, float yaw)
     {
         var axes = new Basis(Vector3.Up, yaw);
+        // The open spans between the posts include the gilt lips and soffit.
+        // All spans here run either across the entrance or along the aisles.
+        var bounds = new Vector3(length, height + .012f, depth + .024f);
+        Block(at, (axes * bounds).Abs());
         Piece(at, new(length, height, depth), _ox, Skin.Timber, yaw: yaw);
         foreach (int side in new[] { -1, 1 })
         {

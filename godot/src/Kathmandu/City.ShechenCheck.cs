@@ -184,6 +184,13 @@ public partial class City
                         await Photo("first-kings-right",Look(Player,Point(3.725f,42.7f)),.343f);
                         await Go(Point(0,46.5f));
                     }
+                    if (shoulder && i == path.Length-1)
+                    {
+                        // Looking down here would lift an unrestrained boom
+                        // right through the crossbeam between the first posts.
+                        await Go(Point(0,-7.46f));
+                        await Photo("third-crossbeam",Yaw,-.76f);
+                    }
                     await Go(path[i], i == path.Length-2 ? mode+"-enter" :
                         i == path.Length-3 ? mode+"-climb" : null);
                     if (i == 4 || i == 11 || i == path.Length-9 || i == path.Length-8)
@@ -237,6 +244,12 @@ public partial class City
                 {
                     await Photo("first-windows",Look(Player,Point(13,-10.5f)),.294f);
                     await Photo("first-textile",Look(Player,Point(7,-10)),.431f);
+                }
+                if (shoulder)
+                {
+                    await Go(Point(9.5f,-7.45f));
+                    await Photo("third-sidebeam",Yaw-Mathf.Pi/2,-.76f);
+                    await Photo("third-coffers",Yaw,-1.1f);
                 }
                 await Go(Point(9.5f,-3));
                 await Photo(mode+"-aisle",Look(Player,Point(9.5f,-16)),.06f);
