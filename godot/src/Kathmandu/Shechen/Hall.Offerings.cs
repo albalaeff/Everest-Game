@@ -306,7 +306,9 @@ internal sealed partial class Hall
     {
         // A small desk on the front of the dais. The altar eye line still
         // passes over the brass vessels and the low cloth-wrapped support.
-        const float z = -15.499f, top = 1.323f;
+        // Both front feet remain on the dais. The long scarf falls clear
+        // of its projecting gold rail at z = -15.075.
+        const float z = -15.395f, top = 1.323f;
         Block(new(0, 1.09f, z + .066f), new(1.511f, .515f, .716f));
         Block(new(0, 1.428f, z + .02f), new(1.151f, .239f, .5f));
         Piece(new(0, .879f, z), new(1.465f, .089f, .54f), _ox, Skin.Timber);

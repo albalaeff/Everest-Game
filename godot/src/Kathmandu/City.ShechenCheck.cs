@@ -175,9 +175,14 @@ public partial class City
                     if (!shoulder && i == path.Length-6)
                     {
                         // Both panels face out over the lower stair.
+                        // Step across the broad tread to see both figures
+                        // in each bay without the middle posts in the way.
                         await Go(Point(0,46.5f));
-                        await Photo("first-kings-left",Look(Player,Point(-3.725f,42.7f)),.30f);
-                        await Photo("first-kings-right",Look(Player,Point(3.725f,42.7f)),.30f);
+                        await Go(Point(-3.55f,46.5f));
+                        await Photo("first-kings-left",Look(Player,Point(-3.725f,42.7f)),.343f);
+                        await Go(Point(3.55f,46.5f));
+                        await Photo("first-kings-right",Look(Player,Point(3.725f,42.7f)),.343f);
+                        await Go(Point(0,46.5f));
                     }
                     await Go(path[i], i == path.Length-2 ? mode+"-enter" :
                         i == path.Length-3 ? mode+"-climb" : null);

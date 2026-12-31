@@ -132,7 +132,7 @@ internal sealed partial class Hall
             Coffers(new(10.1f * side, 5, -13.57f), 5.5f, 16.44f, 4, 11);
             Frieze(new(7 * side, 4.72f, -13.625f), 16.75f, .548f, .52f, PI / 2);
             foreach (float z in new[] { -5, -10, -15, -20 })
-                Column(7 * side, z);
+                Column(7 * side, z, longitudinal: z < -5);
             Column(2.45f * side, -5);
         }
         // The hanging silks finish on the cross beams below the coffer grid.
@@ -144,13 +144,17 @@ internal sealed partial class Hall
         HangJoinery();
     }
 
-    private void Column(float x, float z)
+    private void Column(float x, float z, bool longitudinal = false)
     {
+        // Follow the central crossbeam at the doorway and the return beams
+        // down the aisles. The upper camera solids turn with the carved arms.
+        float along = longitudinal ? PI / 2 : 0;
         Vector3 At(float y) => new(x, y, z);
+        Vector3 Arms(float w, float h, float d) => longitudinal ? new(d,h,w) : new(w,h,d);
         Block(At(2.23f), new(.632f, 4.46f, .632f));
         Block(At(.18f), new(.76f, .36f, .76f));
-        Block(At(3.91f), new(1.29f, .39f, .836f));
-        Block(At(4.275f), new(2.13f, .354f, 1.1f));
+        Block(At(3.91f), Arms(1.29f, .39f, .836f));
+        Block(At(4.275f), Arms(2.13f, .354f, .84f));
         Piece(At(.116f), new(.75f, .232f, .75f), new("a09685"), Skin.Stone);
         Piece(At(.257f), new(.704f, .05f, .704f), _cream, Skin.Stone);
         Piece(At(.311f), new(.655f, .058f, .655f), _pine);
@@ -166,9 +170,9 @@ internal sealed partial class Hall
         Band(3.609f, .61f, .093f, _lapis);
         Band(3.67f, .62f, .029f, _gold, Skin.Leaf);
         Band(3.708f, .63f, .047f, _jade);
-        Piece(At(3.786f), new(.744f, .11f, .766f), _lapis);
-        Piece(At(3.747f), new(.76f, .029f, .781f), _gold, Skin.Leaf);
-        _capitals.Add(new(Basis.Identity, At(4.446f)));
+        Piece(At(3.786f), new(.744f, .11f, .766f), _lapis, yaw:along);
+        Piece(At(3.747f), new(.76f, .029f, .781f), _gold, Skin.Leaf, yaw:along);
+        _capitals.Add(new(new Basis(Vector3.Up, along), At(4.446f)));
         for (int k = 0; k < 4; k++)
         {
             float yaw = k * PI * .5f;

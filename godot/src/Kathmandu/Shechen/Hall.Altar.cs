@@ -147,13 +147,13 @@ internal sealed partial class Hall
                 Drapery(metal, u, -16.05f, 1.008f, .62f, .79f, _scarf, 5, .054f);
                 Block(new(u, .631f, -15.951f), new(.623f, .736f, .081f));
                 Bouquet(metal, new(u, .999f, -16.75f), i + 3 * side);
-                Block(new(u, 1.36f, -16.75f), new(.594f, .73f, .55f));
+                Block(new(u, 1.46f, -16.75f), new(.604f, .93f, .60f));
                 continue;
             }
             FoliatePanel(metal, new(u, .446f, -16.017f), .324f);
             float scale = i == 0 ? 1.36f : 1.12f;
             Lamp(metal, new(u, .999f, -16.77f), scale);
-            Block(new(u, 1 + .2f * scale, -16.77f), new(.32f * scale, .41f * scale, .32f * scale));
+            Block(new(u, 1 + .25f * scale, -16.77f), new(.35f * scale, .505f * scale, .35f * scale));
         }
         for (int i = -3; i <= 3; i++)
         {
@@ -161,6 +161,7 @@ internal sealed partial class Hall
             Piece(new(u, .999f, -16.278f), Vector3.One * 1.31f, _gold, Skin.Leaf, _water);
             Piece(new(u, 1.125f, -16.278f), new(.251f, .004f, .251f), new("afaf94"), Skin.Leaf, _disc);
             metal.Ring(new(u, 1.119f, -16.278f), .142f, .0034f, _honey);
+            Block(new(u, 1.073f, -16.278f), new(.30f, .15f, .30f));
         }
     }
 
@@ -169,7 +170,7 @@ internal sealed partial class Hall
         // Only the crest, finial and gilt foliage break the sight line over
         // the back of the empty seat. Light comes through between the branches.
         Block(new(0, .418f, -16.08f), new(2.49f, .836f, 2.01f));
-        Block(new(0, 1.796f, -16.896f), new(1.76f, 1.56f, .311f));
+        Block(new(0, 1.796f, -16.896f), new(1.99f, 1.56f, .311f));
         Block(new(0, 2.743f, -16.846f), new(.328f, .412f, .16f));
         Block(new(0, 1.049f, -16.282f), new(1.94f, .444f, 1.038f));
         Piece(new(0, .406f, -16.08f), new(2.24f, .812f, 1.82f), _red, Skin.Timber);

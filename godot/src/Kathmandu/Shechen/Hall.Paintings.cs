@@ -68,7 +68,7 @@ internal sealed partial class Hall
         Paint(upper, new(0, 4.099f, -.16f), PI, 3.12f, .759f, v:.102f, h:.685f);
         for (int i = -1; i <= 1; i++)
         {
-            Paint(upper, new(i * 4.5f, 5.576f, -5), PI, 4.418f, .768f, v:.147f, h:.642f);
+            Paint(upper, new(i * 4.5f, 5.576f, -5), PI, 4.418f, .768f, v:.181f, h:.526f);
             Paint(valley, new(i * 4.5f, 8.765f, -5), PI, 4.418f, .62f, v:.774f, h:.226f);
         }
         foreach (int s in new[] { -1, 1 })
@@ -85,14 +85,14 @@ internal sealed partial class Hall
                 if (portrait)
                     Paint(bays, new(13*s,2.885f,z), yaw, 2.184f,3.542f,j/3f,1/3f);
                 else
-                    Paint(valley, new(13*s,2.885f,z), yaw, 2.184f,3.542f,.054f+j*.179f,.404f);
+                    Paint(valley, new(13*s,2.885f,z), yaw, 2.184f,3.542f,j==1 ? .184f : .054f+j*.179f,.404f);
                 Sash(new(13*s,2.575f,z+2.5f),yaw,2.7f,2.65f);
                 if (j != 0)
                 {
                     float mid = z+2.5f;
-                    Paint(upper, new(7*s,5.576f,mid), yaw,4.91f,.766f,v:.144f,h:.64f);
+                    Paint(upper, new(7*s,5.576f,mid), yaw,4.91f,.766f,v:.191f,h:.503f);
                     Paint(valley, new(7*s,8.765f,mid),yaw,4.91f,.62f,v:.774f,h:.226f);
-                    Paint(valley, new(7*s,7.195f,z),yaw,2.195f,2.4f,j*.127f,.581f);
+                    Paint(valley, new(7*s,7.195f,z),yaw,2.195f,2.4f,j==2 ? .184f : j*.127f,.581f);
                     Sash(new(7*s,7.2f,mid),yaw,2.7f,2.4f);
                 }
             }
@@ -112,6 +112,7 @@ internal sealed partial class Hall
             Piece(new(7.3f * s, .328f, -.045f), new(11.38f, .656f, .098f), _ox, Skin.Timber);
             Piece(new(7.3f * s, .665f, -.061f), new(11.4f, .068f, .137f), _jade);
             Piece(new(7.3f * s, .713f, -.063f), new(11.4f, .028f, .149f), _gold, Skin.Leaf);
+            Block(new(1.77f * s, 2.315f, -.096f), new(.34f, 4.63f, .192f));
             Piece(new(1.752f * s, 2.315f, -.082f), new(.303f, 4.63f, .208f), _ox, Skin.Brocade);
             Piece(new(1.917f * s, 2.315f, -.083f), new(.042f, 4.63f, .217f), _gold, Skin.Leaf);
             Piece(new(10 * s, 2.43f, -21.89f), new(5.96f, 4.86f, .232f), _ox, Skin.Timber);
@@ -123,12 +124,13 @@ internal sealed partial class Hall
                 Piece(new(x, 2.451f, -21.607f), new(.59f, .59f, .1f), _jade, roll: PI / 4);
                 Piece(new(x, 2.451f, -21.526f), new(.198f, .198f, .134f), _gold, Skin.Leaf, _bud);
             }
-            Block(new(10 * s, 2.43f, -21.79f), new(5.96f, 4.86f, .42f));
+            Block(new(10 * s, 2.43f, -21.72f), new(5.96f, 4.86f, .56f));
         }
         Mount(south, "study");
         Mount(valley, "valley");
         Mount(upper, "register");
         Mount(bays, "bays");
+        Block(new(0, 4.09f, -.123f), new(3.2f, .98f, .246f));
         Piece(new(0, 4.09f, -.071f), new(3.2f, .98f, .162f), _ox, Skin.Brocade);
         Piece(new(0, 3.65f, -.125f), new(3.78f, .095f, .239f), _gold, Skin.Leaf);
     }

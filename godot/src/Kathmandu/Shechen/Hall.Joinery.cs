@@ -102,7 +102,9 @@ internal sealed partial class Hall
         {
             var normal = (b - a).Cross(c - a).Normalized();
             bool flip = normal.Dot(outwards) > 0;
-            if (flip) normal = -normal;
+            // Godot winds the front clockwise. Choose the face winding and
+            // the outward shading normal independently.
+            if (!flip) normal = -normal;
             void Vertex(Vector3 v)
             {
                 tool.SetNormal(normal);
