@@ -114,6 +114,8 @@ public sealed class Slope
 
     public Terrain Terrain { get; }
 
+    internal Func<string, TravelPace?>? Travel { get; set; }
+
     /// <summary>The glacier's ground off the trail's middle, once the game has handed it in (#338);
     /// none on a mountain of the line alone.</summary>
     public IGlacier? Glacier { get; set; }
