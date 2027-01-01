@@ -203,7 +203,17 @@ func toggle_hud(place: String, label: Label):
     await settle(0.6)
     check(not paused and not label.is_visible_in_tree(), place + " resumes with HUD hidden")
     root.disable_3d = true
-    await key_press(KEY_F4)
+    if place == "kathmandu":
+        check(Input.mouse_mode == Input.MOUSE_MODE_CAPTURED, "resume returns mouse look")
+        for pressed in [true, false]:
+            var physical := InputEventKey.new()
+            physical.physical_keycode = KEY_F4
+            physical.pressed = pressed
+            root.push_input(physical, true)
+            await settle()
+        check(not hidden(), "physical F4 restores HUD and saves")
+    else:
+        await key_press(KEY_F4)
     check(not paused and label.is_visible_in_tree() and saved(), place + " F4 restores HUD and FPS")
     if traffic:
         check(traffic.is_visible_in_tree(), "F4 restores traffic diagnostics")
@@ -230,7 +240,9 @@ func city_settings(label: Label):
     await back("graphics")
     await select("hide-hud")
     check(label.is_visible_in_tree() and saved() and not hidden(), "Settings restores HUD hidden by F4")
+    root.disable_3d = false
     await capture("kathmandu-settings")
+    root.disable_3d = true
     await key_press(KEY_ESCAPE)
     check(paused and line("hide-hud") == null, "Esc returns to the city pause menu")
     # Airport pause menu, fourth row in the 720-unit layout.
