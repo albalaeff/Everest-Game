@@ -82,8 +82,7 @@ internal sealed partial class Visitors : IThrong, IHosts
         {
             body.Radius = room;
             ask.Transform = new(Basis.Identity, World(at, 1.05f));
-            using var hits = _space.IntersectShape(ask, 1);
-            return hits.Count == 0;
+            return _space.IntersectShape(ask, 1).Count == 0;
         }
         return new(2563, Free) { Centre = Centre, Overlook = OnRoof };
     }

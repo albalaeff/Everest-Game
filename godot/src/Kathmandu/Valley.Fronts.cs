@@ -63,9 +63,12 @@ internal sealed partial class Valley
     private static float InFront(in ShopFront front, Vector3 eye) =>
         (eye - front.At).Dot(new(MathF.Sin(front.Yaw), 0, MathF.Cos(front.Yaw)));
 
+    private static bool FacesStreet(in ShopFront front, Vector3 eye) =>
+        InFront(front, eye) > (front.Outside >= 0 ? -4 : -.3f);
+
     private static bool Displayed(in ShopFront front, Vector3 eye, float range = Display) =>
         front.At.DistanceSquaredTo(eye) < range * range &&
-        (InFront(front, eye) > (front.Outside >= 0 ? -4 : -.3f) ||
+        (FacesStreet(front, eye) ||
          // Pots and hanging stock can be seen from beside a doorway.
          front.Outside >= 0 && front.At.DistanceSquaredTo(eye) < (range == Display ? 24 * 24 : 30 * 30));
 
@@ -125,7 +128,7 @@ internal sealed partial class Valley
         near.Fill((Lamplit, default));
         foreach (var (front, shop) in _setOut)
         {
-            if (!shop.Visible) continue;
+            if (!shop.Visible || !FacesStreet(front, eye)) continue;
             float far = front.At.DistanceTo(eye);
             for (int i = 0; i < Lamps; i++)
             {
