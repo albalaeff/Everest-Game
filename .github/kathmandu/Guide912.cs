@@ -30,6 +30,13 @@ public partial class City
         {
             using var image = GetViewport().GetTexture().GetImage();
             save(name, image);
+            if (Panel == Page.Map)
+            {
+                var nearby = Enumerable.Range(0, Places.Length).OrderBy(n =>
+                    KnownBuilding(n).DistanceSquaredTo(Player with { Y = 0 })).Take(3).ToArray();
+                verify(Valley.GuideSites.Nearby(Player).SequenceEqual(nearby),
+                    $"nearest building order {name} {string.Join(",",nearby)}");
+            }
             if (Panel == Page.Play)
             {
                 for (int i=0;i<Places.Length;i++)
@@ -205,6 +212,20 @@ public partial class City
         Shot("final-lane");
         Tap(Key.M);
         verify(Panel == Page.Play && Target == 18, "M closes without changing destination");
+        await Stage(gate, Shechen.Site.Yaw);
+        _pitch = .12f;
+        await Draw(2);
+        Shot("mini-garden-gate");
+        Tap(Key.M);
+        await Draw(3);
+        Point(18);
+        await Draw(11);
+        Shot("at-garden-gate");
+        Tap(Key.M);
+        await Stage(Shechen.Site.Point(0,ShechenPlan.LowerFoot+2), Shechen.Site.Yaw);
+        _pitch = .13f;
+        await Draw(2);
+        Shot("mini-garden-steps");
         var hall = Shechen.Site.Point(0,25);
         stand(hall, Shechen.Site.Yaw);
         _feet.Position = _feet.Position + Vector3.Up*Shechen.Site.Raised(hall);
@@ -256,7 +277,7 @@ public partial class City
         Tap(Key.M);
         await Draw(3);
         var nearest = Enumerable.Range(0, Places.Length).OrderBy(n =>
-            Places[n].Point.DistanceSquaredTo(Player with { Y = 0 })).Take(3).ToArray();
+            KnownBuilding(n).DistanceSquaredTo(Player with { Y = 0 })).Take(3).ToArray();
         for (int row = 0; row < nearest.Length; row++)
         {
             Point(nearest[row], false, new(135, 454 + 54 * row));
