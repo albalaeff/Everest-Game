@@ -258,7 +258,7 @@ public sealed partial class IceTools
             _ => IceCoachSheet.Out,
         });
         _ringLook.SetShaderParameter("now", (float)_ringTime);
-        _ring.Visible = true;
+        _ring.Visible = HudVisibility.Shown;
     }
 
     /// <summary>The coach gone from the screen: its sheet closed, its card, keys and ring taken away.</summary>
