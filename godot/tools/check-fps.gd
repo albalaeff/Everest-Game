@@ -198,7 +198,7 @@ func toggle_hud(place: String, label: Label):
     check(not label.is_visible_in_tree(), place + " ignores F4 in menus")
     await capture(place + "-menu", false)
     if place == "kathmandu":
-        await city_settings(label)
+        await city_settings(label, traffic)
     await key_press(KEY_ESCAPE)
     await settle(0.6)
     check(not paused and not label.is_visible_in_tree(), place + " resumes with HUD hidden")
@@ -217,11 +217,18 @@ func toggle_hud(place: String, label: Label):
     check(not paused and label.is_visible_in_tree() and saved(), place + " F4 restores HUD and FPS")
     if traffic:
         check(traffic.is_visible_in_tree(), "F4 restores traffic diagnostics")
+        await key_press(KEY_ESCAPE)
+        check(paused and not traffic.is_visible_in_tree(), "pause hides diagnostics even with the HUD on")
+        root.disable_3d = false
+        await capture("kathmandu-pause-en")
+        root.disable_3d = true
+        await key_press(KEY_ESCAPE)
+        check(not paused and traffic.is_visible_in_tree(), "resume restores diagnostics")
         await key_press(KEY_F9)
     root.disable_3d = false
     await capture(place + "-restored")
 
-func city_settings(label: Label):
+func city_settings(label: Label, traffic: Control):
     var city := current_scene
     var feet := city.get_node("OnFoot") as Node3D
     var here := feet.global_position
@@ -240,9 +247,12 @@ func city_settings(label: Label):
     await back("graphics")
     await select("hide-hud")
     check(label.is_visible_in_tree() and saved() and not hidden(), "Settings restores HUD hidden by F4")
+    check(not traffic.is_visible_in_tree(), "F9 text stays out of Settings")
     root.disable_3d = false
     await capture("kathmandu-settings")
     root.disable_3d = true
+    await select("language")
+    check(has_text("Hide HUD (F4)") and not hidden() and saved(), "city language change preserves both switches")
     await key_press(KEY_ESCAPE)
     check(paused and line("hide-hud") == null, "Esc returns to the city pause menu")
     # Airport pause menu, fourth row in the 720-unit layout.
@@ -262,6 +272,9 @@ func city_settings(label: Label):
     var choices := line("hide-hud").find_children("*", "Label", true, false)
     await click(choices.back())
     check(hidden() and not label.is_visible_in_tree(), "click hides HUD again")
+    root.disable_3d = false
+    await capture("kathmandu-settings-en", false)
+    root.disable_3d = true
     await click(line("back"))
     check(paused and line("hide-hud") == null and current_scene == city and feet.global_position == here, "Back keeps the same city and position paused")
 

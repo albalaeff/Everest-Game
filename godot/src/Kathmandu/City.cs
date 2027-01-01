@@ -215,6 +215,7 @@ public partial class City : Node3D
         Panel = next;
         Selection = next == Page.Map ? Target : 0;
         GetTree().Paused = next != Page.Play;
+        _overlay?.Refresh();
         Input.MouseMode = next == Page.Play ? Input.MouseModeEnum.Captured : Input.MouseModeEnum.Visible;
         _hud.QueueRedraw();
         _sound.Pause(next != Page.Play);

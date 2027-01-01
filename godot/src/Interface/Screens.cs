@@ -126,7 +126,11 @@ public sealed partial class Screens : CanvasLayer
         Callable.From(Start).CallDeferred();
     }
 
-    public override void _ExitTree() => GetViewport().SizeChanged -= Fit;
+    public override void _ExitTree()
+    {
+        // Benchmark and climb-through runs skip the controls and their resize subscription.
+        if (_root is not null) GetViewport().SizeChanged -= Fit;
+    }
 
     public override void _Input(InputEvent input)
     {
