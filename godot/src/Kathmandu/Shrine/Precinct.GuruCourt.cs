@@ -284,9 +284,9 @@ internal sealed partial class Precinct
         }
         _j.Box(At(0, 2.352f, -.362f), new(2.31f, .098f, .164f), "7f2c23", Timber);
         _j.Box(At(0, 2.414f, -.344f), new(2.38f, .038f, .197f), "b5813c", Gold);
-        _j.Box(At(0, .531f, .508f), new(2.15f, .057f, .051f), "472018", Timber);
+        _j.Box(At(0, .537f, .508f), new(2.17f, .057f, .051f), "472018", Timber);
         _j.Box(At(0, .472f, .527f), new(2.14f, .028f, .053f), "dab165", Gold);
-        _j.Box(At(0, .061f, .512f), new(2.15f, .117f, .039f), "59281e", Timber);
+        _j.Box(At(0, .061f, .512f), new(2.16f, .117f, .039f), "59281e", Timber);
         for (int i = -2; i <= 2; i++)
         {
             float x = i * .416f;
@@ -307,7 +307,7 @@ internal sealed partial class Precinct
         var centre = new Vector3(-7.04f, RoofY, -4.98f);
         Vector3 At(float x, float y, float z) => centre + new Vector3(x, y, z);
         _j.Box(At(0, 1.138f, 0), new(1.84f, .039f, 4.99f), "50362a", Timber);
-        _j.Box(At(.892f, 1.157f, 0), new(.072f, .028f, 4.99f), "765744", Steel);
+        _j.Box(At(.892f, 1.157f, 0), new(.072f, .028f, 4.98f), "765744", Steel);
         _j.Box(At(.904f, .067f, 0), new(.029f, .134f, 4.97f), iron, Steel);
         _j.Box(At(0, .067f, 2.49f), new(1.81f, .134f, .031f), iron, Steel);
         for (int i = 0; i < 6; i++)

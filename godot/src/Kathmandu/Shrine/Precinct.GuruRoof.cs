@@ -72,12 +72,12 @@ internal sealed partial class Precinct
             Name = "ExposedStone", Mesh = new BoxMesh { Size = new(10.24f, .018f, 4.08f), Material = _roofStone },
             Position = new(-.92f, -.005f, -2.04f), VisibilityRangeEnd = 90
         });
-        Wall(new(0, RoofY + .445f, -.12f), new(16.4f, .89f, .34f), "75302f");
+        Wall(new(0, RoofY + .445f, -.12f), new(16.4f, .89f, .34f), "75302f", new(16.42f, .89f, .34f));
         _j.Box(new(0, RoofY + .882f, -.12f), new(16.43f, .086f, .41f), "514033", Stone);
         foreach (int s in new[] { -1, 1 })
         {
             Wall(new(s * 8.08f, RoofY + .51f, -3.95f), new(.24f, 1.02f, 7.68f), Saffron);
-            _j.Box(new(s * 8.08f, RoofY + 1.05f, -3.95f), new(.29f, .09f, 7.68f), Slate, Stone);
+            _j.Box(new(s * 8.08f, RoofY + 1.05f, -3.95f), new(.29f, .09f, 7.71f), Slate, Stone);
             _j.Box(new(s * 5.01f, RoofY + .975f, -.12f), new(6.42f, .13f, .51f), "604333", Stone);
             foreach (float x in new[] { 2.6f, 3.75f, 4.9f, 6.05f, 7.2f }) Jewel(new(x * s, RoofY + .43f, .076f), .35f, 2);
             _j.Box(new(s * 7.71f, RoofY + 1.045f, .12f), new(.57f, .13f, .48f), Umber);
@@ -278,7 +278,7 @@ internal sealed partial class Precinct
             float x = 4.24f + .103f * side;
             foreach (float z in new[] { -.39f, -2.018f })
             {
-                _j.Box(new(x, RoofY + 1.133f, z), new(.044f, 2.266f, .127f), "602820", Timber);
+                _j.Box(new(x, RoofY + 1.138f, z), new(.044f, 2.256f, .127f), "602820", Timber);
                 _j.Box(new(x + side * .023f, RoofY + 1.218f, z), new(.023f, 2.066f, .063f), "b44029");
                 _j.Box(new(x, RoofY + .092f, z), new(.071f, .184f, .13f), "544738", Steel);
                 foreach (float h in new[] { .22f, 2.187f })
@@ -288,6 +288,6 @@ internal sealed partial class Precinct
             _j.Box(new(x + side * .058f, RoofY + 2.407f, -1.204f), new(.052f, .118f, 1.75f), "dec4a3", Lacquer);
             _j.Box(new(x + side * .032f, RoofY + 2.52f, -1.204f), new(.117f, .045f, 1.89f), "b7653d", Timber);
         }
-        _j.Box(new(4.127f, RoofY + .145f, -3.342f), new(.063f, .29f, 2.48f), "933528", Stone);
+        _j.Box(new(4.127f, RoofY + .142f, -3.342f), new(.063f, .296f, 2.48f), "933528", Stone);
     }
 }

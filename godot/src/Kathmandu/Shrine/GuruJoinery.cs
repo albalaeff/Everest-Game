@@ -7,7 +7,7 @@ namespace Everest.Kathmandu.Shrine;
 
 /// <summary>Instanced joinery. The dimensions are in metres even on a turned piece.
 /// Each storey gets one draw per profile and finish, independent of the number of repeats.</summary>
-internal sealed class GuruJoinery
+internal sealed class GuruJoinery(Node3D building)
 {
     internal enum Finish { Paint, Timber, Stone, Gold, Steel, Glass, Lamp, Brocade, Floral, Lacquer }
     private enum Profile { Panel, Moulding, Shaft, Flare, Bead, Ring }
@@ -155,22 +155,25 @@ internal sealed class GuruJoinery
         Turned((a + b) / 2, diameter, d.Length(), colour, f, axes: axis);
     }
 
-    // Read the boxes before instancing. The headless renderer does not retain
-    // MultiMesh transforms and colours for a later readback.
-    internal bool StonePanelsClear(string name)
-    {
-        var seams = new Houses.Seams(null, 0, _ => 0);
-        var panels = _pieces[(Profile.Panel, Finish.Stone)];
-        int piece = 0;
-        foreach (var panel in panels)
-            seams.Box(name, ++piece, panel.Colour.GetHashCode(), panel.Pose);
-        return piece > 0 && seams.Report(.001f, minimumArea: 0) == 0;
-    }
+    // Trace across batches in building coordinates before instancing. The
+    // headless renderer does not retain MultiMesh transforms for readback.
+    private readonly Houses.Seams? _seams = OS.IsDebugBuild() && OS.GetEnvironment("EVEREST_KTM_GURU") == "1"
+        ? new(null, 0, _ => 0) : null;
+    private int _panelCount;
+
+    internal bool PanelsClear() => _panelCount > 0 && _seams?.Report(.001f, minimumArea: 0) == 0;
 
     internal void Mount(Node3D room, string name, float reach)
     {
         foreach (var ((profile, f), pieces) in _pieces)
         {
+            if (_seams != null && profile == Profile.Panel && f != Finish.Glass)
+            {
+                var frame = room == building ? Transform3D.Identity : room.Transform;
+                foreach (var piece in pieces)
+                    _seams.Box($"{room.Name}/{name}/{f}", ++_panelCount, HashCode.Combine(f, piece.Colour), frame * piece.Pose);
+            }
+
             void Instances(Mesh form, float from, float to)
             {
                 var many = new MultiMesh

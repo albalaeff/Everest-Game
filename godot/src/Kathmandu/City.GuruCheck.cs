@@ -18,7 +18,7 @@ public partial class City
         var view = GetViewport();
         bool disabled = view.Disable3D, requested = _outsideView;
         var building = GetNode<Node3D>("Boudhanath/GuruLhakhang");
-        verify(_valley.Boudhanath.StairSurfacesClear, "no competing stone faces on the entrance or internal stairs");
+        verify(_valley.Boudhanath.GuruPanelsClear(), "no competing panel faces on the stairs or across the monastery");
         var wind = GetNode<AudioStreamPlayer>("RoofWind");
         var rain = GetNode<AudioStreamPlayer>("RainAmbience");
         var hall = building.GetNode<Node3D>("Hall");

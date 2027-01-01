@@ -141,11 +141,11 @@ internal sealed partial class Precinct
     {
         // Dark painted coffers, with scalloped edges on the front of the
         // cross beam. Keep the row of suspended lights in the central bay.
-        _j.Box(new(0, 4.813f, -4.92f), new(8.26f, .04f, 5.30f), "264044");
+        _j.Box(new(0, 4.813f, -4.92f), new(8.26f, .04f, 5.31f), "264044");
         foreach (float x in new[] { -3.92f, -2.10f, -.94f, .94f, 2.10f, 3.92f })
         {
             _j.Box(new(x, 4.711f, -4.92f), new(.168f, .172f, 5.30f), "602a26");
-            _j.Box(new(x, 4.618f, -4.92f), new(.19f, .022f, 5.30f), "1b7771");
+            _j.Box(new(x, 4.618f, -4.92f), new(.19f, .022f, 5.29f), "1b7771");
             _j.Box(new(x, 4.603f, -4.92f), new(.059f, .014f, 5.30f), "c69758");
         }
         foreach (float h in new[] { 4.49f, 4.76f })
