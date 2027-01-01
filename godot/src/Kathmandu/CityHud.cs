@@ -1,6 +1,7 @@
 using System;
 using System.Linq;
 using Everest.Core.Kathmandu;
+using Everest.Interface;
 using Godot;
 using static Everest.Kathmandu.City;
 using static Everest.Kathmandu.Streets;
@@ -22,7 +23,7 @@ public partial class CityHud : Node2D
     private void Rect(float x, float y, float w, float h, Color c) => DrawRect(new(x, y, w, h), c);
     public override void _Input(InputEvent input)
     {
-        if (Game == null) return;
+        if (Game == null || HudVisibility.Handle(this, input)) return;
         if (PassportInput(input))
         {
             GetViewport().SetInputAsHandled();
@@ -127,6 +128,7 @@ public partial class CityHud : Node2D
         }
         if (Game.Panel == Page.Play)
         {
+            if (!HudVisibility.Shown) return;
             var player = Flat(Game.Player);
             var nearby = Places.MinBy(p => Flat(p.Point).DistanceSquaredTo(player));
             string district = Game.InTerminal ? "INTERNATIONAL ARRIVALS" : Flat(nearby.Point).DistanceTo(player) < 112 ?
@@ -217,6 +219,7 @@ public partial class CityHud : Node2D
             else if (Game.Panel == Page.Pause)
             {
                 Text("Your purchases are saved for the next new climb.", 60, 191, 16, _ice);
+                Text("F4    Show or hide the HUD during play", 60, 596, 16, _ice);
                 lines = ["Resume Kathmandu", "Everest   /   Mountain menu", Game.Driving ? "Recover vehicle" : "Return to arrivals"];
                 if (Game.CanVisitSquare) lines = [..lines, "Old city walk   /   Durbar Square"];
             }

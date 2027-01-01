@@ -16,6 +16,7 @@ public sealed partial class FpsCounter : CanvasLayer
     };
     private readonly Timer _refresh = new() { Name = "Refresh", WaitTime = 0.25, IgnoreTimeScale = true };
     private int _last = -1;
+    private bool _capturing;
     private Settings _settings = null!;
 
     // Start at the game's menu, after its benchmark guard. Stay beside the current scene
@@ -38,6 +39,7 @@ public sealed partial class FpsCounter : CanvasLayer
         Layer = 20;
         ProcessMode = ProcessModeEnum.Always;
         AddChild(_reading);
+        HudVisibility.Follow(this, ShowReading);
         AddChild(_refresh);
         _refresh.Timeout += Refresh;
         _reading.SetAnchorsPreset(Control.LayoutPreset.TopRight);
@@ -63,7 +65,13 @@ public sealed partial class FpsCounter : CanvasLayer
 
     // Hide the label itself while the climb is being copied. F3 can still switch the layer
     // and save the new preference in that same frame without painting it into the background.
-    internal void SetCapturing(bool capturing) => _reading.Visible = !capturing;
+    internal void SetCapturing(bool capturing)
+    {
+        _capturing = capturing;
+        ShowReading(HudVisibility.Shown);
+    }
+
+    private void ShowReading(bool shown) => _reading.Visible = shown && !_capturing;
 
     internal void SetEnabled(bool enabled)
     {
