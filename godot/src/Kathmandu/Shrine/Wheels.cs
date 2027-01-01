@@ -45,7 +45,21 @@ internal sealed partial class Precinct
     {
         // side_gate in tools/boudha/build.py leaves a 74 × 100 cm painted face at z = .195.
         // Keep the gold display lettering separate from the smaller Laila text.
-        var board = Side(BoudhaPlan.North) * At(x, 1.42f, .197f);
+        var board = Side(BoudhaPlan.North) * At(x, 1.42f, .199f);
+        _root.AddChild(new MeshInstance3D
+        {
+            Name = "Plaque_" + language,
+            Transform = board * At(0, 0, -.002f),
+            Mesh = new QuadMesh { Size = new(.738f, .998f) },
+            MaterialOverride = new StandardMaterial3D
+            {
+                AlbedoTexture = GD.Load<Texture2D>("res://textures/kora_plate.svg"),
+                TextureFilter = BaseMaterial3D.TextureFilterEnum.LinearWithMipmapsAnisotropic,
+                Roughness = .62f
+            },
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+            VisibilityRangeEnd = 24
+        });
         var titleFace = GD.Load<Font>("res://fonts/YatraOne.ttf");
         var body = GD.Load<Font>("res://fonts/Laila.ttf");
         var ivory = new Color("fff1ce");

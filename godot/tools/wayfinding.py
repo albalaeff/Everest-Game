@@ -131,12 +131,15 @@ def road(inbound):
             ]
         )
     else:
-        parts.append(rect(1034, 68, 5, 224, "#cedfd7"))
-        for centre, ne, en in [(643, "गौशाला", "GAUSHALA"), (1510, "नगर केन्द्र", "CITY CENTRE")]:
+        parts.append(rect(1032, 68, 9, 224, "#cedfd7"))
+        for centre, width, ne, en in [
+            (643, 674, "गौशाला", "GAUSHALA"),
+            (1510, 815, "नगर केन्द्र", "CITY CENTRE"),
+        ]:
             parts.extend(
                 [
                     lettering(ne, "Mukta", centre, 108, 660, 127),
-                    lettering(en, "Overpass", centre, 249, 815, 100, tracking=0.028),
+                    lettering(en, "Overpass", centre, 249, width, 100, tracking=0.028),
                 ]
             )
     for sx in [40, 1980]:
@@ -257,7 +260,8 @@ def parcels():
 
 if __name__ == "__main__":
     art = [
-        '<svg xmlns="http://www.w3.org/2000/svg" width="2048" height="2048" viewBox="0 0 2048 2048">',
+        '<svg xmlns="http://www.w3.org/2000/svg" width="2048" height="2048" '
+        'viewBox="0 0 2048 2048">',
         road(False),
         road(True),
         directory(),

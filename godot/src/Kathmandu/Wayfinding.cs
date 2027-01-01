@@ -20,7 +20,8 @@ internal sealed class Wayfinding(Node3D root)
             Roughness = .66f,
             EmissionEnabled = light > 0,
             EmissionTexture = _sheet,
-            Emission = Colors.White,
+            // Add mode sums the swatch and texture. Only the printed ink should glow.
+            Emission = Colors.Black,
             EmissionEnergyMultiplier = light
         };
         root.AddChild(new MeshInstance3D
