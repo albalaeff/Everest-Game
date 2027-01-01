@@ -12,7 +12,7 @@ internal sealed partial class Valley
     internal readonly List<(Vector3 Wall, Vector3 Normal, string Sign, bool Open)> Fronts = [];
 
     // Keep the former names available to NearbyTrade until all neighbours have been chosen.
-    private readonly List<(int Index, int Slot)> _newSigns = [];
+    private readonly List<(int Index, string Name)> _newSigns = [];
 
     // Dressing has its own seed so a change to the stock never moves a whole street.
     private readonly Random _detail = new(492);
@@ -102,7 +102,7 @@ internal sealed partial class Valley
         if (store && !original)
         {
             slot = Stores[^1].Call("sign_slot").AsInt32();
-            _newSigns.Add((Fronts.Count - 1, slot));
+            _newSigns.Add((Fronts.Count - 1, Stores[^1].Call("store_name").AsString()));
         }
         if (!busy && (area is District.Lazimpat or District.Baluwatar or District.Bhaktapur ||
             area == District.Residential && !open))

@@ -2,6 +2,7 @@ extends Node3D
 ## One floor, no transfers between scenes. The shell, silhouettes and collision stay resident.
 const Shutter := preload("res://src/Kathmandu/ShopShutter.gd")
 var _shutter: Shutter
+var _customer := false
 const Kit := preload("res://src/Kathmandu/ShopKit.gd")
 # Fittings on the back wall must reach past the room-centred exit radius.
 const FIT_LIMIT := 66.
@@ -13,7 +14,7 @@ const Expedition := preload("res://src/Kathmandu/ShopExpedition.gd")
 const Market := preload("res://src/Kathmandu/ShopMarket.gd")
 const Local := preload("res://src/Kathmandu/ShopLocal.gd")
 const TRADES := {
-    "trek":["ALPINE WORKSHOP","BOOTS   /   GAITERS","DOWN   /   SHELLS","94362e",32],
+    "trek":["KHUMBU ALPINE","BOOTS   /   GAITERS","DOWN   /   SHELLS","94362e",32],
     "oxygen":["SUMMIT OXYGEN","REGULATORS","SPARES   /   CASES","27587d",33],
     "kirana":["ASON PROVISIONS","दाल र चामल","मसला","206454",34],
     "craft":["COURTYARD CRAFTS","BOWLS","BRASSWORK","914337",11],
@@ -65,6 +66,7 @@ var _readout: Label3D
 var _receipt := 0.
 var _sample: Node3D
 var _offered := false
+var _paper: AudioStreamPlayer3D
 var _slide := 0.
 var _rpm := 0.
 var _night := false
@@ -143,9 +145,15 @@ func schedule(minute: int) -> void:
     if _shutter:
         _shutter.schedule(minute)
 
+func customer_inside(present: bool) -> void:
+    _customer = present
+
+func admitting() -> bool:
+    return not _shutter or _shutter.admitting()
+
 func shutter(player: Vector3, dt: float) -> void:
     if _shutter:
-        _shutter.advance(player,dt)
+        _shutter.advance(player,dt,_customer)
 
 func closed() -> bool:
     return _shutter != null and _shutter.closed()
@@ -627,7 +635,7 @@ func visit(eye: Vector3, dt: float) -> void:
     if _steam:
         _steam.emitting = nearby and d < 14.*14. and _power
     if not _anchor and _offered and not can_inspect(eye):
-        _offered = false
+        _offer(false)
     if nearby:
         _operate(dt)
     elif _receipt > 0:
@@ -654,6 +662,38 @@ func set_conditions(night: bool, raining: bool, power: bool) -> void:
     _rain = raining
     _power = power
 
+# Give each showroom one identifiable piece to examine, instead of fitting
+# a whole shelf arrangement onto a shallower moving surface.
+const SAMPLES := {
+    "trek":[["boots","hiking boots"],["goggles","snow goggles"],["headlamp","headlamp"]],
+    "oxygen":[["regulator","regulator"],["hose","oxygen hose"],["mask","oxygen mask"]],
+    "kirana":[["jar_big","spice jar"],["rice_bag","rice bag"],["jar_label","pickle jar"]],
+    "craft":[["bowl_sing","singing bowl"],["butter_lamp","butter lamp"],["prayer_drum","prayer wheel"]],
+    "momo":[["momo_plate","momo plate"],["thali","thali"],["steamer","steamer"]],
+    "tea":[["tea_glass","chiya glass"],["biscuits","biscuits"],["kettle","kettle"]],
+    "textile":[["shawl_fold","folded shawl"],["bolt_flat","folded cloth"],["topi","Dhaka topi"]],
+    "pharmacy":[["first_aid","first aid kit"],["soap","soap"],["medicine_box","sealed carton"]],
+    "mobile":[["phone","handset"],["charger","charger"],["phone_box","boxed phone"]],
+    "barber":[["clippers","clippers"],["combs","comb set"],["aftershave","aftershave bottle"]],
+    "tailor":[["scissors","tailoring shears"],["tape","measuring tape"],["cone","thread cone"]],
+    "butcher":[["eggs","egg tray"],["tray_steel","steel tray"],["carton","packing carton"]],
+    "produce":[["nanglo","nanglo"],["poly_bag","packed produce"],["nanglo","winnowing tray"]],
+    "mithai":[["sweet_box","mithai box"],["tray_laddu","laddu"],["tray_jalebi","jalebi"]],
+    "books":[["map_folded","trekking map"],["book","book"],["notebook","notebook"]],
+    "cafe":[["coffee_bag","coffee beans"],["cup","coffee cup"],["tray_cake","cake selection"]]
+}
+
+func _tray_good(kit: Kit) -> void:
+    if _trade in Local.STOCK:
+        (_stock as Local).tray(kit,_trade,_layout)
+        return
+    var good: String = SAMPLES[_trade][_layout][0]
+    var box := Kit.bounds(good)
+    var scale_ := minf(1.,minf(.54/box.size.x,minf(.39/box.size.y,.381/box.size.z)))
+    var foot := box.get_center()
+    foot.y = box.position.y
+    _stock.put(kit,good,Vector3(0,.036,-.008)-foot*scale_,0,_layout,scale_)
+
 # A physical sliding tray keeps the sample supported, even when the visitor walks away.
 # Inspecting it never adds goods to the expedition manifest.
 func _make_sample() -> void:
@@ -661,12 +701,10 @@ func _make_sample() -> void:
     _fittings.add_child(_sample)
     _sample.position = Vector3(.126,1.02,-5.91)
     var kit := Kit.new(_sample,19.)
-    kit.box(Vector3(0,.018,0),Vector3(.589,.036,.436),OAK,"wood")
+    kit.box(Vector3(0,.017,0),Vector3(.589,.034,.436),OAK,"wood")
     kit.box(Vector3(0,.036,.206),Vector3(.589,.046,.023),BRASS,"brass")
-    if _trade in Local.STOCK:
-        (_stock as Local).tray(kit,_trade,_layout)
-    else:
-        _stock.shelf(kit,_trade,Vector3(0,.036,0),_layout+2)
+    kit.box(Vector3(0,.035,-.008),Vector3(.558,.002,.398),CREAM,"paper")
+    _tray_good(kit)
     kit.flush()
 
 func can_inspect(eye: Vector3) -> bool:
@@ -677,11 +715,22 @@ func sample_prompt() -> String:
         return "E   Return the tray"
     if _trade in Local.STOCK:
         return "E   Inspect " + Local.NAMES[Local.sample(_trade,_layout)]
-    return "E   Inspect the sample"
+    return "E   Inspect the " + SAMPLES[_trade][_layout][1]
 
 func inspect_sample(eye: Vector3) -> void:
     if can_inspect(eye):
-        _offered = not _offered
+        _offer(not _offered)
+
+func _offer(out: bool) -> void:
+    _offered = out
+    if not _paper:
+        _paper = AudioStreamPlayer3D.new()
+        _paper.unit_size = 1.
+        _paper.max_distance = 3.
+        _paper.volume_db = -12.
+        _sample.add_child(_paper)
+    _paper.stream = preload("res://sounds/city/pageOpen.ogg") if out else preload("res://sounds/city/pageClose.ogg")
+    _paper.play()
 
 func _operate(dt: float) -> void:
     if not _anchor:

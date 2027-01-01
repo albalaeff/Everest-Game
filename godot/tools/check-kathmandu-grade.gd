@@ -656,11 +656,14 @@ func check_storefronts():
     var route := PhysicsShapeQueryParameters3D.new()
     route.shape = feet.get_child(0).shape
     route.collision_mask = 1
-    var names := {}
+    var layouts := {}
     var n := 0
     for room in current_scene.find_children("ShopRoom*", "Node3D", false, false):
         var trade: String = room.store_name()
-        names[trade] = names.get(trade,0)+1
+        var seen: Array = layouts.get_or_add(room._trade,[])
+        if room._layout not in [0,1,2] or room._layout in seen:
+            fail("Duplicate or invalid layout " + trade,room.position)
+        seen.append(room._layout)
         var here: Vector3 = room.to_global(Vector3(0,.965,.35))
         var back: Vector3 = room.to_global(Vector3(0,.965,-4.75))
         for reverse in [false,true]:
@@ -686,8 +689,8 @@ func check_storefronts():
         if absf(floor_at(at)-at.y) > .016:
             fail("Missing shop floor " + trade,at)
         n += 1
-    print("KTM SHOP rooms=", n, " trades=", names.size())
-    if n != 57 or names.size() != 21 or names.values().count(3) != 18 or names.values().count(1) != 3:
+    print("KTM SHOP rooms=", n, " trades=", layouts.size())
+    if n != 63 or layouts.size() != 21:
         fail("Missing shop family",GATE)
 
 func shop_walk(index: int, expected_receipt: String):
