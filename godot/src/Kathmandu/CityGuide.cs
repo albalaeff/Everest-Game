@@ -28,7 +28,7 @@ internal sealed class CityGuide(float width)
         7 => new("Indra Chowk", "Cloth market", "Follow the bend past the stalls", -65,-22,103),
         8 => new("New Road", "Shopping street", "Arcades east of the square", -26,57,84),
         9 => new("Dharahara", "Sundhara", "Look west for the white tower", 29,70,87),
-        10 => new("Singha Durbar", "Government palace", "View the columns from the gate", 13,63,112),
+        10 => new("Singha Durbar", "Government palace", "View the columns from the gate", 26,63,112),
         11 => new("Lazimpat", "Garden quarter", "Twin pavilions behind the trees", 4,-58,86),
         12 => new("Baluwatar", "Residential quarter", "White terraces with blue trim", 9,-58,91),
         13 => new("Swayambhu", "Swayambhunath", "Climb the east stair on foot", -16,-65,104),

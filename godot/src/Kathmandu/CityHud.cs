@@ -13,13 +13,15 @@ public partial class CityHud : Node2D
     private readonly Color _dark = new("0e1b23ed"), _orange = new("ffae51"), _ice = new("b5d8e6"), _white = new("f5f4ec");
     private readonly Font _font = GD.Load<Font>("res://fonts/Inter.ttf"), _display = GD.Load<Font>("res://fonts/Jost.ttf");
     private float _scale, _width, _rowY;
-    private float Row => Game.Panel == Page.Map ? 414f / Places.Length : 45;
+    private const float Row = 45;
     public int Count => Game.Panel switch { Page.Pause => Game.CanVisitSquare ? 4 : 3, Page.Journal => Notes.Length, Page.Map => Places.Length, Page.Checkout => Game.Shop!.Stock.Length, _ => 1 };
 
     private void Text(string text, float x, float y, int size, Color color, bool title = false) =>
         DrawString(title ? _display : _font, new(x, y), text, HorizontalAlignment.Left, -1, size, color);
 
     private void Rect(float x, float y, float w, float h, Color c) => DrawRect(new(x, y, w, h), c);
+    public override void _Ready() => TextureFilter = TextureFilterEnum.LinearWithMipmaps;
+
     public override void _Input(InputEvent input)
     {
         if (Game == null) return;
@@ -28,10 +30,15 @@ public partial class CityHud : Node2D
             GetViewport().SetInputAsHandled();
             return;
         }
+        var panel = Game.Panel;
+        int before = Game.Selection;
         Game.Handle(input);
+        if (panel == Page.Map && (Game.Panel == Page.Map && before != Game.Selection ||
+            input is InputEventKey { Pressed: true, Keycode: Key.Enter or Key.KpEnter or Key.E })) _accent = 1;
         if (Game.Panel == Page.Play || _scale <= 0) return;
         if (input is InputEventMouse mouse)
         {
+            if (Game.Panel == Page.Map) { GuideInput(mouse); return; }
             var p = mouse.Position / _scale;
             int row = (int)MathF.Floor((p.Y - _rowY) / Row);
             if (p.X < 55 || p.X > 495 || row < 0 || row >= Count) return;
@@ -51,66 +58,6 @@ public partial class CityHud : Node2D
     }
 
     private static Vector2 Flat(Vector3 v) => new(v.X, v.Z);
-    private void Chart(bool large)
-    {
-        var center = large ? new Vector2(525 + (_width - 550) / 2, 364) : new Vector2(135, 564);
-        float extent = large ? Math.Min(_width - 560, 935) : 208;
-        float across = Math.Max(Math.Abs(Game.Player.X), Math.Abs(Game.Player.Z + 46));
-        float scale = large ? extent / Math.Max(1520, 2 * across + 48) : Game.Driving ? .64f : 1.55f;
-        var origin = large ? new Vector2(0, -46) : Flat(Game.Player);
-        Vector2 At(Vector3 p) => center + (Flat(p) - origin) * scale;
-        float radius = extent / 2;
-        bool In(Vector2 v) => large || (Math.Abs(v.X - center.X) < radius && Math.Abs(v.Y - center.Y) < radius);
-        if (!large) Rect(center.X - radius - 5, center.Y - radius - 5, extent + 10, extent + 10, _dark);
-        void Stroke(Vector2 a, Vector2 b, Color color, float width)
-        {
-            if (!large)
-            {
-                float start = 0, end = 1;
-                Vector2 v = b - a;
-                for (int axis = 0; axis < 2; axis++)
-                {
-                    float d = center[axis] - a[axis];
-                    if (Math.Abs(v[axis]) < .001f) { if (Math.Abs(d) > radius) return; continue; }
-                    float t = (d - radius) / v[axis], u = (d + radius) / v[axis];
-                    start = Math.Max(start, Math.Min(t, u));
-                    end = Math.Min(end, Math.Max(t, u));
-                }
-                if (start >= end) return;
-                b = a + v * end; a += v * start;
-            }
-            DrawLine(a, b, color, width, true);
-        }
-        Stroke(At(P(477, -145)), At(P(477, 305)), new("4684a2"), large ? 6 : 9);
-        foreach (var road in Roads)
-            Stroke(At(road.A), At(road.B), new("687a81"), large ? road.Width * .36f : road.Width * scale);
-        var route = large ? Guide(Game.Player, Places[Game.Selection].Point) : Game.Route;
-        if (large || (Game.Collected && !Game.OnWalk))
-            for (int i = 1; i < route.Length; i++) Stroke(At(route[i - 1]), At(route[i]), _orange, large ? 3 : 4);
-        for (int i = 0; i < Places.Length; i++)
-        {
-            var p = At(Places[i].Point);
-            if (!In(p)) continue;
-            bool selected = i == (large ? Game.Selection : Game.Target);
-            DrawCircle(p, selected ? 8 : 5, selected ? _orange : _ice);
-            if (large)
-            {
-                float offset = Places[i].Name.StartsWith("Dharahara") ? 18 : -6;
-                Text((i + 1).ToString(), p.X + 7, p.Y + offset, 15, selected ? _orange : _white);
-            }
-        }
-        if (!Game.Driving && In(At(Game.Vehicle.Position)))
-        {
-            var p = At(Game.Vehicle.Position);
-            Rect(p.X - 5, p.Y - 5, 10, 10, _orange);
-        }
-        Vector2 player = At(Game.Player);
-        var forward = Vector2.Up.Rotated(-Game.Heading);
-        var right = forward.Orthogonal();
-        DrawColoredPolygon([player + forward * 11, player - forward * 8 + right * 7, player - forward * 4, player - forward * 8 - right * 7], _white);
-        Text("N", center.X - 5, large ? 96 : 478, 12, _white);
-    }
-
     public override void _Draw()
     {
         if (Game == null || PresentingPassport) return;
@@ -119,6 +66,7 @@ public partial class CityHud : Node2D
         _width = size.X / _scale;
         DrawSetTransform(Vector2.Zero, 0, Vector2.One * _scale);
         if (Game.Fade > 0) Rect(0, 0, _width, size.Y / _scale, new(0, 0, 0, Math.Min(1, Game.Fade)));
+        if (Game.Panel == Page.Map) { GuidePage(size); return; }
         var trip = Game.Trip;
         if (Game.Panel == Page.Journal)
         {
@@ -143,11 +91,11 @@ public partial class CityHud : Node2D
             Text(task, label + 20, 80, 20, _white, true);
             if (trip.Cleared && !Game.InTerminal && !Game.Loading)
             {
-                Chart(false);
+                StreetGuide();
                 var dest = Game.Collected ? Places[Game.Target].Point : Car;
-                var meters = player.DistanceTo(Flat(dest));
+                var meters = Game.Collected && Game.Route.Length > 1 ? CityGuide.Length(Game.Route) : player.DistanceTo(Flat(dest));
                 Rect(26, 426, 218, 29, _dark);
-                Text(Game.OnWalk ? "ON FOOT" : meters >= 1000 ? $"{meters / 1000:F1} km" : $"{meters:F0} m", 38, 446, 15, _white);
+                Text(Game.OnWalk ? "ON FOOT" : Metres(meters), 38, 446, 15, _white);
                 Text("M    MAP", 168, 446, 13, _ice);
                 if (Game.Driving)
                 {
@@ -183,14 +131,12 @@ public partial class CityHud : Node2D
         }
         else
         {
-            bool map = Game.Panel == Page.Map;
             Rect(0, 0, _width, Math.Max(720, size.Y / _scale), new("08152270"));
-            Rect(30, 40, map ? _width - 60 : 520, 635, _dark);
+            Rect(30, 40, 520, 635, _dark);
             Text("EVEREST     /     NEPAL      +      01", 60, 89, 15, _ice, true);
             var heading = Game.Panel switch
             {
                 Page.Pause => "Locations",
-                Page.Map => "Kathmandu",
                 Page.Passport => "Passport control",
                 Page.Bag => "Expedition supplies",
                 _ => Game.Shop!.Name
@@ -198,14 +144,7 @@ public partial class CityHud : Node2D
             Text(heading, 58, 150, 41, _white, true);
             string[] lines;
             _rowY = 225;
-            if (map)
-            {
-                Chart(true);
-                _rowY = 192;
-                Text("Select a destination to set your route.", 60, 176, 16, _ice);
-                lines = Places.Select((p, i) => $"{i + 1}     {p.Name}").ToArray();
-            }
-            else if (Game.Panel == Page.Passport)
+            if (Game.Panel == Page.Passport)
             {
                 Text("TRIBHUVAN INTERNATIONAL AIRPORT", 60, 195, 15, _ice);
                 Text("Purpose of visit", 60, 267, 16, _ice);
@@ -242,7 +181,7 @@ public partial class CityHud : Node2D
             {
                 float y = _rowY + i * Row;
                 if (i == Game.Selection) { Rect(56, y, 443, Row - 2, new("30404a")); Rect(56, y, 3, Row - 2, _orange); }
-                Text(lines[i], 72, y + (map ? 17 : 29), map ? 17 : 20, i == Game.Selection ? _orange : _white, true);
+                Text(lines[i], 72, y + 29, 20, i == Game.Selection ? _orange : _white, true);
             }
             Text("↑ ↓    Choose       Enter    Select       Esc    Back", 60, 637, 16, _ice);
         }
