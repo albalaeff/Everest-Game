@@ -115,6 +115,8 @@ def model(good):
 def far(surfaces):
     """What a plain block needs to pass for the good from across the street: its mean colour,
     how much of it is dyed, and its largest print."""
+    from form import PRINT
+
     p, c, k, t = [], [], [], []
     base = 0
     for _glass, q, _n, _uv, colour, kind, tris in surfaces:
@@ -125,13 +127,16 @@ def far(surfaces):
     first = t[:, 0]
     prints = np.round(k[first, 1]).astype(int)
     sizes = {int(f): float(area[prints == f].sum()) for f in set(prints[prints > 0])}
-    best = max(sizes, key=sizes.get, default=0)
+    # A packaged item has two distinct covers. At distance retain the front
+    # even if the crimp, flaps and sides reduce its share of the total area.
+    front = PRINT["parcel"] + 1
+    best = front if front in sizes else max(sizes, key=sizes.get, default=0)
     open_ = c[first, 3:]
     mean = ((c[first, :3] * (0.45 + 0.55 * open_)) * area[:, None]).sum(0) / area.sum()
     return dict(
         colour=[round(float(x), 3) for x in mean],
         dyed=round(float(area[(k[first, 0] + 0.1) % 1 > 0.3].sum() / area.sum()), 3),
-        family=best if sizes.get(best, 0) > 0.25 * area.sum() else 0,
+        family=best if best == front or sizes.get(best, 0) > 0.25 * area.sum() else 0,
     )
 
 

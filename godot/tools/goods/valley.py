@@ -5,6 +5,7 @@ import sys
 import numpy as np
 from bake import model, write
 from form import Good, fbm, rgb, soften
+from parcels import carton, pouch
 
 BRONZE = "e4b768"
 CLAY = "b46141"
@@ -30,10 +31,15 @@ def turn(g, points, colour, stuff, **kw):
 
 def bead(g, radius, height, thick, colour, stuff="brass", waves=0):
     """Rolled edges and the raised slip bands the potter trails while turning the vessel."""
-    a = np.linspace(0, 2 * np.pi, 129 if g.fine else 65)
-    y = height + 2.4 * np.sin(a * waves)
-    path = np.stack((radius * np.sin(a), y, radius * np.cos(a)), axis=1) / 1000
-    g.tube(path, thick / 1000, colour, stuff, sides=18 if g.fine else 10, caps=False)
+    # A periodic section, including the last ring of a scalloped band. A swept
+    # tube can accumulate twist and leave a hairline crack where its ends meet.
+    a, b = np.meshgrid(
+        np.linspace(0, 2 * np.pi, 129 if g.fine else 65),
+        np.linspace(0, 2 * np.pi, 19 if g.fine else 11),
+    )
+    r = radius + thick * np.cos(b)
+    y = height + 2.4 * np.sin(a * waves) + thick * np.sin(b)
+    g.grid(np.stack((r * np.sin(a), y, r * np.cos(a)), axis=2) / 1000, colour, stuff, wrap=True)
 
 
 def ghaito(fine):
@@ -135,7 +141,8 @@ def diyo(fine):
     )
     # Small stamped dots around the inside of the broad rim.
     for a in np.linspace(0.45, 2 * np.pi - 0.45, 19):
-        g.at(0.0525 * np.sin(a), 0.034, 0.0525 * np.cos(a)).ball(
+        r = 0.0525 * tip(a, 0.0348)
+        g.at(r * np.sin(a), 0.0348, r * np.cos(a)).ball(
             0.002, 0.0014, 0.002, "da9068", "food", 28 if fine else 14, 14 if fine else 7
         )
     return g
@@ -355,16 +362,21 @@ def caddy(fine):
                 0.0524 * np.sin(1.59 * (u - 0.5)),
                 0.014 + 0.104 * v,
                 0.0524 * np.cos(1.59 * (u - 0.5)),
-            ), 64 if fine else 32, 4, IVORY, "paper", print_=face,
+            ),
+            64 if fine else 32,
+            4,
+            IVORY,
+            "paper",
+            print_=face,
         )
-    g.at(0.052,0.010,0).box(0.0018,0.119,0.004,BRONZE,"brass",r=0.0007,seg=2)
+    g.at(0.052, 0.010, 0).box(0.0018, 0.119, 0.004, BRONZE, "brass", r=0.0007, seg=2)
     if fine:
         g.at()
-        bead(g,36,159,0.8,INK,"enamel")
+        bead(g, 36, 159, 0.8, INK, "enamel")
         for i in range(12):
             a = i * np.pi / 6
-            g.at(0.020*np.sin(a),0.159,0.020*np.cos(a),ry=i*30).ball(
-                0.0045,0.0009,0.013,"844124","enamel",22,10
+            g.at(0.020 * np.sin(a), 0.159, 0.020 * np.cos(a), ry=i * 30).ball(
+                0.0045, 0.0009, 0.013, "844124", "enamel", 22, 10
             )
     return g
 
@@ -486,7 +498,7 @@ def lokta_lamp(fine):
                 (84, y + 20),
                 (72, y + 20),
                 (72, y + 8),
-                (0 if not y else 72, y + 8),
+                (0, y + 8) if not y else (72, y),
             ],
             "75422e",
             "wood",
@@ -608,7 +620,10 @@ def sel_roti(fine):
         return rgb("d8903c") + fbm(p, 92)[:, None] * np.array([0.12, 0.19, 0.05])
 
     for j in range(3):
-        a, b = np.meshgrid(np.linspace(0, 2 * np.pi, 193 if fine else 97), np.linspace(0, 2 * np.pi, 41 if fine else 19))
+        a, b = np.meshgrid(
+            np.linspace(0, 2 * np.pi, 193 if fine else 97),
+            np.linspace(0, 2 * np.pi, 41 if fine else 19),
+        )
         rr = 0.013 + 0.0013 * np.sin(13 * a + j) + 0.001 * np.cos(b * 5 + a * 7)
         # Bubbles caught in the fried crust, periodic at both joins.
         if fine:
@@ -655,17 +670,17 @@ def dhau(fine):
         # Air pockets in the skin of the curd. Keep the outer ring clear of the rim.
         rng = np.random.default_rng(655)
         for i in range(42):
-            a = 2.39996*i
-            r = 0.046*np.sqrt(i/42)
-            w = rng.uniform(0.0006,0.0024)
-            g.at(r*np.sin(a),0.066+r/46,r*np.cos(a)).ball(w,w*0.48,w,"f7eac5","food",16,8,value=0.82)
+            a = 2.39996 * i
+            r = 0.046 * np.sqrt(i / 42)
+            w = rng.uniform(0.0006, 0.0024)
+            g.at(r * np.sin(a), 0.066 + r / 46, r * np.cos(a)).ball(
+                w, w * 0.48, w, "f7eac5", "food", 16, 8, value=0.82
+            )
     return g
 
 
 def main():
     library = {}
-    from parcels import carton, pouch
-
     objects = (
         ghaito,
         thimi,
@@ -685,8 +700,8 @@ def main():
         sel_roti,
         dhau,
     )
-    goods = [make(fine) for make in objects for fine in (False,True)]
-    goods.extend((carton(),pouch()))
+    goods = [make(fine) for make in objects for fine in (False, True)]
+    goods.extend((carton(), pouch()))
     for g in goods:
         name, surfaces = model(g)
         points = np.vstack([s[1] for s in surfaces])
@@ -695,7 +710,13 @@ def main():
         assert np.isfinite(points).all() and abs(points[:, 1].min()) < 0.001
         if name == "karahi":
             assert abs(points[:, 0].min() + points[:, 0].max()) < 0.0001
-        assert 2500 <= count <= (80000 if g.fine else 22000)
+        if g.fine:
+            regular = library[name.removesuffix("_fine")]
+            assert count > sum(len(s[-1]) for s in regular)
+            original = np.vstack([s[1] for s in regular])
+            np.testing.assert_allclose(points.min(0), original.min(0), atol=0.002)
+            np.testing.assert_allclose(points.max(0), original.max(0), atol=0.002)
+        assert (10000 if g.fine else 2500) <= count <= (80000 if g.fine else 22000)
         library[name] = surfaces
     write(sys.argv[1], library)
 
