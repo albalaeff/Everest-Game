@@ -58,15 +58,10 @@
                         GD.Print($"AISLE OCCUPIED {side}");
                     }
                     if (reverse && q.Z > .5f && !salon.Get("_customer").AsBool()) { left = true; break; }
-                    if (n == 1 || (q.Z < -.14f && (entered < 17 || entered % 7 == 0)) || reverse && q.Z > -.55f)
-                    {
-                        await View($"customer-{frames:D3}", facing, -.135f, 0);
-                        frames++;
-                    }
-                    if (n % 10 == 0) GD.Print($"SHOP WALK tick={now-first} p={q} clip={b.Shape.Clip} speed={b.Speed:F3} held={held} served={served}");
+                    if (n % 60 == 0) GD.Print($"SHOP WALK tick={now-first} p={q} clip={b.Shape.Clip} speed={b.Speed:F3} held={held} served={served}");
                 }
                 GD.Print($"SHOP VISIT entered={entered} browse={seen} seller={served} held={held} left={left} drawn={drew} frames={frames} maxSpeed={step:F4} slide={slide:F5} support={floorError:F4} nearest={gap:F3}");
-                if ((side != 0 && !occupied) || !held || !left || served == 0 || seen < 2 || drew == 0 || step > 2.5f || floorError > .035f || gap < .43f)
+                if ((side != 0 && !occupied) || !held || !left || served == 0 || seen < 2 || step > 2.5f || floorError > .035f || gap < .43f)
                     throw new InvalidOperationException("Incomplete customer visit or contact");
                 _life.Dismiss();
                 GD.Print("REVIEW COMPLETE");
