@@ -22,7 +22,7 @@ PRINT = {
     for i, n in enumerate(
         "noodles biscuit carton jar bottle medicine cover spine map screen handset cloth sachet"
         " dial gear sack soap price coffee tin"
-        " poster board thangka tv tee tile paint shoebox".split()
+        " poster board thangka tv tee tile paint shoebox parcel parcel_back".split()
     )
 }
 

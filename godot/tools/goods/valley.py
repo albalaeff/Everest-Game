@@ -18,22 +18,26 @@ class ValleyGood(Good):
 
     refine = False
 
+    def __init__(self, name, fine):
+        super().__init__(name + ("_fine" if fine else ""))
+        self.fine = fine
+
 
 def turn(g, points, colour, stuff, **kw):
     """Rounded wheel-thrown profiles, drawn in millimetres, including the return inside the lip."""
-    g.lathe(soften(np.array(points) / 1000), colour, stuff, seg=64, **kw)
+    g.lathe(soften(np.array(points) / 1000), colour, stuff, seg=128 if g.fine else 64, **kw)
 
 
 def bead(g, radius, height, thick, colour, stuff="brass", waves=0):
     """Rolled edges and the raised slip bands the potter trails while turning the vessel."""
-    a = np.linspace(0, 2 * np.pi, 65)
+    a = np.linspace(0, 2 * np.pi, 129 if g.fine else 65)
     y = height + 2.4 * np.sin(a * waves)
     path = np.stack((radius * np.sin(a), y, radius * np.cos(a)), axis=1) / 1000
-    g.tube(path, thick / 1000, colour, stuff, sides=8, caps=False)
+    g.tube(path, thick / 1000, colour, stuff, sides=18 if g.fine else 10, caps=False)
 
 
-def ghaito():
-    g = ValleyGood("ghaito")
+def ghaito(fine):
+    g = ValleyGood("ghaito", fine)
     turn(
         g,
         [
@@ -73,8 +77,8 @@ def ghaito():
     return g
 
 
-def thimi():
-    g = ValleyGood("thimi")
+def thimi(fine):
+    g = ValleyGood("thimi", fine)
     turn(
         g,
         [
@@ -105,8 +109,8 @@ def thimi():
     return g
 
 
-def diyo():
-    g = ValleyGood("diyo")
+def diyo(fine):
+    g = ValleyGood("diyo", fine)
 
     def tip(a, y):
         return 1 + 0.42 * np.maximum(0, np.cos(a)) ** 14 * (y / 0.035) ** 1.4
@@ -132,13 +136,13 @@ def diyo():
     # Small stamped dots around the inside of the broad rim.
     for a in np.linspace(0.45, 2 * np.pi - 0.45, 19):
         g.at(0.0525 * np.sin(a), 0.034, 0.0525 * np.cos(a)).ball(
-            0.002, 0.0014, 0.002, "da9068", "food", 10, 6
+            0.002, 0.0014, 0.002, "da9068", "food", 28 if fine else 14, 14 if fine else 7
         )
     return g
 
 
-def cup():
-    g = ValleyGood("chiya_cup")
+def cup(fine):
+    g = ValleyGood("chiya_cup", fine)
     turn(
         g,
         [
@@ -171,7 +175,7 @@ def cup():
         "ffffff",
         "glaze",
         n=30,
-        sides=14,
+        sides=32 if fine else 16,
         dye=True,
     )
     bead(g, 42.6, 78, 1.6, INK, "glaze")
@@ -179,8 +183,8 @@ def cup():
     return g
 
 
-def karuwa():
-    g = ValleyGood("karuwa")
+def karuwa(fine):
+    g = ValleyGood("karuwa", fine)
     turn(
         g,
         [
@@ -240,8 +244,8 @@ def karuwa():
     return g
 
 
-def lota():
-    g = ValleyGood("copper_lota")
+def lota(fine):
+    g = ValleyGood("copper_lota", fine)
     turn(
         g,
         [
@@ -273,8 +277,8 @@ def lota():
     return g
 
 
-def karahi():
-    g = ValleyGood("karahi")
+def karahi(fine):
+    g = ValleyGood("karahi", fine)
     turn(
         g,
         [
@@ -308,15 +312,15 @@ def karahi():
             BRONZE,
             "brass",
             n=32,
-            sides=12,
+            sides=28 if fine else 14,
         )
         for z in (-0.033, 0.033):
             g.at(x * 0.94, 0.046, z).ball(0.007, 0.007, 0.007, BRONZE, "brass")
     return g
 
 
-def caddy():
-    g = ValleyGood("ilam_caddy")
+def caddy(fine):
+    g = ValleyGood("ilam_caddy", fine)
     turn(
         g,
         [
@@ -343,24 +347,30 @@ def caddy():
     )
     for h in (10, 123, 129, 145):
         bead(g, 53 if h == 145 else 52, h, 1.2, BRONZE)
-    # The print occupies the front panel, leaving the rolled seam at the back.
-    g.sheet(
-        lambda u, v: (
-            0.0524 * np.sin(1.84 * (u - 0.5)),
-            0.019 + 0.096 * v,
-            0.0524 * np.cos(1.84 * (u - 0.5)),
-        ),
-        34,
-        9,
-        IVORY,
-        "paper",
-        print_="carton",
-    )
+    # Two water-slide transfers on the cylinder. A folded join on the side and
+    # a stamped rosette on the recessed lid are visible from the inspection tray.
+    for angle, face in ((0, "parcel"), (180, "parcel_back")):
+        g.at(ry=angle).sheet(
+            lambda u, v: (
+                0.0524 * np.sin(1.59 * (u - 0.5)),
+                0.014 + 0.104 * v,
+                0.0524 * np.cos(1.59 * (u - 0.5)),
+            ), 64 if fine else 32, 4, IVORY, "paper", print_=face,
+        )
+    g.at(0.052,0.010,0).box(0.0018,0.119,0.004,BRONZE,"brass",r=0.0007,seg=2)
+    if fine:
+        g.at()
+        bead(g,36,159,0.8,INK,"enamel")
+        for i in range(12):
+            a = i * np.pi / 6
+            g.at(0.020*np.sin(a),0.159,0.020*np.cos(a),ry=i*30).ball(
+                0.0045,0.0009,0.013,"844124","enamel",22,10
+            )
     return g
 
 
-def leaves():
-    g = ValleyGood("ilam_leaf")
+def leaves(fine):
+    g = ValleyGood("ilam_leaf", fine)
     turn(g, [(0, 0), (42, 0), (62, 20), (68, 44), (62, 44), (55, 23), (0, 10)], JADE, "glaze")
     bead(g, 66, 43, 2, IVORY, "glaze")
     turn(
@@ -382,14 +392,15 @@ def leaves():
             "ffffff" if i % 4 else "b9a37e",
             "food",
             dye=True,
-            sides=7,
+            sides=18 if fine else 10,
+            n=8 if fine else None,
             flat=0.55,
         )
     return g
 
 
-def teapot():
-    g = ValleyGood("ilam_pot")
+def teapot(fine):
+    g = ValleyGood("ilam_pot", fine)
     turn(
         g,
         [
@@ -434,7 +445,7 @@ def teapot():
         "glaze",
         dye=True,
         n=38,
-        sides=18,
+        sides=32 if fine else 18,
     )
     g.tube(
         [(0.061, 0.031, 0), (0.099, 0.060, 0), (0.120, 0.115, 0), (0.145, 0.136, 0)],
@@ -443,7 +454,7 @@ def teapot():
         "glaze",
         dye=True,
         n=32,
-        sides=20,
+        sides=36 if fine else 20,
         caps=False,
     )
     g.at(0.145, 0.136, 0, rz=-51)
@@ -452,15 +463,15 @@ def teapot():
     return g
 
 
-def lokta_lamp():
-    g = ValleyGood("lokta_lamp")
+def lokta_lamp(fine):
+    g = ValleyGood("lokta_lamp", fine)
     # Accordion-pleated paper with a narrow vertical lap. Open ends, bound to cane hoops.
     profile = [(0.076 if j % 2 else 0.081, 0.017 + j * 0.007) for j in range(35)]
     g.lathe(
         profile,
         "ffffff",
         "paper",
-        seg=72,
+        seg=144 if fine else 72,
         dye=True,
         both=True,
         wide=lambda a, y: 1 + 0.025 * np.sin(a * 8) * np.sin(12 * y),
@@ -482,12 +493,12 @@ def lokta_lamp():
         )
     for a in np.arange(8) * np.pi / 4:
         x, z = 0.082 * np.sin(a), 0.082 * np.cos(a)
-        g.tube([(x, 0.013, z), (x, 0.258, z)], 0.0021, "714027", "wood", sides=12)
+        g.tube([(x, 0.013, z), (x, 0.258, z)], 0.0021, "714027", "wood", sides=28 if fine else 14)
     return g
 
 
-def journal():
-    g = ValleyGood("lokta_journal")
+def journal(fine):
+    g = ValleyGood("lokta_journal", fine)
     for j in range(6):
         g.at(0.001 + j * 0.00015, 0.004 + j * 0.004, 0).box(
             0.145, 0.004, 0.207, "eddec6" if j % 2 else "dfcfae", "paper", r=0.0007, seg=2
@@ -510,19 +521,19 @@ def journal():
             0.0009,
             IVORY,
             "jute",
-            sides=8,
+            sides=24 if fine else 12,
         )
     # A small block-print flower on the front cover.
     for a in np.arange(12) * np.pi / 6:
         g.at(0.01 + 0.022 * np.sin(a), 0.0319, 0.022 * np.cos(a), ry=np.degrees(a)).ball(
-            0.004, 0.00035, 0.014, IVORY, "paper", 12, 6
+            0.004, 0.00035, 0.014, IVORY, "paper", 32 if fine else 12, 14 if fine else 6
         )
     g.at(0.01, 0.0319, 0).ball(0.008, 0.0004, 0.008, "e3ac4e", "paper", 20, 8)
     return g
 
 
-def gift_box():
-    g = ValleyGood("lokta_box")
+def gift_box(fine):
+    g = ValleyGood("lokta_box", fine)
     g.box(0.202, 0.097, 0.155, "ffffff", "paper", seg=4, dye=True)
     g.at(0, 0.095, 0).box(0.209, 0.026, 0.162, "ffffff", "paper", seg=4, dye=True)
     g.at(0, 0.097, 0).box(0.210, 0.004, 0.163, IVORY, "paper", r=0.001, seg=2)
@@ -531,15 +542,15 @@ def gift_box():
     for i in range(9):
         a = i * np.pi / 4.5
         g.at(0.018 * np.sin(a), 0.121, 0.018 * np.cos(a), ry=np.degrees(a)).ball(
-            0.005, 0.0004, 0.011, IVORY, "paper", 14, 6
+            0.005, 0.0004, 0.011, IVORY, "paper", 32 if fine else 14, 14 if fine else 6
         )
     return g
 
 
-def lokta():
-    g = ValleyGood("lokta_roll")
+def lokta(fine):
+    g = ValleyGood("lokta_roll", fine)
     # A loose spiral, so the coloured outside returns into a hollow roll.
-    a, t = np.meshgrid(np.linspace(0, np.pi * 5.5, 161), np.linspace(0, 1, 12))
+    a, t = np.meshgrid(np.linspace(0, np.pi * 5.5, 321 if fine else 161), np.linspace(0, 1, 12))
     r = 0.026 + 0.009 * a / (np.pi * 5.5)
     sheet = np.stack([r * np.sin(a), t * (0.322 + 0.0015 * np.cos(a * 3)), r * np.cos(a)], 2)
     g.grid(sheet, "ffffff", "paper", both=True, dye=True)
@@ -571,8 +582,8 @@ def plate(g):
     bead(g, 114, 22, 1.6, JADE, "glaze")
 
 
-def yomari():
-    g = ValleyGood("yomari")
+def yomari(fine):
+    g = ValleyGood("yomari", fine)
     plate(g)
 
     def dumpling(a, t):
@@ -584,21 +595,24 @@ def yomari():
     for i in range(5):
         a = 2 * np.pi * i / 5
         g.at(0.060 * np.sin(a), 0.010, 0.060 * np.cos(a), ry=np.degrees(a)).form(
-            dumpling, 36, 22, "f6eed7", "food", value=0.45
+            dumpling, 88 if fine else 36, 52 if fine else 22, "f6eed7", "food", value=0.45
         )
     return g
 
 
-def sel_roti():
-    g = ValleyGood("sel_roti")
+def sel_roti(fine):
+    g = ValleyGood("sel_roti", fine)
     plate(g)
 
     def toasted(p, n, uv):
         return rgb("d8903c") + fbm(p, 92)[:, None] * np.array([0.12, 0.19, 0.05])
 
     for j in range(3):
-        a, b = np.meshgrid(np.linspace(0, 2 * np.pi, 97), np.linspace(0, 2 * np.pi, 19))
+        a, b = np.meshgrid(np.linspace(0, 2 * np.pi, 193 if fine else 97), np.linspace(0, 2 * np.pi, 41 if fine else 19))
         rr = 0.013 + 0.0013 * np.sin(13 * a + j) + 0.001 * np.cos(b * 5 + a * 7)
+        # Bubbles caught in the fried crust, periodic at both joins.
+        if fine:
+            rr += 0.00043 * np.sin(53 * a + 9 * b) + 0.00027 * np.cos(31 * a - 12 * b)
         r = 0.078 + 0.004 * np.sin(5 * a + j) + rr * np.cos(b)
         y = 0.024 + j * 0.026 + rr * np.sin(b)
         g.at(0.002 * j, 0, 0).grid(
@@ -607,8 +621,8 @@ def sel_roti():
     return g
 
 
-def dhau():
-    g = ValleyGood("juju_dhau")
+def dhau(fine):
+    g = ValleyGood("juju_dhau", fine)
     turn(
         g,
         [
@@ -627,6 +641,8 @@ def dhau():
         "food",
     )
     bead(g, 76, 54, 1.8, "8d452a", "food")
+    if fine:
+        bead(g, 76.8, 58, 0.9, IVORY, "food", 12)
     turn(
         g,
         [(0, 22), (59, 28), (71, 65), (68, 68), (61, 66), (46, 67), (0, 66)],
@@ -635,12 +651,22 @@ def dhau():
         value=0.72,
         wide=lambda a, y: 1 + 0.008 * np.cos(a * 7),
     )
+    if fine:
+        # Air pockets in the skin of the curd. Keep the outer ring clear of the rim.
+        rng = np.random.default_rng(655)
+        for i in range(42):
+            a = 2.39996*i
+            r = 0.046*np.sqrt(i/42)
+            w = rng.uniform(0.0006,0.0024)
+            g.at(r*np.sin(a),0.066+r/46,r*np.cos(a)).ball(w,w*0.48,w,"f7eac5","food",16,8,value=0.82)
     return g
 
 
 def main():
     library = {}
-    for make in (
+    from parcels import carton, pouch
+
+    objects = (
         ghaito,
         thimi,
         diyo,
@@ -658,8 +684,10 @@ def main():
         yomari,
         sel_roti,
         dhau,
-    ):
-        g = make()
+    )
+    goods = [make(fine) for make in objects for fine in (False,True)]
+    goods.extend((carton(),pouch()))
+    for g in goods:
         name, surfaces = model(g)
         points = np.vstack([s[1] for s in surfaces])
         count = sum(len(s[-1]) for s in surfaces)
@@ -667,7 +695,7 @@ def main():
         assert np.isfinite(points).all() and abs(points[:, 1].min()) < 0.001
         if name == "karahi":
             assert abs(points[:, 0].min() + points[:, 0].max()) < 0.0001
-        assert 2500 <= count <= 18000
+        assert 2500 <= count <= (80000 if g.fine else 22000)
         library[name] = surfaces
     write(sys.argv[1], library)
 
