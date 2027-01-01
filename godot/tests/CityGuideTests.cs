@@ -7,23 +7,33 @@ namespace Everest.Tests;
 
 public class CityGuideTests
 {
+    // The scene supplies these from Civic and Valley. Keep this native fixture
+    // independent of the renderer so a displaced symbol fails before export.
+    private static readonly CityGuide.Sites Sites = new(P(-370,130),P(-45,112),P(-265,-315),
+        P(-49,-318),P(-703,-154),P(453,-113),P(-55,412));
+
     [Theory]
     [InlineData(1100)]
+    [InlineData(1140)]
     [InlineData(1280)]
     [InlineData(1680)]
-    public void The_pictures_are_separate_and_point_back_to_real_approaches(float width)
+    public void Pictures_and_labels_are_separate_and_the_route_still_ends_at_the_entrance(float width)
     {
-        var map = new CityGuide(width);
+        var map = new CityGuide(width, Sites);
         var icons = new List<Rect2>();
         Assert.Equal(Places.Length, Places.Select((_, i) => CityGuide.Entry(i).Title).Distinct().Count());
         for (int i = 0; i < Places.Length; i++)
         {
             var point = Places[i].Point;
             var picture = map.Picture(i);
-            Assert.True(new Rect2(300, 12, width - 312, 651).Encloses(picture), Places[i].Name);
-            Assert.DoesNotContain(icons, rect => rect.Intersects(picture));
-            icons.Add(picture);
-            Assert.Equal(i, map.Pick(picture.GetCenter()));
+            Assert.True(picture.GetCenter().IsEqualApprox(map.At(Sites.Centre(i))), Places[i].Name);
+            foreach (var part in new[] { picture, map.Label(i) })
+            {
+                Assert.True(new Rect2(311, 11, width - 322, 653).Encloses(part), $"{Places[i].Name} at {part}");
+                Assert.DoesNotContain(icons, rect => rect.Intersects(part));
+                icons.Add(part);
+                Assert.Equal(i, map.Pick(part.GetCenter()));
+            }
             Assert.Equal(i, map.Pick(map.At(point)));
             Assert.Equal(map.At(point), map.At(point + Vector3.Up * 30));
             var path = Guide(Car, point);
@@ -33,6 +43,19 @@ public class CityGuideTests
         Assert.True((map.At(P(100,0)) - map.At(P(0,0))).IsEqualApprox(Vector2.Right * 100 * map.Scale));
         Assert.True(map.At(Stupa).Y < map.At(Boudha).Y);
         Assert.Equal(-1, map.Pick(Vector2.Zero));
+    }
+
+    [Fact]
+    public void Prints_are_on_the_buildings_even_when_the_player_arrives_outside()
+    {
+        Assert.Equal(Stupa,Sites.Centre(4));
+        Assert.Equal(P(677,150),Sites.Centre(6));
+        Assert.Equal(P(-631,41),Sites.Centre(3));
+        for (int i = 0; i < Shops.Length; ++i)
+            Assert.True(Sites.Centre(i).IsEqualApprox(Shops[i].Door - Vector3.Back.Rotated(Vector3.Up,Shops[i].Yaw)*4));
+        var hall = Everest.Core.Kathmandu.ShechenPlan.At(0,-11);
+        Assert.Equal(Stupa + P(hall.X,hall.Y),Sites.Centre(18));
+        Assert.True(Sites.Centre(18).DistanceTo(Stupa) > 300);
     }
 
     [Fact]
