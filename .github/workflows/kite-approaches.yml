@@ -26,10 +26,21 @@ jobs:
       - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: "10.0.x"
-      - name: Guide the pull-up to water contact and check every catch
+      - name: Check rendered talons against the water and compare both days
         run: |
           set -euo pipefail
           git rev-parse HEAD
+          python - <<'PY'
+          from pathlib import Path
+          file = Path('tests/Birds/KiteTests.cs')
+          src = file.read_text()
+          src = src.replace("        float far = 0;", "        float far = 0;\n        var last = sky.Kites.ToDictionary(k => k, k => (k.Holding, k.Going, k.Pose));\n        int pickups = 0;\n        float maxGap = float.MinValue, minGap = float.MaxValue, maxRiseChange = 0, maxLegStep = 0;")
+          src = src.replace("                k.Cues.Clear();", "                var prior = last[k];\n                if (k.Holding && !prior.Holding)\n                {\n                    Assert.Contains(k.Cues, c => c.What == \"splash\");\n                    pickups++;\n                }\n                if (k.Holding && k.Doing == Soaring.Climb && k.Since < .2f)\n                {\n                    float gap = k.At.Y + Math.Min(k.Pose.LeftFoot.At.Y, k.Pose.RightFoot.At.Y) * k.Size - Bagmati.Water;\n                    minGap = Math.Min(minGap, gap);\n                    if (!prior.Holding) maxGap = Math.Max(maxGap, gap);\n                    maxRiseChange = Math.Max(maxRiseChange, Math.Abs(k.Going.Y - prior.Going.Y));\n                    maxLegStep = Math.Max(maxLegStep, Math.Max(Vector3.Distance(prior.Pose.LeftFoot.At, k.Pose.LeftFoot.At), Vector3.Distance(prior.Pose.RightFoot.At, k.Pose.RightFoot.At)));\n                }\n                last[k] = (k.Holding, k.Going, k.Pose);\n                k.Cues.Clear();")
+          src = src.replace("        Assert.True(caught > 3 && far < 330);", "        output.WriteLine($\"CONTACT {caught} splashes {pickups} pickups. Tallest pickup {maxGap:F6} m, deepest skim {minGap:F6} m, biggest rise change {maxRiseChange:F6} m/s, leg step {maxLegStep:F6} m.\");\n        Assert.Equal(caught, pickups);\n        Assert.True(caught > 3 && far < 330);")
+          file.write_text(src)
+          PY
+          dotnet test tests --filter FullyQualifiedName~KiteTests.They_live_a_day --logger "console;verbosity=detailed" --nologo
+          git restore -- tests/Birds/KiteTests.cs
           python - <<'PY'
           from pathlib import Path
           file = Path('src/Core/Kathmandu/Birds/Kite.cs')
@@ -45,7 +56,7 @@ jobs:
           src = src.replace(before, "if (lined) Rise")
           before = "        if (left < .1f && !Holding && lined)\n        {\n            Holding = true;\n            Cues.Add(new(\"splash\", (At + Way(Yaw) * .06f) with { Y = river.Water }, .8f));\n            Climbing();\n        }"
           assert src.count(before) == 1
-          src = src.replace(before, "        if (left < 2 && !Holding && lined)\n        {\n            var body = Facing;\n            var a = Foot(1, body).At;\n            var b = Foot(-1, body).At;\n            var tip = At + (a.Y < b.Y ? a : b);\n            if (tip.Y <= river.Water && Abs(tip.X - river.X) < river.Half)\n            {\n                Holding = true;\n                Cues.Add(new(\"splash\", tip with { Y = river.Water }, .8f));\n                Climbing();\n            }\n        }")
+          src = src.replace(before, "        if (left < 2 && !Holding && lined)\n        {\n            var body = Facing;\n            var a = Foot(1, body).At;\n            var b = Foot(-1, body).At;\n            var foot = a.Y < b.Y ? a : b;\n            // The same pose is drawn a little smaller or larger for each kite.\n            var tip = At + foot * Size;\n            if (At.Y + foot.Y <= river.Water && tip.Y <= river.Water && Abs(tip.X - river.X) < river.Half)\n            {\n                Holding = true;\n                Cues.Add(new(\"splash\", tip with { Y = river.Water }, .8f));\n                Climbing();\n            }\n        }")
           before = "            const float braking = 9;\n"
           assert src.count(before) == 1
           src = src.replace(before, "")
@@ -60,8 +71,18 @@ jobs:
           src = file.read_text()
           before = "                caught += k.Cues.Count(c => c.What == \"splash\");"
           assert src.count(before) == 1
-          src = src.replace(before, "                foreach (var cue in k.Cues.Where(c => c.What == \"splash\"))\n                {\n                    float foot = k.At.Y + Math.Min(k.Pose.LeftFoot.At.Y, k.Pose.RightFoot.At.Y);\n                    Assert.True(k.Holding && k.Doing == Soaring.Climb);\n                    Assert.True(foot <= Bagmati.Water, $\"Caught {foot - Bagmati.Water:F4} m above the water at {k.At}\");\n                    Assert.Equal(Bagmati.Water, cue.At.Y);\n                    caught++;\n                }")
+          src = src.replace(before, "                foreach (var cue in k.Cues.Where(c => c.What == \"splash\"))\n                {\n                    var a = k.Pose.LeftFoot.At;\n                    var b = k.Pose.RightFoot.At;\n                    var foot = a.Y < b.Y ? a : b;\n                    var tip = k.At + foot * k.Size;\n                    Assert.True(k.Holding && k.Doing == Soaring.Climb);\n                    Assert.True(k.At.Y + foot.Y <= Bagmati.Water);\n                    Assert.InRange(tip.Y - Bagmati.Water, -.03f, 0);\n                    Assert.Equal(tip with { Y = Bagmati.Water }, cue.At);\n                    caught++;\n                }")
           file.write_text(src)
           PY
           git diff
           dotnet test tests --filter FullyQualifiedName~KiteTests --logger "console;verbosity=detailed" --nologo
+          python - <<'PY'
+          from pathlib import Path
+          file = Path('tests/Birds/KiteTests.cs')
+          src = file.read_text()
+          src = src.replace("        float far = 0;", "        float far = 0;\n        var last = sky.Kites.ToDictionary(k => k, k => (k.Holding, k.Going, k.Pose));\n        int pickups = 0;\n        float maxGap = float.MinValue, minGap = float.MaxValue, maxRiseChange = 0, maxLegStep = 0;")
+          src = src.replace("                k.Cues.Clear();", "                var prior = last[k];\n                if (k.Holding && !prior.Holding)\n                {\n                    Assert.Contains(k.Cues, c => c.What == \"splash\");\n                    pickups++;\n                }\n                if (k.Holding && k.Doing == Soaring.Climb && k.Since < .2f)\n                {\n                    float gap = k.At.Y + Math.Min(k.Pose.LeftFoot.At.Y, k.Pose.RightFoot.At.Y) * k.Size - Bagmati.Water;\n                    minGap = Math.Min(minGap, gap);\n                    if (!prior.Holding) maxGap = Math.Max(maxGap, gap);\n                    maxRiseChange = Math.Max(maxRiseChange, Math.Abs(k.Going.Y - prior.Going.Y));\n                    maxLegStep = Math.Max(maxLegStep, Math.Max(Vector3.Distance(prior.Pose.LeftFoot.At, k.Pose.LeftFoot.At), Vector3.Distance(prior.Pose.RightFoot.At, k.Pose.RightFoot.At)));\n                }\n                last[k] = (k.Holding, k.Going, k.Pose);\n                k.Cues.Clear();")
+          src = src.replace("        Assert.True(caught > 3 && far < 330);", "        output.WriteLine($\"CONTACT {caught} splashes {pickups} pickups. Tallest pickup {maxGap:F6} m, deepest skim {minGap:F6} m, biggest rise change {maxRiseChange:F6} m/s, leg step {maxLegStep:F6} m.\");\n        Assert.Equal(caught, pickups);\n        Assert.True(caught > 3 && far < 330);")
+          file.write_text(src)
+          PY
+          dotnet test tests --filter FullyQualifiedName~KiteTests.They_live_a_day --logger "console;verbosity=detailed" --nologo
