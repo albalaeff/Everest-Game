@@ -13,7 +13,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04]
+        os: [ubuntu-24.04, windows-2025]
     defaults:
       run:
         shell: bash
@@ -34,33 +34,10 @@ jobs:
           from pathlib import Path
           file = Path('src/Core/Kathmandu/Birds/Kite.cs')
           src = file.read_text()
-          src = src.replace('private float _beats,', 'private float _roof, _hold;\n    private float _beats,')
-          first = src.index('            if (Doing == Soaring.Patrol)\n')
-          last = src.index('            // Rising from a street', first)
-          src = src[:first] + '''            if (Doing == Soaring.Patrol)
-                      {
-                          for (int i = 0; i < 12; i++)
-                          {
-                              var bearing = Way(Yaw + i * PI / 6);
-                              _under = Max(_under, Max(_sky.Under(At + bearing * 16), _sky.Under(At + bearing * 32)));
-                          }
-                          if (Since <= .25f || Since >= _hold || _under >= _roof)
-                              (_roof, _hold) = (_under, Since + 4.5f);
-                          _under = _roof;
-                      }
-          ''' + src[last:]
-          src = src.replace('Since <= .25f || Since >= _hold', 'Since >= _hold').replace('        Begin(doing, seconds);','        _hold = 0;\n        Begin(doing, seconds);')
-          src = src.replace('if (Rise < 0) Rise = Min(0, Rise + 9 * dt);', '''if (Rise < 0)
-                      {
-                          float room = Max(0, At.Y - _sky.River.Water - .135f);
-                          Rise = Max(-Sqrt(2 * 9 * room), Min(0, Rise + 9 * dt));
-                      }''')
-          src = src.replace("        Tick(dt);",'''        if (Seed < 8 && At.Y < 4 && (Doing == Soaring.Patrol || Doing == Soaring.Climb || Doing == Soaring.Stoop) && (Since == 0 || (int)(Since * 60) % 15 == 0))
-                      Console.WriteLine($"TRACE {Seed:F2} {Clock:F2} {Doing} since {Since:F2} at {At} rise={Rise:F2} under={_under:F2} hold={_hold:F2}");
-                  Tick(dt);''')
+          src = src.replace('if (need > .6f && _left > 0) return;', 'if ((Rise < 0 || need > .6f) && _left > 0) return;')
           file.write_text(src)
           tests = Path('tests/Birds/KiteTests.cs')
-          tests.write_text(tests.read_text().replace('Enumerable.Range(1, 32)', 'Enumerable.Range(52, 1)').replace('on tick {i}', 'on tick {i} after {k.Since} s'))
+          tests.write_text(tests.read_text().replace('Enumerable.Range(1, 32)', 'Enumerable.Range(1, 96)').replace('on tick {i}', 'on tick {i} after {k.Since} s'))
           PY
           git diff
-          dotnet test tests --filter FullyQualifiedName~Patrols_clear_roofs --logger "console;verbosity=detailed" --nologo
+          dotnet test tests --filter FullyQualifiedName~KiteTests --logger "console;verbosity=normal" --nologo
