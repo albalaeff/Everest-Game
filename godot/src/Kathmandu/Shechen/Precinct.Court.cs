@@ -54,7 +54,7 @@ internal sealed partial class Precinct
                     }
             }
             for (int f=0;f<3;f++)
-                PassageWindow(side*23.41f, Court+2.07f+f*3.43f,42.42f,1);
+                PassageWindow(side*23.41f, Court+1.88f+f*3.43f,42.42f,1);
             float pipe = side*20.7f;
             _m.Drum(W(pipe,6.63f,42.73f),.135f,13.28f,new("776150"));
             for (int j=0;j<7;j++)

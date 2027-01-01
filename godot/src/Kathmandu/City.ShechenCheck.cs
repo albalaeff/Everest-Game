@@ -242,7 +242,7 @@ public partial class City
                         if (!shoulder)
                         {
                             var side = path[i-1].DirectionTo(path[i]).Cross(Vector3.Up);
-                            await Photo("first-mural",Look(Player,path[i-1].Lerp(path[i],.46f)+side*2),-.03f);
+                            await Photo("first-eco-wall",Look(Player,path[i-1].Lerp(path[i],.46f)+side*2),-.03f);
                         }
                     }
                     await Go(path[i], i == path.Length-2 ? mode+"-enter" :

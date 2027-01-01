@@ -148,11 +148,11 @@ internal sealed partial class LaneHouse
         _roofs.Add(At(0,3.072f,.649f),_axes,3.84f,1.49f);
         for (int i=-3;i<=3;i++) Box(i*.48f,2.796f,.698f,.113f,.127f,1.374f,Wood,range:2);
         for (int i=-1;i<=1;i++)
-            Box(i*(_w/2-.32f),_height+1.47f,-.39f,.1f,2.45f,.102f,Iron);
-        Box(0,_height+2.7f,-.39f,_w+.32f,.15f,.152f,Rust);
+            Box(i*(_w/2-.32f),_height+1.47f,-.39f,.1f,2.45f,.102f,Iron,range:0);
+        Box(0,_height+2.7f,-.39f,_w+.32f,.15f,.152f,Rust,range:0);
         Box(0,_height+2.81f,-_d*.358f,_w+.57f,.118f,_d*.81f,Grey,range:0);
         for (int i=-1;i<=1;i+=2)
-            Box(i*(_w/2-.32f),_height+1.5f,-_d*.723f,.1f,2.52f,.102f,Iron);
+            Box(i*(_w/2-.32f),_height+1.5f,-_d*.723f,.1f,2.52f,.102f,Iron,range:0);
     }
 
     private void YardGate()

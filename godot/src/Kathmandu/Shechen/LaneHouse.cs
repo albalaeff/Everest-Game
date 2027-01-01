@@ -117,7 +117,7 @@ internal sealed partial class LaneHouse
                 // Drawn back at the outer jamb. Leave the transom clear.
                 float edge = k == 0 ? -1 : 1;
                 for (int i=0;i<3;i++)
-                    Part(a+edge*(span/2-.079f-i*.064f),-.18f,.148f,.071f,1.205f,.012f,
+                    Part(a+edge*(span/2-.079f-i*.064f),-.18f,i==1 ? .144f : .15f,.071f,1.205f,.012f,
                         i==1 ? new("a48f76") : new("d1c7b7"),range:2);
             }
         }
