@@ -342,51 +342,40 @@ func _workstation(side: int, x: float) -> void:
     var yaw := -side*PI*.5
     var centre := Vector3(x,0,-3.37)
     work.bay(centre,yaw)
-    var frame: Kit
-    match _trade:
-        "pottery","lokta","khaja","leaf","utensils":
-            frame = Kit.new(_shell,105.)
-            frame.bay(centre,yaw)
-            (_stock as Local).furnish(frame,work,_trade,_layout)
-        "trek","oxygen","kirana":
-            frame = Kit.new(_shell,105.)
-            frame.bay(centre,yaw)
-            Expedition.new().build(frame,work,_trade,_layout)
-        "craft","books","produce":
-            frame = Kit.new(_shell,105.)
-            frame.bay(centre,yaw)
-            Market.new().furnish(frame,work,_trade,_layout)
-        "momo","tea","mithai":
-            frame = Kit.new(_shell,105.)
-            frame.bay(centre,yaw)
-            Dining.new().furnish(frame,work,_trade,_layout)
-        "cafe":
-            Dining.new().cafe(work,_layout)
-        "mobile","tailor","barber","pharmacy":
-            Service.new().build(work,_trade,_layout)
-        _:
-            Market.new().build(work,_trade,_layout)
-    if _trade == "butcher":
-        _case_glass(centre,yaw,Vector3((_layout-1)*.205,.885,.696),Vector2(2.84,.59))
-    elif _trade == "mithai":
+    var frame := Kit.new(_shell,105.)
+    frame.bay(centre,yaw)
+    if _trade in Local.STOCK:
+        (_stock as Local).furnish(frame,work,_trade,_layout)
+    elif _trade in Service.LIGHTS:
+        Service.new().furnish(frame,work,_trade,_layout)
+    elif _trade in Dining.LIGHTS:
+        Dining.new().furnish(frame,work,_trade,_layout)
+    elif _trade in Market.LIGHTS:
+        Market.new().furnish(frame,work,_trade,_layout)
+    else:
+        Expedition.new().build(frame,work,_trade,_layout)
+    if _trade in ["butcher","mithai"]:
         for i in 3:
             var offset := (i-1)*1.12
-            if not is_equal_approx(offset,Dining.station(_layout)):
+            if is_equal_approx(offset,Dining.station(_layout)):
+                continue
+            if _trade == "butcher":
+                _case_glass(centre,yaw,Vector3(offset,.94,Market.GLASS_FRONT),Market.GLASS_SIZE)
+            else:
                 _case_glass(centre,yaw,Vector3(offset,.965,Dining.GLASS_FRONT),Dining.GLASS_SIZE)
     # Align contact to the working edge, including the recessed weigh point.
-    var edges: Array = Market.CABINETS if _trade in Dining.LIGHTS else Market.JOINTS.get(_trade,Kit.SECTIONS)
+    var edges: Array = Market.JOINTS.get(_trade,Kit.SECTIONS)
+    if _trade in Dining.LIGHTS or _trade in Service.LIGHTS:
+        edges = Market.CABINETS
     if _trade in Local.STOCK:
         edges = Local.JOINTS
     var depths := work.front_depths(edges)
-    if frame:
-        var supports := frame.front_depths(edges)
-        for i in depths.size():
-            depths[i] = maxf(depths[i],supports[i])
-        frame.flush()
+    var supports := frame.front_depths(edges)
+    frame.flush()
     for i in depths.size():
         var span: float = edges[i+1]-edges[i]
         var z: float = -3.37+side*(edges[i]+span*.5)
-        var d := depths[i]+.30
+        var d := maxf(depths[i],supports[i])+.30
         if d > .10:
             _block(Vector3(x+side*(.30-d*.5),.895,z),Vector3(d,1.79,span))
     work.flush()
@@ -478,12 +467,18 @@ func _lighting(k: Kit) -> void:
         white = Local.LIGHT[_trade]
         var side := 1. if _work_side(1) else -1.
         _lamp.position = Vector3(side*(_half-1.66),2.08,-3.37+side*((_layout+1)%3-1)*1.12)
+    elif _trade in Service.LIGHTS:
+        white = Service.LIGHTS[_trade]
+        var side := 1. if _work_side(1) else -1.
+        _lamp.position = Vector3(side*(_half-1.58),1.93,-3.37+side*Service.station(_layout))
     elif _trade in Market.LIGHTS:
         white = Market.LIGHTS[_trade]
         var side := 1. if _work_side(1) else -1.
         var z := -3.37
         if _trade == "books":
             z += side*((_layout+1)%3-1)*1.12
+        elif _trade in ["textile","tailor","butcher"]:
+            z += side*Dining.station(_layout)
         _lamp.position = Vector3(side*(_half-1.74),2.16 if _trade != "produce" else 1.87,z)
     elif _trade in Dining.LIGHTS:
         white = Dining.LIGHTS[_trade]

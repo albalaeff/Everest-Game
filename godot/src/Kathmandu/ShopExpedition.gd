@@ -129,12 +129,34 @@ func _service(k: Kit, d: Kit, x: float) -> void:
 func _grain(k: Kit, d: Kit, layout: int) -> void:
     # Higher at the wall. Set the scoops into the grain, clear of the folded rim.
     k.box(Vector3(0,1.20,-.284),Vector3(3.43,2.386,.04),"276253","wood")
+    # The two neighbourhood rooms give up a pair of bins to a recessed
+    # weighing desk. Keep all twelve bins at the full-size expedition shop.
+    var weigh: int = [2,1,-1][layout]
+    if weigh >= 0:
+        var x := (weigh-1)*1.098
+        k.box(Vector3(x,.405,.049),Vector3(1.06,.79,.571),WALNUT,"wood")
+        _ledge(k,Vector3(x,.836,.058),1.09,.623,OAK)
+        for j in 3:
+            var front := Vector3(x,.156+j*.25,.343)
+            k.box(front,Vector3(1.022,.227,.022),"805034","wood")
+            d.box(front+Vector3(0,.027,.025),Vector3(.18,.022,.036),"c49658","brass")
+        stock.put(d,"scale",Vector3(x-.196,.836,.066),0,layout)
+        stock.put(d,"rice_bag",Vector3(x+.25,.836,.071),0,layout,.71)
     for row in 2:
         var z := .024+.563*row
         var high := .66-.384*row
-        k.box(Vector3(0,(high-.04)*.5,z),Vector3(3.35,high-.055,.541),WALNUT,"wood")
-        _ledge(k,Vector3(0,high,z),3.43,.562,OAK)
+        if weigh < 0:
+            k.box(Vector3(0,(high-.04)*.5,z),Vector3(3.35,high-.055,.541),WALNUT,"wood")
+            _ledge(k,Vector3(0,high,z),3.43,.562,OAK)
+        else:
+            for column in 3:
+                if column != weigh:
+                    var x := (column-1)*1.098
+                    k.box(Vector3(x,(high-.04)*.5,z),Vector3(1.07,high-.055,.541),WALNUT,"wood")
+                    _ledge(k,Vector3(x,high,z),1.096,.562,OAK)
         for i in 6:
+            if i/2 == weigh:
+                continue
             var p := Vector3((i-2.5)*.549,high,z)
             var kind := i+3*row+layout
             stock.put(d,"sack_jute",p,90.*(kind%4),kind)
@@ -145,6 +167,8 @@ func _grain(k: Kit, d: Kit, layout: int) -> void:
             for mark in 3:
                 d.box(p+Vector3(-.013,-.032-mark*.018,.293),Vector3(.072-.013*((mark+i)%3),.006,.003),"553525")
     for j in 17:
+        if weigh >= 0 and absf((j-8)*.193-(weigh-1)*1.098) < .59:
+            continue
         k.box(Vector3((j-8)*.193,.115,.859),Vector3(.166,.201,.016),"95593c","wood")
     for edge in [-1,1]:
         k.box(Vector3(edge*1.703,1.128,-.068),Vector3(.042,2.24,.392),WALNUT,"wood")
