@@ -18,6 +18,15 @@ internal static class Site
     internal static float Raised(Vector3 p) => p.Z < -628 ? WalkLevel(Relative(p)) : 0;
     internal static float HalfWidth(int i) => i switch { < 5 => 2.15f, < 9 => 2.7f, < 15 => 1.9f, _ => 1.45f };
 
+    internal static bool NearBuilding(Vector3 p, float margin)
+    {
+        if (p.X < 437 || p.X > 622 || p.Z > -485 || p.Z < -685) return false;
+        var at = Relative(p);
+        foreach (var plot in Buildings)
+            if (Lots.Outside(plot.Site, at.X, at.Y) < margin) return true;
+        return false;
+    }
+
     internal static bool OnWay(Vector3 p, float margin)
     {
         if (p.X < 440 || p.X > 640 || p.Z > -470) return false;

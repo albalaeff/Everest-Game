@@ -27,6 +27,30 @@ internal sealed partial class Valley
             for (float t = 0; t < length; t += 6) _plots.Add(a + along * t);
         }
 
+        // Reserve full footprints before the procedural rows, including their
+        // returns. The plants and walls from earlier districts also use this plan.
+        foreach (var (kind, site) in Buildings)
+        {
+            var centre = Shechen.Site.World(new(site.X, site.Z));
+            var lot = site with { X = centre.X, Z = centre.Z, Block = ++_block };
+            var reserve = lot with { HalfWidth = lot.HalfWidth+1.28f, HalfDepth = lot.HalfDepth+1.43f };
+            Clear(reserve);
+            rows.Add(reserve);
+            _lots.Add(lot);
+            _plots.Add(centre);
+            var axes = new Basis(Vector3.Up,lot.Yaw);
+            float level = Grade.Height(centre);
+            foreach (int s in new[] {-1,1})
+                foreach (int t in new[] {-1,1})
+                    level = Math.Max(level, Grade.Height(centre+axes*new Vector3(
+                        s*lot.HalfWidth,0,t*lot.HalfDepth)));
+            centre.Y = _m.Sill = level;
+            Footing(centre,lot.HalfWidth*2,lot.HalfDepth*2,lot.Yaw);
+            if (kind == Neighbour.Garden) _ = new Shechen.GardenHouse(_m,Roofs,centre,lot.Yaw);
+            else _ = new Shechen.LaneHouse(_m,Roofs,centre,lot,kind);
+        }
+        _m.Sill = 0;
+
         // Reface the two sides independently, leaving real gaps at corners and at
         // street crossings. Only the compound has a straight, paired frontage.
         for (int i = 1; i <= Approach.Length - 3; i++)
@@ -88,7 +112,11 @@ internal sealed partial class Valley
         }
         _m.Sill = 0;
         BehindShechen(rows);
+        // Test poles against the walls, not the setback around them.
+        for (int i=0;i<Buildings.Length;i++)
+            rows[i] = rows[i] with { HalfWidth = Buildings[i].Site.HalfWidth, HalfDepth = Buildings[i].Site.HalfDepth };
         LanePosts(rows);
+        LaneDrains();
     }
 
     private void BehindShechen(List<Lot> rows)
@@ -116,6 +144,44 @@ internal sealed partial class Valley
         _m.Sill = 0;
     }
 
+    private void LaneDrains()
+    {
+        // Follow the actual grade a cover at a time. Leave the ends clear of
+        // crossing streets and stop before the two stone gutters at the gate.
+        Color lip = new("8b8276"), seam = new("4c443e");
+        for (int i=4;i<Approach.Length-3;i++)
+        {
+            var a = Shechen.Site.World(Approach[i-1]);
+            var b = Shechen.Site.World(Approach[i]);
+            var d = a.DirectionTo(b);
+            var across = d.Cross(Vector3.Up);
+            var side = across * (i is 5 or 8 or 13 ? -1 : 1);
+            var near = a + side*(HalfWidth(i)-.08f);
+            var length = a.DistanceTo(b)-3.6f;
+            int count = Math.Max(1,Mathf.RoundToInt(length/.89f));
+            var pitch = length/count;
+            for (int j=0;j<count;j++)
+            {
+                var at = near+d*(1.8f+j*pitch);
+                var end = at+d*pitch;
+                at.Y = Grade.Height(at);
+                end.Y = Grade.Height(end);
+                _m.Beam(at-Y(.036f),end-Y(.036f),.395f,seam,1,.085f);
+                if ((j+i)%8 == 1)
+                {
+                    for (int k=0;k<12;k++)
+                    {
+                        var p = at.Lerp(end,(k+.5f)/12)+Y(.011f);
+                        _m.Beam(p-.193f*side,p+.193f*side,pitch/18,Iron,2,.017f);
+                    }
+                }
+                else _m.Beam(at+d*.012f-Y(.011f),end-d*.012f-Y(.011f),.35f,
+                    (i+j)%5==1 ? new("a69d8a") : lip,1,.059f);
+                _m.Beam(at+side*.19f,end+side*.19f,.048f,lip,1,.048f);
+            }
+        }
+    }
+
     private void LanePosts(List<Lot> rows)
     {
         // Carry a short bundle along each straight run. The wire stops at a
@@ -128,7 +194,7 @@ internal sealed partial class Valley
             if (length < 14) continue;
             var d = a.DirectionTo(b);
             var side = d.Cross(Vector3.Up);
-            var off = side * (HalfWidth(i) - .38f);
+            var off = side * (HalfWidth(i) - .58f);
             var first = a + d*2.5f + off;
             var last = b - d*2.5f + off;
             if (rows.Exists(lot => Lots.Outside(lot,first.X,first.Z) < .7f ||

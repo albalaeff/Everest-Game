@@ -29,6 +29,12 @@ internal static class ShechenPlan
         At(0, StreetGate), At(0, LowerFoot + 2), Gateway
     ];
 
+    internal static readonly ShechenPlot[] Buildings = [
+        .. ShechenPlots.Shops(Approach),
+        .. ShechenPlots.Bend(Approach[^3], Approach[^4]),
+        .. ShechenPlots.Garden(Door, Outward)
+    ];
+
     internal static bool Protected(Vector2 p)
     {
         var q = Local(p);

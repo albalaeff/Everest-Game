@@ -49,13 +49,14 @@ internal sealed partial class Valley
                     int i = ((int)((middle.Z + z + LaneHalfDepth) / LaneTexel) * width + (int)((middle.X + x + LaneHalfWidth) / LaneTexel)) * 2;
                     (paint[i], paint[i + 1]) = (255, (byte)(255 * kind));
                 }
-        // A continuous flagstone lane even where the houses give way to the garden wall.
+        // Patchy pale cement between shopfronts. The ends retain the kora
+        // paving and the stone apron under the metal leaves.
         for (int z = -652; z <= -492; z += LaneTexel)
             for (int x = 448; x <= 628; x += LaneTexel)
                 if (Shechen.Site.OnWay(P(x + 1, z + 1), z > -602 ? 6.5f : 2.3f))
                 {
                     int i = ((z + LaneHalfDepth) / LaneTexel * width + (x + LaneHalfWidth) / LaneTexel) * 2;
-                    (paint[i], paint[i + 1]) = (255, 128);
+                    (paint[i], paint[i + 1]) = (255, (byte)(z is > -628 and < -498 ? 0 : 128));
                 }
         return ImageTexture.CreateFromImage(Image.CreateFromData(width, depth, false, Image.Format.Rg8, paint));
     }

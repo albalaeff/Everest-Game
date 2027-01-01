@@ -6,6 +6,35 @@ namespace Everest.Tests;
 
 public class ShechenPlotTests
 {
+    [Fact]
+    public void Built_fronts_leave_the_approach_and_the_two_gates_open()
+    {
+        var plots = ShechenPlan.Buildings;
+        var path = ShechenPlan.Approach;
+        Assert.Equal(15, plots.Length);
+        for (int i=0;i<plots.Length;i++)
+        {
+            var (kind, lot) = plots[i];
+            foreach (var other in plots.Skip(i+1))
+                Assert.True(Lots.Gap(lot,other.Site) > 1.2f, $"{kind} too close to {other.Kind}");
+            foreach (var (start,end) in path.Zip(path.Skip(1)))
+                for (int k=0;k<=80;k++)
+                {
+                    var p = Vector2.Lerp(start,end,k/80f);
+                    Assert.True(Lots.Outside(lot,p.X,p.Y) > 2.4f, $"{kind} obstructs {p}");
+                }
+            var world = lot with { X = lot.X + Everest.Kathmandu.Streets.Stupa.X,
+                Z = lot.Z + Everest.Kathmandu.Streets.Stupa.Z };
+            foreach (var road in Everest.Kathmandu.Streets.Roads)
+            {
+                var c = (road.A+road.B)/2;
+                var strip = new Lot(c.X,c.Z,road.Width/2+2.5f,road.Length/2+2.5f,
+                    MathF.Atan2(road.Dir.X,road.Dir.Z),0);
+                Assert.True(Lots.Gap(strip,world) > 1, $"{kind} too near the kerb");
+            }
+        }
+    }
+
     [Theory]
     [InlineData(1, 0)]
     [InlineData(.82f, .57f)]

@@ -157,6 +157,19 @@ public partial class City
             }
         }
         ClearWalk(KnownWay("shechen"));
+        // Test both shoulders past the stepped shops, the narrow drain
+        // covers and the two open iron leaves as well as the walking line.
+        for (int i=4;i<=ShechenPlan.Approach.Length-3;i++)
+        {
+            var a = Shechen.Site.World(ShechenPlan.Approach[i-1]);
+            var b = Shechen.Site.World(ShechenPlan.Approach[i]);
+            var d = a.DirectionTo(b);
+            foreach (int s in new[] {-1,1})
+            {
+                var shoulder = d.Cross(Vector3.Up)*(.74f*s);
+                ClearWalk([a+d+shoulder,b-d+shoulder]);
+            }
+        }
         ClearWalk([Shechen.Site.Point(0,-13.8f), Shechen.Site.Point(9.5f,-13.85f), Shechen.Site.Point(9.5f,-3),
             Shechen.Site.Point(0,-2), Shechen.Site.Point(-4.83f,-3.85f)]);
         using var shape = new CapsuleShape3D { Radius = .25f, Height = 1.6f };

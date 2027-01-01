@@ -165,6 +165,44 @@ public partial class City
                 _feet.ResetPhysicsInterpolation();
                 (_yaw,_pitch) = (0,-.06f);
                 await Rest(30);
+                if (OS.GetEnvironment("EVEREST_KTM_STREET_STUDY") == "1")
+                {
+                    if (shoulder) continue;
+                    for (int i = 1; i <= 18; i++)
+                    {
+                        var start = path[i-1];
+                        var end = path[i];
+                        var side = start.DirectionTo(end).Cross(Vector3.Up);
+                        if (i is 5 or 6 or 8 or 9 or 13 or 14 or 15 or 17)
+                        {
+                            await Go(start.Lerp(end,.24f));
+                            await Photo($"along-{i}",Look(start,end),.12f);
+                            if (i is 9 or 13 or 17)
+                            {
+                                await Photo($"left-{i}",Look(Player,start.Lerp(end,.48f)-side*3.2f),.19f);
+                                await Photo($"right-{i}",Look(Player,start.Lerp(end,.48f)+side*3.2f),i == 17 ? .02f : .16f);
+                            }
+                            if (i==17)
+                            {
+                                await Photo("bend",Look(Player,start),.29f);
+                                await Go(start.Lerp(end,.58f));
+                                await Photo("gate",Look(start,end),.16f);
+                                await Photo("eco",Look(Player,Player+side*3),-.09f);
+                            }
+                        }
+                        await Go(end);
+                        if (i>=3) await Photo($"turn-{i}",Look(end,path[i+1]),.08f);
+                        if (i==17)
+                        {
+                            await Photo("west",Look(Player,Point(-20.5f,54)),.29f);
+                            await Photo("back",Look(end,start),.19f);
+                        }
+                        if (i==18) await Photo("south",Yaw+Mathf.Pi,.26f);
+                    }
+                    GD.Print($"KTM ARCH STUDY lensHits={blocked} frames={nearFrames}");
+                    if (blocked > 0 || nearFrames == 0) throw new InvalidOperationException("Failed approach");
+                    continue;
+                }
                 if (!shoulder)
                 {
                     day.Monsoon = true;
@@ -191,15 +229,31 @@ public partial class City
                         await Go(Point(0,-7.46f));
                         await Photo("third-crossbeam",Yaw,-.76f);
                     }
+                    if (i == 9)
+                    {
+                        await Go(path[i-1].Lerp(path[i],.29f));
+                        await Photo(mode+"-shops",Look(Player,path[i]),.21f);
+                    }
+                    if (i == path.Length-8)
+                    {
+                        await Go(path[i-1].Lerp(path[i],.29f));
+                        await Photo(mode+"-bend",Look(Player,path[i-1]),.29f);
+                        if (!shoulder)
+                        {
+                            var side = path[i-1].DirectionTo(path[i]).Cross(Vector3.Up);
+                            await Photo("first-mural",Look(Player,path[i-1].Lerp(path[i],.46f)+side*2),-.03f);
+                        }
+                    }
                     await Go(path[i], i == path.Length-2 ? mode+"-enter" :
                         i == path.Length-3 ? mode+"-climb" : null);
-                    if (i == 4 || i == 11 || i == path.Length-9 || i == path.Length-8)
+                    if (i is 4 or 6 or 11 or 14 || i == path.Length-9 || i == path.Length-8)
                         await Photo($"{mode}-lane-{i}",Look(path[i],path[i+1]),.04f);
                     if (i == path.Length-8 && !shoulder)
                         await Photo("first-metal",Look(Player,Point(6.8f,Plan.StreetGate+1.04f)),.2f);
                     if (i == path.Length-7)
                     {
                         await Photo(mode+"-garden",Yaw,.14f);
+                        await Photo(mode+"-west",Look(Player,Point(-20.5f,54)),.29f);
                         await Photo(mode+"-street",Look(Player,Point(6.8f,Plan.StreetGate+1.04f)),.05f);
                     }
                     if (i == path.Length-6)

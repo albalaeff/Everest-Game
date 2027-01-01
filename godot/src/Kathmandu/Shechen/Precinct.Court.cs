@@ -108,6 +108,16 @@ internal sealed partial class Precinct
         }
         Pave(new(0,.026f,58),new(4.37f,18.42f),.135f);
         Pave(new(0,.026f,69.97f),new(13.46f,5.52f),.135f);
+        // A belt of mature trees screens the properties beyond the south wall.
+        // Keep the opposite building visible through the iron gate.
+        foreach (var (x,z,h,r) in new (float,float,float,float)[] {
+            (-12,69,12.3f,3.6f),(-6,77,10,3.2f),(-1,78,13,4.1f),
+            (4,79,10.7f,3.1f),(-11,60,9.4f,2.8f),(-11,48,8.3f,2.6f)
+        })
+        {
+            _m.Plant(W(x,0,z),h,r);
+            _m.Wall(W(x,1.54f,z),new(.32f,3.3f,.32f));
+        }
         Alley();
     }
 
@@ -126,8 +136,10 @@ internal sealed partial class Precinct
             float z = 2.16f*side;
             void Part(float y,float h,float d,Color dye,Finish surface,bool solid=false) =>
                 _m.Box(AtWall(x,y,z),new(length,h,d),dye,angle,surface,1,solid);
-            Part(1.16f,2.57f,.32f,new(side>0?"c8956b":"e3c599"),Finish.Stucco,true);
-            Part(.2f,.52f,.372f,_sill,Finish.Stone);
+            Part(1.16f,2.57f,.32f,new(side>0?"e4cfaa":"dc9063"),Finish.Stucco,true);
+            Part(.2f,side>0 ? 1.29f : .52f,.372f,new("998678"),Finish.Stone);
+            if (side < 0)
+                EcoWall.Paint(_root,_m,new(new Basis(Vector3.Up,angle-Yaw),new(0,0,StreetGate)),start,length);
             Part(2.53f,.17f,.41f,_red,Finish.Paint);
             Part(2.66f,.09f,.49f,_white,Finish.Stone);
             for (int j=0;j<=4;j++)
@@ -135,7 +147,27 @@ internal sealed partial class Precinct
                 float at = start+.24f+(length-.48f)*j/4;
                 _m.Box(AtWall(at,1.31f,z),new(.4f,2.81f,.43f),_cream,angle,Finish.Stucco);
                 _m.Box(AtWall(at,2.74f,z),new(.54f,.116f,.57f),_sill,angle,Finish.Stone);
-                if (j%2==1) _m.Plant(AtWall(at,0,side*(4.7f+j*.44f)),6.6f+.94f*j);
+                if (j%2==1)
+                    _m.Plant(AtWall(at,0,side*4.01f),6.6f+.94f*j,2.35f,axis.X);
+                _m.Box(AtWall(at,3.074f,z),new(.041f,.57f,.041f),_iron,angle,Finish.Paint,2);
+            }
+            for (int k=0;k<3;k++)
+                _m.Box(AtWall(x,2.95f+k*.183f,z),new(length-.48f,.018f,.018f),_iron,angle,Finish.Paint,2);
+            // A weathered, fixed service gate set between two bays on the return side.
+            if (side>0)
+            {
+                float centre = end-.24f-(length-.48f)/8;
+                for (int s=-1;s<=1;s+=2)
+                {
+                    float u = centre+.74f*s;
+                    _m.Box(AtWall(u,1.192f,1.934f),new(1.46f,2.32f,.105f),new("445c65"),angle);
+                    for (int j=-5;j<=5;j++)
+                        _m.Box(AtWall(u+j*.131f,1.19f,1.872f),new(.045f,2.24f,.04f),new("637d82"),angle,Finish.Paint,2);
+                    for (int j=0;j<3;j++)
+                        _m.Box(AtWall(u,.17f+1.007f*j,1.845f),new(1.466f,.069f,.052f),_iron,angle);
+                    _m.Box(AtWall(centre+s*.077f,1.205f,1.802f),new(.043f,.36f,.079f),_sill,angle,Finish.Paint,2);
+                }
+                _m.Wall(AtWall(centre,1.2f,1.92f),new(2.98f,2.4f,.24f),angle);
             }
             // Dark slotted stone gutter just inside each curb.
             _m.Box(AtWall(x,.012f,1.777f*side),new(length,.036f,.25f),_dark,angle,Finish.Stone);
