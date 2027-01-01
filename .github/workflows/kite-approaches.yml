@@ -26,12 +26,36 @@ jobs:
       - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: "10.0.x"
-      - name: Reproduce the splash above the Bagmati before correcting the approach
+      - name: Guide the pull-up to water contact and check every catch
         run: |
           set -euo pipefail
           git rev-parse HEAD
           python - <<'PY'
           from pathlib import Path
+          file = Path('src/Core/Kathmandu/Birds/Kite.cs')
+          src = file.read_text()
+          before = "    // Height of the bird's centre when the feet reach the water.\n    private const float Skim = .165f, Lowest = Skim - .03f;"
+          assert src.count(before) == 1
+          src = src.replace(before, "    // Start the pull-up early enough to stop just above the water.\n    private const float Lowest = .135f, Braking = 9;")
+          before = "        float path = left > 10 ? (left - 6.5f) * .72f + Skim : left > 0 ? left * left * .0252f + Skim : Skim - left * .10f;\n        float fall = left > 10 ? .72f : left > 0 ? left * .0504f : .10f;\n        if (left < 20 && !lined || left < -2) { Climbing(); return; }\n        float want = Min(path, river.Water + 40), rise = lined ? Math.Clamp((want - high) * 1.6f - (want - high < 1.5f ? fall * Pace : 0), -9.5f, 3) : Math.Clamp(_under + 12 - At.Y, -3, 3);\n"
+          assert src.count(before) == 1
+          src = src.replace(before, "        if (left < 20 && !lined || left < -2) { Climbing(); return; }\n        float room = Max(0, high - Lowest);\n        float want = Min((left - 6.5f) * .72f + .165f, river.Water + 40);\n        float rise = Math.Clamp(_under + 12 - At.Y, -3, 3);\n        if (lined)\n        {\n            // A constant pull-up uses half the current descent speed on\n            // average. Aim to use the remaining height by the time we pass\n            // the scrap, but never descend faster than we can arrest.\n            rise = left > 10 ? (want - high) * 1.6f - (want - high < 1.5f ? .72f * Pace : 0)\n                : -2 * room * Pace / Max(.1f, left);\n            rise = Math.Clamp(rise, Max(-9.5f, -Sqrt(2 * Braking * room)), 3);\n        }\n")
+          before = "if (lined && left > 0) Rise"
+          assert src.count(before) == 1
+          src = src.replace(before, "if (lined) Rise")
+          before = "        if (left < .1f && !Holding && lined)\n        {\n            Holding = true;\n            Cues.Add(new(\"splash\", (At + Way(Yaw) * .06f) with { Y = river.Water }, .8f));\n            Climbing();\n        }"
+          assert src.count(before) == 1
+          src = src.replace(before, "        if (left < 2 && !Holding && lined)\n        {\n            var body = Facing;\n            var a = Foot(1, body).At;\n            var b = Foot(-1, body).At;\n            var tip = At + (a.Y < b.Y ? a : b);\n            if (tip.Y <= river.Water && Abs(tip.X - river.X) < river.Half)\n            {\n                Holding = true;\n                Cues.Add(new(\"splash\", tip with { Y = river.Water }, .8f));\n                Climbing();\n            }\n        }")
+          before = "            const float braking = 9;\n"
+          assert src.count(before) == 1
+          src = src.replace(before, "")
+          before = "2 * braking * room), Min(0, Rise + braking * dt)"
+          assert src.count(before) == 1
+          src = src.replace(before, "2 * Braking * room), Min(0, Rise + Braking * dt)")
+          before = "        var foot = new FootPose\n"
+          assert src.count(before) == 1
+          src = src.replace(before, "        // Straighten the legs as the water comes within reach. Keep the\n        // same pose through the first beat of the pull-up.\n        if (Doing is Soaring.Stoop or Soaring.Climb)\n            ready = Vector3.Lerp(ready, Turn(side * .030f, -.154f, .030f), Ease.Step(1, Lowest, At.Y - _sky.River.Water));\n        var foot = new FootPose\n")
+          file.write_text(src)
           file = Path('tests/Birds/KiteTests.cs')
           src = file.read_text()
           before = "                caught += k.Cues.Count(c => c.What == \"splash\");"
