@@ -481,6 +481,9 @@ public partial class City
             var gateTurn = Shechen.Site.Point(0, ShechenPlan.StreetGate);
             MapKey(Key.M);
             MapKey(Key.Up);
+            var screen = GetViewport().GetVisibleRect().Size;
+            using (var restored = new InputEventMouseMotion { Position = new Vector2(160, 270) * Math.Min(screen.X / 1100, screen.Y / 720) })
+                _hud._Input(restored);
             Verify(Panel == Page.Map && Streets.Places[Selection].Point == gateTurn, "select Shechen on the map");
             using (var map = await View())
             {
