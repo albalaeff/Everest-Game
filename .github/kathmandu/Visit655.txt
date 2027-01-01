@@ -1,0 +1,65 @@
+            {
+                Toast = 0;
+                var salon = GetNode<Node3D>("ShopRoom3");
+                Vector3 AtVisit(float x, float z) => salon.ToGlobal(new Vector3(x, 0, z));
+                var facing = salon.GlobalRotation.Y;
+                StartAt(AtVisit(.08f, 3.4f), facing);
+                await Ticks(12);
+                if (!salon.Call("admitting").AsBool()) throw new InvalidOperationException("Shop not admitting");
+                var buyer = _life.Extra(AtVisit(.12f, 1.07f), AtVisit(2.9f, 1.07f), facing);
+                var last = Vector3.Zero;
+                int served = 0, entered = 0, seen = 0, drew = 0, frames = 0;
+                float gap = 100, step = 0, slide = 0, floorError = 0;
+                bool left = false, held = false, reverse = false;
+                var first = Engine.GetPhysicsFrames();
+                var before = first;
+                for (int n = 0; n < 1800 && Engine.GetPhysicsFrames() - first < 1580; n++)
+                {
+                    await Ticks(1);
+                    var now = Engine.GetPhysicsFrames();
+                    var people = _life.Sights().ToList();
+                    var b = people.Single(s => s.Pass == buyer);
+                    var q = salon.ToLocal(b.At);
+                    float dt = (now - before) / 60f;
+                    if (n > 0 && dt > 0)
+                    {
+                        step = Math.Max(step, q.DistanceTo(last) / dt);
+                        if (b.Standing && q.Z < -3.8f && q.DistanceTo(last) < .01f)
+                            slide = Math.Max(slide, q.DistanceTo(last));
+                    }
+                    before = now;
+                    last = q;
+                    if (salon.Get("_customer").AsBool()) held = true;
+                    if (q.Z < -.14f)
+                    {
+                        entered++;
+                        if (!salon.Get("_customer").AsBool() || salon.Call("closed").AsBool())
+                            throw new InvalidOperationException("Unprotected customer at " + q);
+                        if (_troupe.Drew(b.Shape)) drew++;
+                        floorError = Math.Max(floorError, Math.Abs(q.Y - .006f));
+                        foreach (var other in people.Where(s => s.Pass != buyer))
+                            gap = Math.Min(gap, other.At.DistanceTo(b.At));
+                        if (b.Standing && q.Z < -3.9f && Math.Abs(q.X) > .88f)
+                        {
+                            seen++;
+                            if (people.Any(s => s.Shape.Seller != null && s.Shape.Minds is { } aim
+                                && aim.DistanceTo(b.At + Vector3.Up * 1.55f) < .35f)) served++;
+                        }
+                        if (seen > 0 && q.Z > -3.55f) reverse = true;
+                    }
+                    if (reverse && q.Z > .5f && !salon.Get("_customer").AsBool()) { left = true; break; }
+                    if (n == 1 || (q.Z < -.14f && (entered < 17 || entered % 7 == 0)) || reverse && q.Z > -.55f)
+                    {
+                        await View($"customer-{frames:D3}", facing, -.135f, 0);
+                        frames++;
+                    }
+                    if (n % 10 == 0) GD.Print($"SHOP WALK tick={now-first} p={q} clip={b.Shape.Clip} speed={b.Speed:F3} held={held} served={served}");
+                }
+                GD.Print($"SHOP VISIT entered={entered} browse={seen} seller={served} held={held} left={left} drawn={drew} frames={frames} maxSpeed={step:F4} slide={slide:F5} support={floorError:F4} nearest={gap:F3}");
+                if (!held || !left || served == 0 || seen < 2 || drew == 0 || step > 2.5f || floorError > .035f || gap < .43f)
+                    throw new InvalidOperationException("Incomplete customer visit or contact");
+                _life.Dismiss();
+                GD.Print("REVIEW COMPLETE");
+                GetTree().Quit();
+                return;
+            }
