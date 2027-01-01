@@ -40,7 +40,7 @@ public partial class Temple
     internal float Zoom => 71 / _camera.Fov;
     internal float Blink => _blink;
     /// <summary>What the picture would show if it were taken now.</summary>
-    internal (string Id, int Stars)? Sees { get; private set; }
+    internal (string Id, int Stars, bool CanDevelop)? Sees { get; private set; }
 
     private void Say(string text, float seconds = 4.5f) => (Notice, Toast) = (text, seconds);
 
@@ -411,11 +411,21 @@ public partial class Temple
         if (_aiming < .5f) { Sees = null; return; }
         if ((_judged -= dt) > 0) return;
         _judged = .15f;
-        Sees = Judge() is [var best, ..] all ? all.Find(s => _album.Better(s.Id, s.Stars)) is { Id: not null } fresh ? fresh : best : null;
+        var judged = Judge();
+        if (judged.Count == 0) { Sees = null; return; }
+        var fresh = judged.Find(s => CanDevelop(s.Id, s.Stars));
+        var best = judged[0];
+        Sees = fresh.Id is not null ? (fresh.Id, fresh.Stars, true) : (best.Id, best.Stars, false);
     }
 
     /// <summary>Where the notebook and its pictures are kept.</summary>
     internal string Folder => _checking ? Path.Combine(OS.GetEnvironment("EVEREST_TEMPLE"), "saves") : Path.Combine(Main.Saves, "temple");
+
+    // Older builds could credit a picture without writing its file. Keep its score eligible
+    // for an equal redo until a print is actually present.
+    private bool CanDevelop(string id, int stars)
+        => _album.Better(id, stars) || (_album.Prints.TryGetValue(id, out var print) &&
+            stars == print.Stars && print.File == id + ".jpg" && !File.Exists(Path.Combine(Folder, print.File)));
 
     // The picture is what the camera sees, without what is written over it.
     private async void Snap()
@@ -434,27 +444,70 @@ public partial class Temple
 
     private void Develop(Image image, List<(string Id, int Stars)> found)
     {
-        var fresh = found.FindAll(s => _album.Better(s.Id, s.Stars));
+        var fresh = found.FindAll(s => CanDevelop(s.Id, s.Stars));
         if (fresh.Count == 0)
         {
             Say(found.Count == 0 ? "Nothing for the notebook in this one." : "You have a better one of that already.", 2.5f);
             return;
         }
+        if (image.IsEmpty())
+        {
+            Say("The picture could not be saved.");
+            return;
+        }
+
         image.Resize(1280, Math.Max(1, 1280 * image.GetHeight() / image.GetWidth()), Image.Interpolation.Lanczos);
+        var jpeg = image.SaveJpgToBuffer(.9f);
+        if (jpeg.Length == 0)
+        {
+            Say("The picture could not be saved.");
+            return;
+        }
+
+        var saved = new List<(string Id, int Stars)>();
+        foreach (var (id, stars) in fresh)
+        {
+            var name = id + ".jpg";
+            if (!TrySavePrint(jpeg, name)) continue;
+            _album.Prints[id] = new(stars, name, _day.Day, _day.Minute);
+            _hud.Forget(id);
+            saved.Add((id, stars));
+        }
+
+        if (saved.Count == 0)
+        {
+            Say("The picture could not be saved.");
+            return;
+        }
+
+        var (first, best) = saved[0];
+        var others = saved.Count > 1 ? $", and {saved.Count - 1} more" : "";
+        var warning = saved.Count < fresh.Count ? " Some pictures could not be saved." : "";
+        Say($"{new string('★', best)}{new string('☆', 3 - best)}   {Album.Subjects.First(s => s.Id == first).Name}{others}: in the notebook.{warning}", 4);
+        Keep();
+    }
+
+    private bool TrySavePrint(byte[] jpeg, string name)
+    {
+        var folder = Folder;
+        var temporary = Path.Combine(folder, $".{Guid.NewGuid():N}.tmp");
         try
         {
-            Directory.CreateDirectory(Folder);
-            foreach (var (id, stars) in fresh)
-            {
-                image.SaveJpg(Path.Combine(Folder, id + ".jpg"), .9f);
-                _album.Prints[id] = new(stars, id + ".jpg", _day.Day, _day.Minute);
-                _hud.Forget(id);
-            }
+            Directory.CreateDirectory(folder);
+            File.WriteAllBytes(temporary, jpeg);
+            // Replace the previous print only after the new image has been written completely.
+            File.Move(temporary, Path.Combine(folder, name), overwrite: true);
+            return true;
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Say("The picture could not be saved."); return; }
-        var (first, best) = fresh[0];
-        Say($"{new string('★', best)}{new string('☆', 3 - best)}   {Album.Subjects.First(s => s.Id == first).Name}{(fresh.Count > 1 ? $", and {fresh.Count - 1} more" : "")}: in the notebook.", 4);
-        Keep();
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            try { File.Delete(temporary); }
+            catch (Exception cleanup) when (cleanup is IOException or UnauthorizedAccessException)
+            {
+                GD.PushWarning("Could not remove a temporary notebook image.");
+            }
+            return false;
+        }
     }
 
     // ------------------------------------------------------------------ what is kept

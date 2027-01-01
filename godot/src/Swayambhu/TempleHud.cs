@@ -193,7 +193,7 @@ public partial class TempleHud : Node2D
         Text("Left mouse: take it", _width - m * 1.6f - 158, high - m - 12, 15, new Color(White, .8f));
         if (Game.Sees is not { } sees) return;
         string name = Album.Subjects.First(s => s.Id == sees.Id).Name;
-        bool better = Game.Album.Better(sees.Id, sees.Stars);
+        bool better = sees.CanDevelop;
         Centred(name, high / 2 + 58, 18, White, true);
         Stars(c.X - 27, high / 2 + 76, sees.Stars, better ? Orange : new Color(White, .6f), 7);
         if (!better) Centred("in the notebook already", high / 2 + 104, 13, new Color(White, .7f));
