@@ -135,8 +135,18 @@ func run():
     quit(0 if failures == 0 else 1)
 
 func toggle_hud(place: String, label: Label):
+    # Render the world for each comparison, skipping it between inputs on the software adapter.
+    root.disable_3d = true
+    var traffic: Control
+    if place == "kathmandu":
+        await key_press(KEY_F9)
+        traffic = current_scene.get_node("TrafficOverlay").get_child(0)
+        check(traffic.is_visible_in_tree(), "F9 overlay on")
     await key_press(KEY_F4)
     check(not paused and not label.is_visible_in_tree() and saved(), place + " F4 hides FPS without changing the preference")
+    if traffic:
+        check(not traffic.is_visible_in_tree(), "F4 hides traffic diagnostics")
+    root.disable_3d = false
     await capture(place + "-hidden", false)
     root.disable_3d = true
     for modifier in ["echo", "shift_pressed", "ctrl_pressed", "meta_pressed", "alt_pressed"]:
@@ -150,21 +160,37 @@ func toggle_hud(place: String, label: Label):
     if place == "climb":
         var hud := current_scene.get_node("Hud/Climb")
         check(not hud.find_children("*", "Label", true, false).any(func(l): return l.is_visible_in_tree()), "climb readouts hidden")
+        check(not current_scene.get_node("Hud/PlaceBanner").is_visible_in_tree(), "place banner hidden")
+        await key_press(KEY_Q)
+        await settle(1.3)
+        var captions := current_scene.get_node("Devices/DeviceCaptions").get_child(0) as Control
+        check(captions.visible and not captions.is_visible_in_tree(), "active radio captions hidden")
+        await key_press(KEY_Q)
+        await settle(1.3)
         await key_press(KEY_TAB)
         await settle(0.45)
         check(hud.Open != null and hud.Open.is_visible_in_tree(), "self-check still opens")
         await key_press(KEY_TAB)
         await settle(0.45)
         check(hud.Open == null, "self-check closes")
+    await key_press(KEY_F3)
+    await key_press(KEY_F3)
+    check(saved() and not label.is_visible_in_tree(), place + " F3 cannot bypass F4")
     await key_press(KEY_ESCAPE)
     await settle(0.6)
     check(paused, place + " can pause while hidden")
+    await key_press(KEY_F4)
+    check(not label.is_visible_in_tree(), place + " ignores F4 in menus")
     await capture(place + "-menu", false)
     await key_press(KEY_ESCAPE)
     await settle(0.6)
     check(not paused and not label.is_visible_in_tree(), place + " resumes with HUD hidden")
+    root.disable_3d = true
     await key_press(KEY_F4)
     check(not paused and label.is_visible_in_tree() and saved(), place + " F4 restores HUD and FPS")
+    if traffic:
+        check(traffic.is_visible_in_tree(), "F4 restores traffic diagnostics")
+        await key_press(KEY_F9)
     root.disable_3d = false
     await capture(place + "-restored")
 
