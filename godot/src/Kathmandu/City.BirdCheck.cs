@@ -111,7 +111,10 @@ public partial class City
             _feet.Position = view.Position + Vector3.Up * 14;
             if (run) birds.Visitor = new(480, ValleyTerrain.Waterline + 1, z -= 6 / 60f);
             await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
-            who = birds.Find(part[1][1..], Number(part[4]));
+            who = part[1] == "%Skim"
+                ? birds.Air.Kites.Find(k => k.Doing == Soaring.Stoop && k.At.Y - ValleyTerrain.Waterline < Number(part[4])
+                    && k.Going.Y < -2 && Math.Abs(k.At.X - birds.Air.River.X) < 4)
+                : birds.Find(part[1][1..], Number(part[4]));
         }
         if (who is null) { GD.Print($"BAZAAR {part[0]} no such bird"); return; }
         if (film[0] > 1) System.IO.Directory.CreateDirectory(name);
@@ -126,6 +129,12 @@ public partial class City
             _feet.Position = view.Position + Vector3.Up * 14;
             GetViewport().Disable3D = false;
             for (int k = i == 0 ? 0 : 1; k < 2; k++) await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+            if (who is Kite kite)
+            {
+                float water = ValleyTerrain.Waterline;
+                float foot = Math.Min(kite.Pose.LeftFoot.At.Y, kite.Pose.RightFoot.At.Y);
+                GD.Print(FormattableString.Invariant($"RIVER {i} {Engine.GetPhysicsFrames()} {kite.Doing} {kite.Since:F4} {kite.At.X:F4} {kite.At.Y-water:F4} {kite.At.Z:F4} {kite.Going.Y:F4} {kite.At.Y+foot-water:F4} {kite.Holding}"));
+            }
             using var image = GetViewport().GetTexture().GetImage();
             image.SaveJpg(film[0] > 1 ? $"{name}/{i:000}.jpg" : name + ".jpg", .93f);
             GetViewport().Disable3D = true;
