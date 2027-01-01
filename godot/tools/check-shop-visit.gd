@@ -44,10 +44,114 @@ func tour():
     for id in range(3,63):
         var room = current_scene.get_node("ShopRoom%d"%id)
         print("VISITING ",id," ",room._trade," #",room._layout," at ",room.position)
-        await shop_walk(id,"KTM2:0")
+        await walk_one(id,"KTM2:0")
+        print("RESULT ",id," local=",room.to_local(feet.position)," yaw=",room.global_rotation.y," held=",room._customer," pass=",room.admitting()," seconds=",Engine.get_physics_frames()/60.)
         if paused:
             fail("Unexpected checkout",feet.position)
             break
     Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
     print("SHOP COVERAGE failures=",failures)
     quit(1 if failures else 0)
+
+func walk_one(index: int, expected_receipt: String):
+    var room := current_scene.get_node_or_null("ShopRoom%d" % index) as Node3D
+    var camera := root.get_camera_3d()
+    if not room or not camera:
+        fail("Missing expedition shop or player camera", feet.position)
+        return
+    var target_x := .82 if index < 3 else .10
+    var start := room.to_global(Vector3(target_x, 0, 0.39))
+    start.y = floor_at(start) + 0.06
+    feet.position = start
+    feet.velocity = Vector3.ZERO
+    feet.reset_physics_interpolation()
+    for i in 12:
+        await physics_frame
+    var facing := camera.global_basis.z.slide(Vector3.UP).normalized()
+    var turn := facing.signed_angle_to(room.global_basis.z, Vector3.UP)
+    var arrow := KEY_LEFT if turn > 0 else KEY_RIGHT
+    key(arrow, true)
+    for i in roundi(absf(turn) * Engine.physics_ticks_per_second / 1.9):
+        await physics_frame
+    key(arrow, false)
+    for i in 10:
+        await physics_frame
+    if camera.global_basis.z.dot(room.global_basis.z) < 0.995:
+        fail("Could not face shop", feet.position)
+        return
+    if index == 0:
+        sound.begin()
+    if not await through(room, KEY_W, -4.7):
+        return
+    var counter := room.to_local(feet.position)
+    print("COUNTER ",index," ",counter," occupied=",room.get("_customer"))
+    if counter.z < -5.0 or absf(counter.x - target_x) > 0.18:
+        fail("Missed the seller", feet.position)
+        return
+    key(KEY_E, true)
+    key(KEY_E, false)
+    await process_frame
+    if index >= 3:
+        for i in 45:
+            await physics_frame
+        if paused or not room._offered or room._slide < .99:
+            fail("Sample did not open",feet.position)
+            return
+        if await through(room, KEY_S, .30):
+            if paused or room._offered or room._slide > .01 or FileAccess.get_file_as_string("user://saves/kathmandu.txt") != expected_receipt:
+                fail("Sample changed purchases or did not return",feet.position)
+                return
+            print("KTM sample ",room.store_name()," returned, save unchanged")
+        return
+    if not paused:
+        fail("Checkout did not open", feet.position)
+        return
+    key(KEY_ENTER, true)
+    key(KEY_ENTER, false)
+    key(KEY_ESCAPE, true)
+    key(KEY_ESCAPE, false)
+    await process_frame
+    if paused or FileAccess.get_file_as_string("user://saves/kathmandu.txt") != expected_receipt:
+        fail("Checkout did not save or close", feet.position)
+        return
+    if not (room.get_node("Till") as AudioStreamPlayer).playing:
+        fail("Missing cash drawer after purchase", feet.position)
+    if await through(room, KEY_S, 0.30):
+        key(KEY_E, true)
+        key(KEY_E, false)
+        if paused:
+            fail("Checkout still active outside", feet.position)
+            return
+        print("KTM shop ", index, " counter=", counter, " exit=", room.to_local(feet.position), " saved=", expected_receipt)
+        if index == 0:
+            sound.finish("shop")
+
+func through(room: Node3D, code: Key, target: float) -> bool:
+    key(code, true)
+    var reached := false
+    for i in 170:
+        await physics_frame
+        var p := room.to_local(feet.position)
+        if (room.name == "ShopRoom57" or room.name == "ShopRoom9" or room.get("_customer") or i >= 150) and i%10 == 0:
+            print("LEG ",room.name," i=",i," p=",p," v=",feet.velocity," inShop=",room.get("_customer")," hits=",feet.get_slide_collision_count())
+            for j in feet.get_slide_collision_count():
+                var hit := feet.get_slide_collision(j)
+                print("HIT ",hit.get_collider().get_path()," n=",hit.get_normal())
+            for person in current_scene.find_children("*","CharacterBody3D",true,false):
+                if person != feet and person.visible and person.global_position.distance_to(feet.position)<1.6:
+                    print("NEAR ",person.get_path()," ",room.to_local(person.global_position))
+        # The 60 mm kerb bevel continues right up to some thresholds.
+        # Compare soles with the actual collision triangle throughout the crossing.
+        var gap := absf(feet.position.y-floor_at(feet.position))
+        if not feet.is_on_floor() or gap > 0.025:
+            print("KTM SHOP contact ",p," gap=",gap," grounded=",feet.is_on_floor())
+            break
+        if (code == KEY_W and p.z <= target) or (code == KEY_S and p.z >= target):
+            reached = true
+            break
+    key(code, false)
+    for i in 10:
+        await physics_frame
+    if not reached:
+        fail("Blocked shop walk or lost floor contact", feet.position)
+    return reached
