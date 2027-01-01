@@ -225,6 +225,102 @@ public partial class City
                 GetTree().Quit();
                 return;
             }
+            if (OS.GetEnvironment("EVEREST_KTM_ARCHITECTURE") == "1")
+            {
+                var viewport = GetViewport();
+                Open(Page.Play);
+                viewport.Disable3D = true;
+                Verify(PrepareStairWalk(), "review visitor");
+                Collected = true;
+                Toast = 0;
+                var pin911 = Streets.ShechenGate;
+                void Tap(Key key)
+                {
+                    using var input = new InputEventKey { Pressed = true, Keycode = key, PhysicalKeycode = key };
+                    viewport.PushInput(input, true);
+                    input.Pressed = false;
+                    viewport.PushInput(input, true);
+                }
+                void ClickRow(int row)
+                {
+                    var screen = viewport.GetVisibleRect().Size;
+                    var scale = Math.Min(screen.X / 1100, screen.Y / 720);
+                    using var click = new InputEventMouseButton { Position = new Vector2(170, 192 + (row - .5f) * 414 / 19) * scale,
+                        ButtonIndex = MouseButton.Left, Pressed = true };
+                    viewport.PushInput(click, true);
+                    click.Pressed = false;
+                    viewport.PushInput(click, true);
+                }
+                async Task Frame() => await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+                async Task SizeAt(int width, int height)
+                {
+                    GetWindow().Size = new(width,height);
+                    for (int i = 0; i < 6; i++) await Frame();
+                    Verify(viewport.GetVisibleRect().Size == new Vector2(width,height), $"canvas {width}x{height} {viewport.GetVisibleRect()}");
+                }
+                Stand(Streets.Stupa + Streets.P(0,-BoudhaPlan.Kora),0);
+                await Frames(32);
+                await SizeAt(1280,720);
+                Tap(Key.M);
+                await Capture("before");
+                Tap(Key.Up);
+                Verify(Panel == Page.Map && Selection == 18, "up selects row 19");
+                await Capture("selected");
+                Engine.TimeScale = 1.0 / 6;
+                Tap(Key.Enter);
+                Verify(Panel == Page.Play && Target == 18 && Route[^1] == pin911, "enter applies Shechen from Boudha");
+                for (int i=0;i<13;i++)
+                {
+                    await Frame();
+                    using var draw = viewport.GetTexture().GetImage();
+                    using var cut = draw.GetRegion(new Rect2I(20,420,230,260));
+                    SaveView($"accent-{i:D2}",cut);
+                    GD.Print($"KTM ARCH MAP sample={i} accent={RouteAccent:F4} target={Target} final={Route[^1]}");
+                }
+                Engine.TimeScale = 1;
+                Verify(RouteAccent == 0, "settled on segment");
+                Tap(Key.M);
+                await Capture("reopen");
+                ClickRow(1);
+                Verify(Panel == Page.Play && Target == 0, "click first toggles target");
+                await SizeAt(960,720);
+                Tap(Key.M);
+                Tap(Key.Up);
+                await Capture("narrow");
+                ClickRow(19);
+                Verify(Panel == Page.Play && Target == 18 && Route[^1] == pin911, "click last at 4:3");
+                Stand(Shechen.Site.Point(0,-13),0);
+                await Frames(25);
+                Tap(Key.M);
+                await SizeAt(1008,432);
+                await Capture("wide-hall");
+                Tap(Key.Escape);
+                Stand(Streets.Car+Streets.P(3,0),0);
+                await Frames(21);
+                Tap(Key.M);
+                await Capture("wide");
+                ClickRow(19);
+                Verify(Panel == Page.Play && Target == 18 && Route[^1] == pin911, "click last at 21:9");
+                await SizeAt(1280,720);
+                Vehicle.Driving = true;
+                _driverView = true;
+                await Frames(22);
+                Tap(Key.M);
+                await Capture("driver");
+                ClickRow(19);
+                Verify(Driving && Panel == Page.Play && Route[^1] == pin911, "driver HUD route");
+                await Capture("dashboard");
+                Vehicle.Driving = false;
+                Stand(Shechen.Site.World(ShechenPlan.Approach[^4]),0);
+                await Frames(24);
+                await Capture("final-lane");
+                GD.Print("KTM ARCH MAP COMPLETE");
+                await SizeAt(960,540);
+                viewport.Disable3D = false;
+                Target = 0;
+                Collected = false;
+                ReturnToArrivals();
+            }
             if (OS.GetEnvironment("EVEREST_KTM_ARCHITECTURE") == "1") { await CheckArchitecture(); return; }
             if (OS.GetEnvironment("EVEREST_KTM_FACES") == "1") await Portraits();
             var signs = GD.Load<Texture2D>("res://textures/kt_signs.svg");
