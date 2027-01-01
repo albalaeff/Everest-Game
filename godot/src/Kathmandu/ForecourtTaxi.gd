@@ -182,8 +182,8 @@ func _give_way(dt: float, viewer: Vector3, driving: bool, walker: CharacterBody3
         _head_on_wait = 0
         return across
     # Keep a committed head-on yield through close approach and a brief stop.
-    # Exit wider than entry (the body radii total 0.536 m), or let a parked
-    # player return to ordinary obstacle handling when the short courtesy ends.
+    # Exit wider than entry. The entry window only triggers the courtesy.
+    # Passage handles body clearance, including when the short courtesy ends.
     var toward := step.z * (1 if northbound else -1)
     if gap <= 0 or gap >= 1.75 or absf(to_walk) >= 0.68 or toward < -0.15 * dt:
         _head_on_wait = 0

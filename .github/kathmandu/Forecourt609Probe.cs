@@ -12,16 +12,18 @@ internal sealed partial class StreetLife
     private readonly System.Collections.Generic.List<int> _phases609 = [];
     private ulong _actor609;
     private float _nearest609 = float.PositiveInfinity, _turn609;
-    private double _path609, _wait609;
+    private double _path609, _wait609, _lastSpeed609;
     private int _stall609, _longest609, _dwell609, _look609;
     private Basis[]? _lastWheels609;
     private bool _rank609 = true, _safe609 = true;
     private int _facing609, _braking609, _arrivalPulses609, _departurePulses609;
     private bool _lastSignal609, _released609, _lamps609 = true;
+    private bool _brakedOnApproach609, _brakesReleased609;
     private Vector3? _heldAt609;
     private float _creep609;
     internal bool Interaction609 => _facing609 >= 15 && _released609 && _braking609 == _dwell609 &&
-        _lamps609 && _arrivalPulses609 >= 2 && _departurePulses609 >= 2 && _creep609 < .01f && _wait609 < 5.62;
+        _brakedOnApproach609 && _brakesReleased609 && _lamps609 && _arrivalPulses609 >= 2 &&
+        _departurePulses609 >= 2 && _creep609 < .01f && _wait609 < 5.62;
 
     // Detect a real loss of the active target before even the shortest scheduled look can end.
     private Vector3? _lastWatch609, _breakAt609;
@@ -43,6 +45,7 @@ internal sealed partial class StreetLife
         $"order={string.Join(",", _phases609)} rank={_rank609} safe={_safe609} gap={_nearest609:F3} " +
         $"path={_path609:F2} wheel={_turn609:F2} dwellTicks={_dwell609} wait={_wait609:F3} " +
         $"lookTicks={_look609} facingTicks={_facing609} released={_released609} brakes={_braking609} " +
+        $"brakeOnApproach={_brakedOnApproach609} brakeReleased={_brakesReleased609} " +
         $"signals={_arrivalPulses609}/{_departurePulses609} lamps={_lamps609} creep={_creep609:F4} " +
         $"stall={_longest609} samples={Samples609} complete={Cycle609}";
 
@@ -102,12 +105,25 @@ internal sealed partial class StreetLife
             if (phase == 3) _departurePulses609++;
         }
         _lastSignal609 = signal;
+        bool brake = visual.Shell.GetInstanceShaderParameter("brake").AsSingle() > .5f;
+        double speed = taxi.Get("_speed").AsDouble();
+        if (phase == 1 && speed < _lastSpeed609)
+        {
+            _brakedOnApproach609 |= brake;
+            _lamps609 &= brake;
+        }
+        if (phase == 3 && speed > _lastSpeed609)
+        {
+            _brakesReleased609 |= !brake;
+            _lamps609 &= !brake;
+        }
+        _lastSpeed609 = speed;
         if (phase == 2)
         {
             _dwell609++;
             _heldAt609 ??= taxi.GlobalPosition;
             _creep609 = Math.Max(_creep609, taxi.GlobalPosition.DistanceTo(_heldAt609.Value));
-            if (visual.Shell.GetInstanceShaderParameter("brake").AsSingle() > .5f) _braking609++;
+            if (brake) _braking609++;
             if (w.Body.Visible && w.Standing && w.Shape is { } shape && shape.Minds is { } gaze &&
                 _taxiWindow is { } target && target.DistanceTo(gaze) < .02f && w.Here.Z < 145.4f)
             {
@@ -145,7 +161,7 @@ internal sealed partial class StreetLife
         }
         if (phase is 1 or 2 or 3)
         {
-            float gap = Gap(viewer, .296f);
+            float gap = Gap(viewer, Crowds.Passage.Radius);
             foreach (var p in _people)
             {
                 if (!p.Body.Visible) continue;
