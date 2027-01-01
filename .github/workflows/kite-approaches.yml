@@ -1,0 +1,40 @@
+name: Check low patrol clearances at the Bagmati
+on:
+  push:
+    branches: [qa/923-kite-approaches]
+    paths: [".github/workflows/kite-approaches.yml"]
+permissions:
+  contents: read
+jobs:
+  approaches:
+    if: github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: bash
+        working-directory: godot
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: "10.0.x"
+      - name: Vary initial headings and perch options in the isolated test
+        run: |
+          set -euo pipefail
+          git rev-parse HEAD^1
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path('tests/Birds/KiteTests.cs')
+          text = p.read_text()
+          old = "[Fact]\n    public void Patrols_clear_roofs_at_the_edge_of_the_river()"
+          assert text.count(old) == 1
+          text = text.replace(old, "[Theory]\n" + "".join(f"    [InlineData({i})]\n" for i in range(1,33)) + "    public void Patrols_clear_roofs_at_the_edge_of_the_river(int seed)")
+          assert text.count("Bagmati, Riverfront, 11") == 1
+          text = text.replace("Bagmati, Riverfront, 11", "Bagmati, Riverfront, seed")
+          p.write_text(text)
+          PY
+          dotnet test tests --filter FullyQualifiedName~Patrols_clear_roofs_at_the_edge_of_the_river --logger "console;verbosity=normal" --nologo
