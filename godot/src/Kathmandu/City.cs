@@ -253,9 +253,8 @@ public partial class City : Node3D
             case Page.Map:
                 _walkingTour = false;
                 Target = Selection;
-                Route = Guide(Player, Places[Target].Point);
+                UpdateRoute();
                 RouteAccent = 1;
-                _nav = .32f;
                 break;
             case Page.Passport:
                 Trip.Clear();
@@ -470,11 +469,13 @@ public partial class City : Node3D
         if (FlightActive) Prompt = "";
         RouteAccent = Mathf.MoveToward(RouteAccent, 0, dt / .15f);
         _nav -= dt;
-        if (_nav <= 0)
-        {
-            _nav = .32f;
-            Route = Guide(Player, Streets.Places[Target].Point);
-        }
+        if (_nav <= 0) UpdateRoute();
+    }
+
+    private void UpdateRoute()
+    {
+        _nav = .32f;
+        Route = Guide(Player, Streets.Places[Target].Point);
     }
 
     private float Glance => Trip.Stowed || Loading ? 0 : Mathf.SmoothStep(.7f, 1.42f, -_pitch);
