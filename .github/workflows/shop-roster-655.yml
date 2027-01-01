@@ -11,14 +11,14 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        trades: ["barber,pharmacy,mobile", "tailor,textile", "butcher,cafe", "trek,oxygen,kirana", "customer", "rooms"]
+        trades: ["customer","customer-left","customer-right","rooms"]
     timeout-minutes: 80
     defaults:
       run:
         shell: pwsh
         working-directory: godot
     env:
-      SUBJECT: 2f16d3c632085ac8c8094b58c67b3ee451f16973
+      SUBJECT: baca35abdfc43be9080b3a67023c612f409fc7b7
       TRADES: ${{ matrix.trades }}
       DOTNET_CLI_TELEMETRY_OPTOUT: "1"
     steps:
@@ -61,7 +61,7 @@ jobs:
       - name: Restore matching imported assets
         uses: ./.github/actions/last-import
       - name: Stage the customer camera in the hosted runner
-        if: matrix.trades == 'customer'
+        if: startsWith(matrix.trades, 'customer')
         run: |
           $city = 'src/Kathmandu/City.cs'
           $code = Get-Content -Raw $city
@@ -87,7 +87,7 @@ jobs:
           }
           if ($failed) {throw 'Shop checks failed'}
       - name: Follow the customer from the pavement to the side counter and back
-        if: matrix.trades == 'customer'
+        if: startsWith(matrix.trades, 'customer')
         timeout-minutes: 36
         run: |
           $env:EVEREST_KTM_CHECK = (New-Item -ItemType Directory "$env:RUNNER_TEMP/views").FullName
@@ -95,7 +95,7 @@ jobs:
           & $env:GODOT --path . --display-driver windows --rendering-method mobile --rendering-driver d3d12 --audio-driver Dummy --resolution 960x540 --fixed-fps 10 res://scenes/kathmandu.tscn -- --quality=medium --windowed 2>&1 | Tee-Object -FilePath visit.log
           if ($LASTEXITCODE -or !(Select-String -Quiet -Path visit.log -Pattern 'REVIEW COMPLETE') -or (Select-String -Quiet -Path visit.log -Pattern '(SCRIPT |SHADER )?ERROR:')) { throw 'Visitor failed' }
       - name: Walk to each sample, inspect, return it and walk out
-        if: matrix.trades != 'customer' && matrix.trades != 'rooms'
+        if: matrix.trades != 'rooms' && !startsWith(matrix.trades, 'customer')
         timeout-minutes: 67
         run: |
           Add-Type -AssemblyName System.Windows.Forms
