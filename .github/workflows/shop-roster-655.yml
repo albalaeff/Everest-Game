@@ -1,4 +1,4 @@
-name: Check the shortened Kanti houses and Mountain Tea on the diagonal
+name: Walk the handloom shop and review all 63 entrances
 on:
   push:
     branches: [qa/655-roster-visits]
@@ -8,13 +8,18 @@ jobs:
   visit:
     if: github.event.repository.private == false
     runs-on: windows-2025
-    timeout-minutes: 55
+    strategy:
+      fail-fast: false
+      matrix:
+        trades: ["barber,pharmacy,mobile,tailor,textile,butcher,cafe,trek,oxygen,kirana"]
+    timeout-minutes: 106
     defaults:
       run:
         shell: pwsh
         working-directory: godot
     env:
-      SUBJECT: d5e799c201039465e0c969df74ff02aa1e76682d
+      SUBJECT: f496aec2f687f86885954ec36f8b8478fc06711e
+      TRADES: ${{ matrix.trades }}
       DOTNET_CLI_TELEMETRY_OPTOUT: "1"
     steps:
       - uses: actions/checkout@v7
@@ -30,15 +35,6 @@ jobs:
           if ((git rev-parse HEAD) -ne $env:SUBJECT) { throw 'Wrong subject' }
           Write-Host "SHOP SOURCE $env:SUBJECT"
           Copy-Item ../probe/godot/tools/check-shop-visit.gd tools/check-shop-visit.gd
-          Copy-Item ../probe/.github/kathmandu/PlotValley655.txt src/Kathmandu/Valley.cs
-          Copy-Item ../probe/.github/kathmandu/PlotHouses655.txt src/Kathmandu/Valley.Houses.cs
-          Copy-Item ../probe/.github/kathmandu/PlotGrade655.txt tools/check-kathmandu-grade.gd
-          $file = 'src/Kathmandu/Valley.Houses.cs'
-          $text = Get-Content $file -Raw
-          $at = '        const float cell = 16;'
-          if (!$text.Contains($at)) { throw 'missing start' }
-          $probe = Get-Content ../probe/.github/kathmandu/Plot655.txt -Raw
-          Set-Content $file $text.Replace($at, $probe + [Environment]::NewLine + $at)
       - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: "10.0.x"
@@ -70,16 +66,26 @@ jobs:
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           dotnet build Everest.csproj -c Debug --nologo -warnaserror
 
-      - name: Check shop back walls and plot boundaries
-        timeout-minutes: 47
+      - name: Inspect every entrance, the handloom wall and the pavement-to-counter walk
+        timeout-minutes: 95
         run: |
+          Add-Type -AssemblyName System.Windows.Forms
+          $desktop = [System.Windows.Forms.SystemInformation]::VirtualScreen
+          if ([System.Windows.Forms.Cursor]::Clip -ne $desktop) { throw 'Unexpected cursor limits' }
           $env:SHOP_VIEWS = (New-Item -ItemType Directory "$env:RUNNER_TEMP/views").FullName
-          & $env:GODOT --headless --path . --fixed-fps 60 --script res://tools/check-shop-visit.gd 2>&1 | Tee-Object -FilePath walk.log
-          $lines = Get-Content walk.log
-          if ($LASTEXITCODE -or !($lines -match '^CHECKED 63 plots') -or !($lines -match 'SHOP COVERAGE failures=0') -or ($lines -match '(SCRIPT |SHADER )?ERROR:')) {throw 'Walk or sample failed'}
+          $log = Join-Path $env:RUNNER_TEMP shops.log
+          & $env:GODOT --path . --display-driver windows --rendering-method mobile --rendering-driver d3d12 --audio-driver Dummy --windowed --resolution 960x540 --fixed-fps 10 --script res://tools/check-shop-visit.gd -- --quality=medium 2>&1 | Tee-Object -FilePath $log
+          $result = $LASTEXITCODE
+          $after = [System.Windows.Forms.Cursor]::Clip
+          Write-Host "SHOP EXIT code=$result cursor=$after desktop=$desktop"
+          $lines = Get-Content $log
+          if ($result -or $after -ne $desktop -or (Get-Process 'Godot_v*' -ErrorAction SilentlyContinue)) { throw 'Shutdown failed' }
+          $n = $env:TRADES.Split(',').Count
+          if ($lines -cnotcontains 'SHOP TOUR failures=0' -or ($lines -match '^SHOP VIEW ').Count -ne 84 -or ($lines -match '^SHOP EXIT ').Count -ne 1 -or ($lines -match '^(SCRIPT |SHADER )?ERROR:')) { throw 'Shop visit failed' }
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: plots-655
-          path: godot/walk.log
+          name: all-doors-${{ env.SUBJECT }}
+          path: ${{ runner.temp }}/views/*.png
           retention-days: 7
+          if-no-files-found: error
