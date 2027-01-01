@@ -1,10 +1,20 @@
-// The two sheets of prints on the shops' goods: labels and cloth on one (PRINT), posters, boards,
-// box ends and tiles on the other (WALL), their families numbered on from the first's.
+// Last two families in form.py are the front and reverse of shop parcels.
+uniform sampler2D parcels : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 #include "res://shaders/shop_prints.gdshaderinc"
 #include "res://shaders/shop_walls.gdshaderinc"
 
 vec4 print_at(sampler2D prints, sampler2D walls, int family, int number, vec2 uv) {
     int first = PRINT_CELL.length();
+    int parcel = family - first - WALL_CELL.length();
+    if (parcel >= 0) {
+        // Paired rows in tools/goods/labels.py. Keep the outer trim away from adjacent inks.
+        vec2 grid = vec2(8., 6.);
+        vec2 tile = vec2(float(number % 8), float(number / 8 + 3 * parcel));
+        vec2 spot = (tile + clamp(uv, .009, .991)) / grid;
+        vec2 dx = dFdx(uv), dy = dFdy(uv);
+        return textureGrad(parcels, spot, dx / (grid * max(1., length(dx)*10.)),
+            dy / (grid * max(1., length(dy)*10.)));
+    }
     bool wall = family >= first;
     vec4 cell = wall ? WALL_CELL[family - first] : PRINT_CELL[family];
     ivec2 many = wall ? WALL_COUNT[family - first] : PRINT_COUNT[family];

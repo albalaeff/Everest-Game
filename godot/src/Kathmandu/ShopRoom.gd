@@ -7,6 +7,7 @@ const Kit := preload("res://src/Kathmandu/ShopKit.gd")
 # Fittings on the back wall must reach past the room-centred exit radius.
 const FIT_LIMIT := 66.
 const Stock := preload("res://src/Kathmandu/ShopStock.gd")
+const Parcels := preload("res://src/Kathmandu/ShopParcels.gd")
 const Dining := preload("res://src/Kathmandu/ShopDining.gd")
 const Service := preload("res://src/Kathmandu/ShopService.gd")
 const Counter := preload("res://src/Kathmandu/ShopCounter.gd")
@@ -103,6 +104,7 @@ func build(trade: String, layout: int, width: float, anchor: bool) -> void:
     add_child(_shell)
     add_child(_proxy)
     var base := Kit.new(_shell, 105.)
+    base.interior = true
     if not anchor:
         _threshold(base)
         _shutter = Shutter.new()
@@ -354,6 +356,7 @@ func _work_side(side: int) -> bool:
 
 func _fitting_kit(parent: Node3D) -> Kit:
     var kit := Kit.new(parent,FIT_LIMIT)
+    kit.interior = true
     kit.cast_shadows = false
     return kit
 
@@ -363,6 +366,7 @@ func _workstation(side: int, x: float) -> void:
     var centre := Vector3(x,0,-3.37)
     work.bay(centre,yaw)
     var frame := Kit.new(_shell,105.)
+    frame.interior = true
     frame.bay(centre,yaw)
     if _trade in Local.STOCK:
         (_stock as Local).furnish(frame,work,_trade,_layout)
@@ -541,10 +545,12 @@ func _dress() -> void:
                 k.part()
             for row in _rows(side):
                 var slot: int = row*7+col+_layout*17+(7 if side>0 else 0)
-                if slot%13 == 3 or (col < 3 and row == 1 and side == 1):
-                    continue
                 var x := (col-2.5)*.577
-                _stock.shelf(k,_trade,Vector3(x,.216+row*.465,.017),slot)
+                var foot := Vector3(x,.216+row*.465,.017)
+                if slot%13 == 3 or (col < 3 and row == 1 and side == 1):
+                    Parcels.shelf(k,_trade,foot,slot)
+                else:
+                    _stock.shelf(k,_trade,foot,slot)
                 if (col+row)%3 == 0:
                     _stock.price(k,Vector3(x+.17,.216+row*.465,.243),slot,8.-slot%17)
     k.bay()
@@ -559,9 +565,11 @@ func _dress() -> void:
     var cols := floori((w-.12)/.54)
     for row in 3:
         for i in cols:
+            var foot := Vector3(-.26-w*.5+(i-(cols-1)*.5)*.54,.551+row*.484,-7.43)
             if row == 1 and i == 0:
-                continue
-            _stock.shelf(k,_trade,Vector3(-.26-w*.5+(i-(cols-1)*.5)*.54,.551+row*.484,-7.43),row*7+i+9)
+                Parcels.shelf(k,_trade,foot,_layout)
+            else:
+                _stock.shelf(k,_trade,foot,row*7+i+9)
     _lay_table(k)
     k.part()
     _till(k)
@@ -606,6 +614,8 @@ func _till(k: Kit) -> void:
         _stock.shelf(k, _trade, Vector3(-1.11,1.02,-5.62),1)
         if _trade == "kirana":
             _stock.put(k,"scale",Vector3(-.40,1.02,-5.69),0,1)
+    else:
+        Parcels.counter(k,_trade,_layout,_half-1.60)
     # A tear-off stock sheet, pin, ruled columns and a turned corner behind the seller.
     p = Vector3(1.71,1.60,-7.76)
     k.box(p,Vector3(.49,.69,.022),CREAM,"paper")
@@ -718,6 +728,7 @@ func _make_sample() -> void:
     _fittings.add_child(_sample)
     _sample.position = Vector3(.126,1.02,-5.91)
     var kit := Kit.new(_sample,19.)
+    kit.interior = true
     kit.box(Vector3(0,.017,0),Vector3(.589,.034,.436),OAK,"wood")
     kit.box(Vector3(0,.036,.206),Vector3(.589,.046,.023),BRASS,"brass")
     kit.box(Vector3(0,.035,-.008),Vector3(.558,.002,.398),CREAM,"paper")
