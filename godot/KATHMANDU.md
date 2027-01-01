@@ -22,6 +22,8 @@ After stowing the case, press **Space** to jump. Approach a low barrier or broad
 4. Stop, step out and walk through a shop’s open door. Press **E** near the counter. Each item can be bought once. Use **I** to see your purchases.
 5. Press **Esc**, choose **Everest / Mountain menu**, then choose Everest to begin or continue. On a new climb the pack editor includes your purchases. You can still change the pack.
 
+Under the arrivals canopy, look left and right for the two drivers waiting beside the exit. Face either one and press **E** when **Say hello** appears to hear a taxi offer. You can walk on at any time. Your cash and your ride stay the same. Watch the end of the taxi rank for a car pulling up beside the crossing.
+
 ## Old city walk
 
 After you stow the suitcase, stay on foot and choose **Esc → Locations → Old city walk**. This leaves the car where you parked it. Press **M** and select **Durbar Square** to set directions without moving there. Use **E** to sketch a nearby feature, take or deliver the parcel and speak to the resident. Press **J** to open the journal, **↑ / ↓** to turn pages and **J** to return. Your drawings and parcel progress are kept in `old-town.txt` beside the expedition save.
@@ -163,6 +165,8 @@ The model follows the [terraces and floodplains of Kathmandu](https://www.unipo.
 - Built with [Godot Engine](https://godotengine.org/license/). See [engine notices](https://godotengine.org/license/#thirdparty) and the Credits folder in the preview.
 
 ## Development checks
+
+The [hosted forecourt check](../.github/workflows/forecourt-609.yml) follows a first arrival and two visits on the same cleared save. The Windows views show the passenger turning towards the taxi, the interrupted and full stops, both drivers’ greetings and the drive out and back. The separate headless visit measures elapsed time, pickup walking speeds and clearance as the traveller blocks the cab and steps aside.
 
 From the godot directory, use Godot 4.8 .NET and the .NET 10 SDK. Run `dotnet build Everest.csproj`, `godot --headless --import`, `dotnet test tests` and `dotnet test core-tests`. Run the project normally for the location menu or with `-- --kathmandu --quality=medium` to go straight to arrivals.
 

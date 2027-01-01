@@ -167,6 +167,9 @@ internal sealed partial class StreetLife
         LeaveAsan();
         MarketPeople();
         Outings(valley.Walks);
+        // Beyond the glass on either side, clear of the exit, canopy walk and zebra.
+        WaitingDriver(P(663.55f, 147.1f), P(663, 150), north: true);
+        WaitingDriver(P(662.85f, 153.4f), P(661, 151), north: false);
         GD.Print($"Street life: {_people.Count} people, {_motors.Count} traffic vehicles");
     }
 
@@ -203,6 +206,7 @@ internal sealed partial class StreetLife
         public float Stride, Wait;
         public bool Back, Sheltering, Pickup, Standing, Leaving;
         public readonly Resident Person = person;
+        public TaxiDriver? Driver;
         public readonly VendorManner? Seller = person.Job is Trade.Keeper or Trade.Vendor
             ? new VendorManner(a.X, a.Z, (int)person.Job) : null;
         public bool Welcoming;

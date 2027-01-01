@@ -65,7 +65,7 @@ internal sealed partial class StreetLife : IThrong, IHosts
             float far = 150;
             if (_worn.TryGetValue(look.Rig, out var others))
                 foreach (var (at, worn) in others) far = Min(far, at.DistanceTo(middle) * (worn == look ? 1 : 1.5f));
-            float worth = far * suits + 40 * _whim.NextSingle();
+            float worth = far * suits + (p.Driver == null ? 40 : 3) * _whim.NextSingle();
             if (worth > most) (most, best) = (worth, look);
         }
         if (!_worn.TryGetValue(best.Rig, out var list)) _worn[best.Rig] = list = [];
@@ -147,6 +147,7 @@ internal sealed partial class StreetLife : IThrong, IHosts
         // Where the visitors go.
         bool abroad = p.A.DistanceSquaredTo(Durbar) < 90 * 90 || p.A.DistanceSquaredTo(Thamel) < 110 * 110;
         if (look.Load != Prop.Always || look.Cut is 'b' or 'g' or 'i' or 'm') return 0;
+        if (p.Driver is { } driver) return driver.Wears(look) ? 1 : 0;
         // A dark suit is for the office and for a flight. Tibetan dresses are seen all over town, and most of all round Boudhanath.
         float seldom = look.Cut switch
         {
@@ -432,6 +433,8 @@ internal sealed partial class StreetLife : IThrong, IHosts
             }
             return ConversationBeat.Rest(seller, s.Listening);
         }
+        if (p.Driver is { } driver && p.Hears && p.Chat > 1.35f) return driver.Answer();
+        if (PickupPause(p) is { } pause) return pause;
         return Purposeful(p) switch
         {
             Purpose.Talk => p.Person.Job == Trade.Guide || r < .38f ? Clip.Explain : Clip.Tell,
