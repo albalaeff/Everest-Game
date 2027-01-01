@@ -42,7 +42,10 @@ internal sealed partial class LaneHouse
         _trim = trim;
         var mid = centre + Vector3.Up * ((_height - .35f) / 2);
         var size = new Vector3(_w, _height + .35f, _d);
-        _m.Box(mid, size, wall, _yaw, finish, 0, true);
+        _m.Box(mid, size, wall, _yaw, finish, 0);
+        // Include the low window guards, projecting sills and drain collars
+        // in the body's clearance without a separate collider for every bar.
+        _m.Wall(mid,size+new Vector3(.48f,0,.48f),_yaw);
         _m.Occlude(mid, size, _yaw);
         Box(0, 0, -_d/2, _w+.12f, .67f, _d+.12f, Grey, Finish.Stone);
         bool shops = kind is Clinic or Workshop or Grocer or Laphing;

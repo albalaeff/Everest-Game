@@ -29,12 +29,14 @@ internal sealed partial class Valley
 
         // Reserve full footprints before the procedural rows, including their
         // returns. The plants and walls from earlier districts also use this plan.
+        var facades = new List<Lot>();
         foreach (var (kind, site) in Buildings)
         {
             var centre = Shechen.Site.World(new(site.X, site.Z));
             var lot = site with { X = centre.X, Z = centre.Z, Block = ++_block };
             var reserve = lot with { HalfWidth = lot.HalfWidth+1.28f, HalfDepth = lot.HalfDepth+1.43f };
             Clear(reserve);
+            facades.Add(lot);
             rows.Add(reserve);
             _lots.Add(lot);
             _plots.Add(centre);
@@ -99,6 +101,7 @@ internal sealed partial class Valley
                     if (Local(new(centre.X - Streets.Stupa.X, centre.Z - Streets.Stupa.Z)) is { X: < 29, Y: < 78 }) continue;
                     Clear(lot with { HalfWidth = w / 2 + .15f, HalfDepth = depth / 2 + .15f });
                     rows.Add(lot);
+                    facades.Add(lot);
                     var design = CityArchitecture.Plan(District.Boudha, (int)front.X, (int)front.Z, w);
                     var half = along * (w / 2);
                     front.Y = centre.Y = _m.Sill = Math.Max(Grade.Height(front), Math.Max(Grade.Height(front - half), Grade.Height(front + half)));
@@ -112,10 +115,7 @@ internal sealed partial class Valley
         }
         _m.Sill = 0;
         BehindShechen(rows);
-        // Test poles against the walls, not the setback around them.
-        for (int i=0;i<Buildings.Length;i++)
-            rows[i] = rows[i] with { HalfWidth = Buildings[i].Site.HalfWidth, HalfDepth = Buildings[i].Site.HalfDepth };
-        LanePosts(rows);
+        LanePosts(facades);
         LaneDrains();
     }
 

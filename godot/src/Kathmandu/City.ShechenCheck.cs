@@ -185,7 +185,7 @@ public partial class City
                             if (i==17)
                             {
                                 await Photo("bend",Look(Player,start),.29f);
-                                await Go(start.Lerp(end,.58f));
+                                await Go(start.Lerp(end,.46f));
                                 await Photo("gate",Look(start,end),.16f);
                                 await Photo("eco",Look(Player,Player+side*3),-.09f);
                             }

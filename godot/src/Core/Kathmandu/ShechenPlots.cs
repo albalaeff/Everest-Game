@@ -54,7 +54,7 @@ internal static class ShechenPlots
         }
         return [
             Shop(Neighbour.Workshop, 4, .47f, -2.95f, 8.1f, 6.2f),
-            Shop(Neighbour.Terrace, 5, .53f, 3.2f, 10.5f, 7),
+            Shop(Neighbour.Terrace, 5, .53f, 3.68f, 10.5f, 7),
             Shop(Neighbour.Grocer, 7, .53f, -3.45f, 7.6f, 6.5f),
             Shop(Neighbour.Clinic, 8, .48f, 3.44f, 9.4f, 7),
             Shop(Neighbour.Laphing, 8, .53f, -3.42f, 8.4f, 6.8f),

@@ -97,15 +97,18 @@ internal sealed partial class LaneHouse
             float x = middle+s*(open/2-.46f);
             Box(x,2.818f,.355f,.195f,.189f,.029f,Ochre,range:2);
             Span(new(x-.32f,2.818f,.355f),new(x+.32f,2.818f,.355f),.032f,Lime);
-            Span(new(x,2.09f,.22f),new(x,2.39f,.816f),.041f,Iron);
+            if (_kind is Workshop or Grocer)
+                Span(new(x,2.09f,.22f),new(x,2.424f,.816f),.041f,Iron);
         }
         if (_kind is Workshop or Grocer)
         {
             var tilt = _axes * new Basis(Vector3.Right,.175f);
             _m.Pitch(At(middle,2.468f,.61f),new(open+.31f,.065f,.975f),tilt,colour,Finish.Paint);
             for (int j=0;j<18;j++)
-                _m.Pitch(At(left+.05f+j*(open-.1f)/17,2.509f,.615f),new(.034f,.031f,.954f),
-                    tilt,j%3==0 ? Cream : colour,Finish.Paint);
+            {
+                float x = left+.05f+j*(open-.1f)/17;
+                Span(new(x,2.586f,.154f),new(x,2.423f,1.082f),.034f,j%3==0 ? Cream : colour);
+            }
             Box(middle,2.321f,1.083f,open+.312f,.162f,.064f,colour);
             _roofs.Add(At(middle,2.393f,.61f),_axes,open+.31f,.97f,.17f);
             _m.Wall(At(middle,2.40f,.61f),new(open+.31f,.28f,.992f),_yaw);
@@ -150,14 +153,21 @@ internal sealed partial class LaneHouse
     {
         float y = _height;
         float over = _kind is Loggia or Laphing or Terrace or Balcony or Workshop ? 1.34f : .46f;
-        Box(0,y+.19f,(-_d+over-.26f)/2,_w+.44f,.21f,_d+over+.26f,Lime,range:0);
+        Box(0,y+.1375f,(-_d+over-.26f)/2,_w+.44f,.315f,_d+over+.26f,Lime,range:0);
         _roofs.Add(At(0,y+.295f,(-_d+over-.26f)/2),_axes,_w+.44f,_d+over+.26f);
         if (_kind == GuestHouse)
         {
             // Shallow pitched sheet roof, with two square brick chimney stacks.
             float half = (_d+1.48f)/2;
+            using var sides = new SurfaceTool();
+            sides.Begin(Mesh.PrimitiveType.Triangles);
             for (int side=-1;side<=1;side+=2)
             {
+                float ridgeEnd = side*(_w/2+.019f);
+                sides.SetNormal(Vector3.Right * side);
+                sides.AddVertex(new(ridgeEnd,.24f,-_d/2-side*half));
+                sides.AddVertex(new(ridgeEnd,.24f,-_d/2+side*half));
+                sides.AddVertex(new(ridgeEnd,.27f+half*.217f,-_d/2));
                 var turn = _axes*new Basis(Vector3.Right, side*.214f);
                 _m.Pitch(At(0,y+.29f+half*.108f,-_d/2+side*half/2),
                     new(_w+1.26f,.15f,half*1.037f),turn,Rust,Finish.Paint);
@@ -167,6 +177,7 @@ internal sealed partial class LaneHouse
                 Box(x,y+.99f,-_d/2-.95f,.73f,1.98f,.79f,Wood,Finish.Brick,0);
                 Box(x,y+1.944f,-_d/2-.95f,.94f,.15f,.96f,Ink,range:0);
             }
+            _m.Add(sides.Commit(),At(0,y,0),Vector3.One,Lime,_axes,Finish.Stucco,0);
             Box(0,y+.39f+half*.217f,-_d/2,_w+1.39f,.17f,.21f,Wood,range:0);
             return;
         }
