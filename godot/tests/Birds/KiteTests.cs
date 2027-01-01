@@ -64,7 +64,7 @@ public class KiteTests(ITestOutputHelper output)
         }
     }
 
-    public static TheoryData<int> PatrolSeeds => new(Enumerable.Range(1, 32));
+    public static TheoryData<int> PatrolSeeds => new(Enumerable.Range(1, 96));
 
     [Theory]
     [MemberData(nameof(PatrolSeeds))]
@@ -88,7 +88,7 @@ public class KiteTests(ITestOutputHelper output)
                 float roof = Riverfront(k.At);
                 if (roof == Bagmati.Water) continue;
                 float over = k.At.Y - roof;
-                Assert.True(over >= 2, $"Patrol {over:F2} m above roof at {k.At} on tick {i}");
+                Assert.True(over >= 2, $"Patrol {over:F2} m above roof at {k.At} on tick {i} after {k.Since} s");
                 crossed = true;
             }
         }
