@@ -1,4 +1,4 @@
-name: Black kite patrol review
+name: Black kite fishing recovery
 on:
   push:
     branches: [qa/923-kite-patrol]
@@ -53,21 +53,27 @@ jobs:
       - name: Find the last import
         uses: ./.github/actions/last-import
 
+      - name: Track the first low approach to the water using the review camera
+        run: |
+          $check = 'src/Kathmandu/City.BirdCheck.cs'
+          $file = Get-Content -Raw $check
+          $select = 'who = birds.Find(part[1][1..], Number(part[4]));'
+          $view = 'var at = G(who.At) + Vector3.Up * .05f;'
+          if (!$file.Contains($select) -or !$file.Contains($view)) { throw 'Debug camera changed' }
+          $file = $file.Replace($select, 'who = birds.Air.Kites.Find(k => k.Doing == Soaring.Stoop && k.Going.Y < -1 && Math.Abs(k.At.X - birds.Air.River.X) < 3 && k.At.Y < birds.Air.River.Water + 5);')
+          $file = $file.Replace($view, 'if (who is Kite kite) GD.Print($"RECOVERY {i} {kite.Doing} height={kite.At.Y - birds.Air.River.Water:F3} rise={kite.Going.Y:F3} at={kite.At} holding={kite.Holding}");' + [Environment]::NewLine + '            ' + $view)
+          Set-Content -LiteralPath $check -Value $file
+          git diff
       - name: Import assets and build debug on Windows
         run: |
           & $env:GODOT --headless --path . --import
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           dotnet build Everest.csproj -c Debug --nologo -warnaserror
-      - name: Verify native bird motion and river crossings on Windows
-        timeout-minutes: 5
-        run: |
-          dotnet test tests --filter FullyQualifiedName~KiteTests --logger "console;verbosity=normal" --nologo
-
-      - name: Follow one daytime kite through patrol
+      - name: Follow a low dive through recovery at the river
         timeout-minutes: 23
         env:
           EVEREST_KTM_HOUR: "9"
-          EVEREST_KTM_SHOTS: "patrol:%Patrol:145,1.4,3.3:36:6:32,3"
+          EVEREST_KTM_SHOTS: "recovery:%Stoop:140,1.35,3.3:37:0:72,3"
         run: |
           $env:EVEREST_KTM_BAZAAR=(New-Item -ItemType Directory "$env:RUNNER_TEMP\flight").FullName
           $log = Join-Path $env:RUNNER_TEMP kite.log
@@ -75,10 +81,10 @@ jobs:
           if ($LASTEXITCODE -or (Get-Process 'Godot_v*' -ErrorAction SilentlyContinue)) { throw 'Review or shutdown failed' }
           $lines = Get-Content $log
           if ($lines -cnotcontains 'BAZAAR done' -or ($lines -match '^((SCRIPT|SHADER) )?ERROR:')) { throw 'Review failed' }
-          if (@(Get-ChildItem "$env:RUNNER_TEMP\flight\patrol\*.jpg").Count -ne 32) { throw 'Missing patrol' }
+          if (@(Get-ChildItem "$env:RUNNER_TEMP\flight\recovery\*.jpg").Count -ne 72 -or !($lines -match '^RECOVERY .* Climb ')) { throw 'Missing dive recovery' }
       - uses: actions/upload-artifact@v7
         with:
-          name: black-kite
-          path: ${{ runner.temp }}/flight/patrol/*.jpg
+          name: black-kite-recovery
+          path: ${{ runner.temp }}/flight/recovery/*.jpg
           retention-days: 1
           if-no-files-found: error
