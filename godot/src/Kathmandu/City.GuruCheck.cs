@@ -10,22 +10,6 @@ public partial class City
     private bool _guruControl;
     private Vector3 _guruWalk;
 
-    // Test the assembled stone panels, including the sloping supports.
-    // A single visible overlap is enough to shimmer beside the handrail.
-    private static bool GuruStairSurfaces(Node3D building)
-    {
-        var seams = new Houses.Seams(null, 0, _ => 0);
-        int piece = 0;
-        foreach (string name in new[] { "EntrancePanelStone0", "StepsPanelStone0" })
-        {
-            var batch = building.GetNode<MultiMeshInstance3D>(name).Multimesh;
-            if (batch.InstanceCount == 0) return false;
-            for (int i = 0; i < batch.InstanceCount; i++)
-                seams.Box(name, ++piece, batch.GetInstanceColor(i).GetHashCode(), batch.GetInstanceTransform(i));
-        }
-        return seams.Report(.001f, minimumArea: 0) == 0;
-    }
-
     // Only the isolated debug visit stages the player. From the square onwards
     // this steers the ordinary walking controller, including braking at each turn.
     private async Task CheckGuru(Func<int, Task> frames, Action<string, Image>? render, Action<bool, string> verify)
@@ -34,7 +18,7 @@ public partial class City
         var view = GetViewport();
         bool disabled = view.Disable3D, requested = _outsideView;
         var building = GetNode<Node3D>("Boudhanath/GuruLhakhang");
-        verify(GuruStairSurfaces(building), "no competing stone faces on the entrance or internal stairs");
+        verify(_valley.Boudhanath.StairSurfacesClear, "no competing stone faces on the entrance or internal stairs");
         var wind = GetNode<AudioStreamPlayer>("RoofWind");
         var rain = GetNode<AudioStreamPlayer>("RainAmbience");
         var hall = building.GetNode<Node3D>("Hall");

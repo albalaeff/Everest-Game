@@ -22,6 +22,8 @@ internal sealed partial class Precinct
     private StandardMaterial3D _roofStone = null!;
     private readonly GuruJoinery _j = new();
 
+    internal bool StairSurfacesClear { get; private set; }
+
     internal Vector3 InGuru(Vector3 world) => _toHouse * world;
     internal static bool InHouse(Vector3 p) => Abs(p.X) < HalfWidth && p.Z is >= -7.8f and <= .72f && p.Y < 14;
 
@@ -61,13 +63,16 @@ internal sealed partial class Precinct
             Slab(6.46f, 8, -7.58f, -Rear, y + 2.70f, Sand);
         }
         _j.Mount(_guru, "Structure", 900);
+        bool checkStairs = OS.IsDebugBuild() && OS.GetEnvironment("EVEREST_KTM_GURU") == "1";
         Stair(Entrance);
+        if (checkStairs) StairSurfacesClear = _j.StonePanelsClear("Entrance");
         _j.Mount(_guru, "Entrance", 165);
         foreach (var f in Flights) Stair(f);
         // Stop before the void under the returning flight and over the last upward run.
         Wall(new(Right, Porch + 1.36f, -2.14f), new(1.84f, 2.72f, .15f), "bb735b");
         Rail(new(4.34f, RoofY, -2.09f), new(Spine, RoofY, -2.09f), Vector3.Zero, 5);
         Hit(new(5.24f, RoofY + .49f, -2.09f), new(1.8f, .98f, .085f));
+        if (checkStairs) StairSurfacesClear &= _j.StonePanelsClear("Steps");
         _j.Mount(_guru, "Steps", 37);
         Frontage();
         Room(_hall, Porch, false);
