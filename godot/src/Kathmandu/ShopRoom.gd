@@ -576,7 +576,9 @@ func _till(k: Kit) -> void:
     for j in 9:
         k.box(Vector3(.70-.01*(j%3),1.0302,-5.70+j*.018),Vector3(.112-.02*(j%3),.0004,.0016),"6a6e7c","paper",Vector3(0,.16,0))
     _stock.put(k,"pens",Vector3(.9,1.02,-5.79),30,1)
-    _stock.put(k,"notebook",Vector3(1.1,1.02,-5.92),0,2)
+    # The narrowest showroom counter ends at x=1.10.
+    var journal := 1.1 if _anchor else minf(1.1,_half-1.69)
+    _stock.put(k,"notebook",Vector3(journal,1.02,-5.92),0,2)
     if _anchor:
         _stock.put(k,"tea_glass",Vector3(.33,1.02,-5.52),20)
         k.tube(Vector3(.33,1.0215,-5.52),Vector3(.1,.003,.1),STEEL,"metal")

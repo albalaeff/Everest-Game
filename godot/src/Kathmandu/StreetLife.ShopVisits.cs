@@ -36,7 +36,7 @@ internal sealed partial class StreetLife
     private bool ConsiderShop(Walker p)
     {
         if (p.Person.Job is not (Trade.Neighbour or Trade.Visitor) || p.Shape is null ||
-            p.A == p.B || p.Sheltering || p.Chat > 0 || p.Over is { Away: true } ||
+            (!p.Person.Travelling && !p.Leaving) || p.A == p.B || p.Sheltering || p.Chat > 0 || p.Over is { Away: true } ||
             p == _curbWalker || _day.Bandh || _day.Minute is < 360 or >= 1320 ||
             _nextShop.GetValueOrDefault(p) > _time) return false;
         foreach (var keeper in _near)
@@ -142,9 +142,12 @@ internal sealed partial class StreetLife
                 if (Abs(player.X) < .65f && player.Z - here.Z is > -.38f and < 1.55f)
                 {
                     if (_leg == Leg.Return && here.Z > -3.6f) _leg = Leg.Leave;
-                    if (_passSide == 0) _passSide = Abs(here.X) > .4f ? Sign(here.X) : player.X > 0 ? -1 : 1;
-                    float side = _passSide * .56f;
-                    float ahead = Abs(here.X - side) < .13f ? .45f : .12f;
+                    // Choose the free side before advancing. A person already
+                    // browsing on our side must not pin us to the same half.
+                    if (_passSide == 0 || player.X * _passSide > .16f)
+                        _passSide = Abs(player.X) > .08f ? -Sign(player.X) : here.X < 0 ? -1 : 1;
+                    float side = _passSide * (here.Z < -1.7f ? .69f : .49f);
+                    float ahead = Abs(here.X - side) < .13f ? .45f : .04f;
                     to = Room.ToGlobal(new Vector3(side, 0, here.Z + ahead));
                 }
                 else
@@ -179,7 +182,10 @@ internal sealed partial class StreetLife
             var by = life.Beside(p, towards * Min(left, dt * p.Speed) + drift * dt);
             // Wait for crossing feet, dogs and people on the pavement. Never
             // squeeze past an obstruction at the jamb or step through the glass.
-            if (align < .3f || by.LengthSquared() < .000001f || body.TestMove(body.Transform, by.Normalized() * Max(.08f, by.Length())))
+            // Compare speed rather than frame displacement. After a standing
+            // turn the first accelerating step at 60 Hz is less than 1 mm.
+            if (align < .3f || by.LengthSquared() < dt * dt * .000001f ||
+                body.TestMove(body.Transform, by.Normalized() * Max(.08f, by.Length())))
             {
                 StandAt(to);
                 if ((_wait += dt) > 2 && _leg < Leg.Browse)

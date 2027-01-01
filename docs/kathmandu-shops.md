@@ -82,6 +82,34 @@ The stainless pot and open basket draw on [Kathmandu street service](https://www
 
 Check all nine food arrangements at 5.4 m width with the room check. It tests stock support and separation, cabinet contact, a 64 cm approach, the single local light and the stock distances on departure and return. Run the street check for the 24 storefronts. These inventory checks do not measure GPU performance. For matched views, use the same pavement position and ordinary walking input, turn at the middle of the bay, inspect and return the sample with **E** at the back counter and walk out. The display fittings do not add purchases.
 
+### Current room budgets
+
+The [hosted room sweep at 2f16d3c6](https://github.com/albalaeff/Everest-Game/actions/runs/53123150106/job/164502742550) exercises A, B and C in a 9 m supplier shell or a 5.4 m neighbourhood shell. Each column reports its own maximum across those three builds. The six narrower supplier showrooms also have separate tray and streaming tests. Keep every build below **2,700,000** fitting triangles and **150** batches. The first two counts include repeated instances under `Fittings` at the finest mesh level. Batches cover the whole room, excluding substitute meshes with a positive starting distance. These conservative submission counts exclude people and the exterior building. Use a rendered profile for visible detail and timing.
+
+| Trade | Fitting instances | Full-detail fitting triangles | Room batches |
+|---|---:|---:|---:|
+| trek | 571 | 1,922,464 | 91 |
+| oxygen | 575 | 973,664 | 64 |
+| kirana | 1,465 | 2,480,842 | 89 |
+| craft | 576 | 2,311,808 | 92 |
+| momo | 779 | 1,726,204 | 73 |
+| tea | 800 | 1,308,870 | 68 |
+| textile | 672 | 1,752,686 | 54 |
+| pharmacy | 1,803 | 2,105,732 | 67 |
+| mobile | 1,658 | 1,932,720 | 63 |
+| barber | 694 | 1,143,488 | 75 |
+| tailor | 1,600 | 1,971,020 | 62 |
+| butcher | 903 | 1,540,788 | 71 |
+| produce | 5,893 | 2,231,028 | 139 |
+| mithai | 691 | 1,575,836 | 70 |
+| books | 1,126 | 1,456,820 | 40 |
+| pottery | 428 | 977,252 | 49 |
+| lokta | 521 | 1,865,240 | 49 |
+| khaja | 439 | 1,259,668 | 44 |
+| leaf | 443 | 1,449,684 | 49 |
+| utensils | 397 | 1,329,588 | 42 |
+| cafe | 443 | 889,202 | 58 |
+
 ## 1. Audit and quality target
 
 The [starting revision](https://github.com/albalaeff/Everest-Game/tree/79e86cfdd1893b456c199ae01360127a6493b7d1/godot/src/Kathmandu) has **three playable shops**. [Streets](../godot/src/Kathmandu/Streets.cs) places Khumbu Alpine in Thamel, Summit Oxygen in Maitidevi and Ason Provisions in Asan. Keep the spelling **Ason** on the existing map and signs. Other street businesses include shallow [frontage displays](../godot/src/Kathmandu/Frontage.cs) and a [shuttered market facade](../godot/src/Kathmandu/AsonMarket.cs). A shop sign alone gives no evidence of a room behind it.
