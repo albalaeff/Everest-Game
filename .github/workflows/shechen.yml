@@ -1,9 +1,8 @@
-name: Shechen courtyard and prayer hall
+name: Shechen approach from the north kora
 
 on:
-  workflow_dispatch:
   push:
-    branches: [feature/899-shechen]
+    branches: [test/899-shechen-approach]
     paths:
       - "godot/**"
       - ".github/workflows/shechen.yml"
@@ -12,14 +11,14 @@ permissions:
   contents: read
 
 concurrency:
-  group: shechen-review-${{ github.ref }}
+  group: shechen-approach-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   shechen:
     if: github.event.repository.private == false
     runs-on: windows-2025
-    timeout-minutes: 72
+    timeout-minutes: 39
     defaults:
       run:
         shell: pwsh
@@ -32,6 +31,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
+          ref: '95630d07b4d9aab850a965e0dd7d3633e4553e34'
 
       - uses: actions/setup-dotnet@v6
         with:
@@ -56,14 +56,55 @@ jobs:
           "GODOT=$($editors[0].FullName)" >> $env:GITHUB_ENV
           git rev-parse HEAD
 
+      - name: Inspect the north exit and every signed turn in the existing walk
+        run: |
+          if ((git rev-parse HEAD) -ne '95630d07b4d9aab850a965e0dd7d3633e4553e34') { throw 'Unexpected source' }
+          $file = 'src/Kathmandu/City.ShechenCheck.cs'
+          $source = [IO.File]::ReadAllText($file).Replace("`r","")
+          $from = $source.IndexOf('                if (!shoulder)', $source.IndexOf('                await Rest(30);'))
+          $to = $source.IndexOf('            if (blocked != 0)', $from)
+          if ($from -lt 0 -or $to -le $from) { throw 'Unexpected walk' }
+          $route = @'
+                          await Listen("kora");
+                          await Photo("stupa",Mathf.Pi,.38f);
+                          await Photo("north",0,.04f);
+                          await Photo("neighbour",1.6f,.27f);
+                          for (int i = 1; i <= 18; i++)
+                          {
+                              var start = path[i-1];
+                              var end = path[i];
+                              float angle = Look(start,end);
+                              if (i is 1 or 5 or 8 or 12 or 17)
+                              {
+                                  await Go(start.Lerp(end,.5f));
+                                  await Photo($"mid-{i}",angle,.07f);
+                              }
+                              if (i == 17)
+                              {
+                                  await Go(start.Lerp(end,.61f));
+                                  await Photo("threshold",angle,.19f);
+                              }
+                              await Go(end);
+                              await Photo($"turn-{i}",Look(end,path[i+1]),i == 18 ? .245f : .055f);
+                              if (i == 17) await Photo("gate-back",Look(end,start),.12f);
+                          }
+                          GD.Print($"APPROACH COMPLETE lensHits={blocked} shoulder={shoulderFrames} near={nearFrames} view={mode}");
+                          if (shoulderFrames != 0 || nearFrames == 0) throw new InvalidOperationException("Wrong view");
+                      }
+          '@
+          $combined = $source.Substring(0,$from) + $route + "`n" + $source.Substring($to)
+          $combined = $combined.Replace('new[] { true,false }','new[] { false }')
+          if (!$combined.Contains('new[] { false }')) { throw 'Wrong camera loop' }
+          [IO.File]::WriteAllText($file,$combined)
+          git diff --stat
       - name: Import assets and build debug on Windows
         run: |
           & $env:GODOT --headless --path . --import
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           dotnet build Everest.csproj -c Debug --nologo -warnaserror
 
-      - name: Walk to the monastery and back with both cameras
-        timeout-minutes: 55
+      - name: Walk from the north kora into the lower garden
+        timeout-minutes: 28
         run: |
           $env:EVEREST_KTM_CHECK = (New-Item -ItemType Directory "$env:RUNNER_TEMP\shechen").FullName
           $env:EVEREST_KTM_SHECHEN = '1'
@@ -72,34 +113,19 @@ jobs:
             Tee-Object -FilePath $log
           $code = $LASTEXITCODE
           $lines = Get-Content $log
-          $lines -cmatch '^KTM ARCH ' | Set-Content "$env:EVEREST_KTM_CHECK\samples.txt"
+          $lines -cmatch '^(KTM ARCH |APPROACH )' | Set-Content "$env:EVEREST_KTM_CHECK\samples.txt"
           if ($code -or $lines -cnotcontains 'KTM ARCH SHECHEN COMPLETE' -or ($lines -match '^((SHADER|SCRIPT) )?ERROR:')) { throw "Shechen review failed with exit $code" }
           if (Get-Process -Name 'Godot_v*' -ErrorAction SilentlyContinue) { throw 'Godot is still running' }
-          foreach ($mode in 'third','first') {
-            if (!($lines -cmatch "^KTM ARCH Shechen complete $mode lensHits=0 ")) { throw "Missing walk $mode" }
-            foreach ($view in 'garden','court','passage','hall','altar','mural','side','court-back') {
-              if (!(Test-Path "$env:EVEREST_KTM_CHECK\shechen-$mode-$view.png")) { throw "Missing $mode $view" }
-            }
-          }
-
-          foreach ($phase in 'third-climb','third-enter','third-leave','first-climb','first-enter','first-leave','first-descend') {
-            $phaseLog = @($lines -cmatch "^KTM ARCH crossing=$phase ")
-            if ($phaseLog.Count -lt 4) { throw "Missing transition $phase" }
-            $samples = @($phaseLog | ForEach-Object {
-              if ($_ -match 'draw_ms=([\d.]+)') { [double]$Matches[1] }
-            } | Sort-Object)
-            if ($samples.Count -ne $phaseLog.Count) { throw "Missing interval $phase" }
-            $median = $samples[[math]::Floor($samples.Count/2)]
-            "$phase on the software renderer, $($samples.Count) intervals, median $median ms, max $($samples[-1]) ms" >> $env:GITHUB_STEP_SUMMARY
-          }
+          if (!($lines -cmatch '^APPROACH COMPLETE lensHits=0 shoulder=0 near=[1-9]')) { throw 'Incomplete approach' }
+          if (@(Get-ChildItem "$env:EVEREST_KTM_CHECK\shechen-*.png").Count -ne 28) { throw 'Expected 28 views' }
 
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: kathmandu-shechen
+          name: shechen-approach
           path: |
             ${{ runner.temp }}/shechen/shechen-*.png
-            ${{ runner.temp }}/shechen/shechen-*.wav
+            ${{ runner.temp }}/shechen/shechen-kora.wav
             ${{ runner.temp }}/shechen/samples.txt
           retention-days: 7
           if-no-files-found: warn
