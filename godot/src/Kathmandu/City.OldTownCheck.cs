@@ -81,7 +81,7 @@ public partial class City
                 if (Engine.GetProcessFrames() == last) continue;
                 last = Engine.GetProcessFrames();
                 lens.Transform = new(Basis.Identity, _camera.GlobalPosition);
-                if (!_camera.Current || _outsideView || _showShoulder || _viewTravel != 0 ||
+                if (!_camera.Current || !_traveller.Visible || _outsideView || _showShoulder || _viewTravel != 0 ||
                     space.IntersectShape(lens, 1).Count != 0)
                     throw new InvalidOperationException($"Old city first-person obstruction at {_camera.Position}");
                 samples++;
