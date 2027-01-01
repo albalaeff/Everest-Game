@@ -149,9 +149,10 @@ internal static partial class Streets
     internal static Vector3[] Guide(Vector3 from, Vector3 to)
     {
         from.Y = to.Y = 0;
-        // Never use the pedestrian square as a shortcut between outside streets.
-        var ways = from.DistanceTo(Stupa) < BoudhaPlan.LaneEnd || to.DistanceTo(Stupa) < BoudhaPlan.LaneEnd
-            ? Ways : _outsideSquare;
+        // Parts of the ring road are closer to the stupa than the lane ends.
+        // Only use the kora when a trip starts or ends on the square or its lanes.
+        static bool OnSquare(Vector3 p) => BoudhaPlan.OnSquare(p.X - Stupa.X, p.Z - Stupa.Z);
+        var ways = OnSquare(from) || OnSquare(to) ? Ways : _outsideSquare;
         var begin = ways.MinBy(r => r.Distance(from));
         var end = ways.MinBy(r => r.Distance(to));
         var start = begin.Nearest(from);
