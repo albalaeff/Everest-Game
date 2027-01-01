@@ -58,10 +58,13 @@ public sealed partial class ClimbHud : Control
     {
         SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         MouseFilter = MouseFilterEnum.Ignore;
-        foreach (var child in new Control[] { _marks, _instruments, _keys, _subtitle, _cardHolder, _sheets })
+        foreach (var child in new Control[] { _marks, _instruments, _keys, _subtitle, _cardHolder })
         {
             AddChild(child);
+            HudVisibility.Follow(child, shown => child.Visible = shown);
         }
+        // The pack, body check and ice-coach choices still need to take input.
+        AddChild(_sheets);
         _marks.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         _sheets.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         _subtitle.Alignment = BoxContainer.AlignmentMode.End;

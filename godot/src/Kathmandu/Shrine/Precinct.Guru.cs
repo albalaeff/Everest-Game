@@ -216,6 +216,8 @@ internal sealed partial class Precinct
         void Cover(float x, float y, float z, float width, float depth) =>
             rain.Add(world * new Vector3(x, y, z), world.Basis, width, depth);
         Cover(0, RoofY, -3.85f, 16.5f, 7.94f);
+        foreach (var (edge, width) in _guruEaves)
+            Cover(edge.X, edge.Y, edge.Z / 2, width, edge.Z);
         Cover(6.18f, RoofY + 2.84f, -3.95f, 4.12f, 7.75f);
         Cover(-.96f, RoofY + 3.0f, -6.06f, 10.5f, 3.96f);
         Cover(-7.03f, RoofY + 2.26f, -4.98f, 2.13f, 5.14f);
