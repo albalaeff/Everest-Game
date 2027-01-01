@@ -69,7 +69,70 @@ public partial class City
             }
             for (int i = held; i < total; i++) await Shot($"{name}-{i:D2}");
         }
-        await Move("walk", Key.W, 17, 24);
+        // #610 diagnostic only: pair the accepted fixed-tick position with the actual camera/body draw.
+        async Task GroundEye610(string name, Vector3 direction, Func<Task> route)
+        {
+            var tree = GetTree();
+            var rendering = RenderingServer.Singleton;
+            var actor = GetNode<Node3D>("Traveller");
+            var start = _feet.GlobalPosition;
+            ulong epoch = Time.GetTicksUsec();
+            int accepted = 0, draws = 0, absent = 0, sideContacts = 0;
+            float firstSupport = float.NaN, lastSupport = float.NaN;
+            float maxGap = 0;
+            static string V(Vector3 p) => FormattableString.Invariant($"{p.X:R},{p.Y:R},{p.Z:R}");
+
+            void SamplePhysics()
+            {
+                var feet = _feet.GlobalPosition;
+                using var ray = PhysicsRayQueryParameters3D.Create(feet + Vector3.Up * .7f, feet - Vector3.Up * .65f, 2);
+                var hit = GetWorld3D().DirectSpaceState.IntersectRay(ray);
+                if (hit.Count == 0 || !_feet.IsOnFloor())
+                {
+                    absent++;
+                    return;
+                }
+                var support = hit["position"].AsVector3();
+                var normal = hit["normal"].AsVector3();
+                if (normal.Y <= .85f) absent++;
+                if (accepted++ == 0) firstSupport = support.Y;
+                lastSupport = support.Y;
+                maxGap = Mathf.Max(maxGap, Mathf.Abs(feet.Y - support.Y));
+                for (int i = 0; i < _feet.GetSlideCollisionCount(); i++)
+                    if (_feet.GetSlideCollision(i).GetNormal().Y <= .8f) sideContacts++;
+                GD.Print(FormattableString.Invariant(
+                    $"KTM 610 tick {name} {Engine.GetPhysicsFrames()} {Time.GetTicksUsec() - epoch} {Input.IsPhysicalKeyPressed(Key.W)} feet={V(feet)} support={support.Y:R} normal={V(normal)} phase={_step:R}"));
+            }
+
+            void SampleDraw()
+            {
+                draws++;
+                GD.Print(FormattableString.Invariant(
+                    $"KTM 610 draw {name} {Engine.GetPhysicsFrames()} {Engine.GetFramesDrawn()} {Time.GetTicksUsec() - epoch} {Engine.GetPhysicsInterpolationFraction():R} {Input.IsPhysicalKeyPressed(Key.W)} feet={V(_feet.GlobalPosition)} eye={V(_camera.GlobalPosition)} body={V(actor.GlobalPosition)} phase={_step:R} squat={_cue.Squat:R} bend={_cue.Bend:R}"));
+            }
+
+            var callback = Callable.From(SampleDraw);
+            verify(rendering.Connect(RenderingServer.SignalName.FramePostDraw, callback) == Error.Ok,
+                $"observe actual drawn frames on {name}");
+            tree.PhysicsFrame += SamplePhysics;
+            try { await route(); }
+            finally
+            {
+                tree.PhysicsFrame -= SamplePhysics;
+                rendering.Disconnect(RenderingServer.SignalName.FramePostDraw, callback);
+            }
+            float travel = (_feet.GlobalPosition - start).Dot(direction);
+            float rise = lastSupport - firstSupport;
+            GD.Print(FormattableString.Invariant(
+                $"KTM 610 COMPLETE {name} signed_move={travel:R} support_rise={rise:R} max_foot_gap={maxGap:R} ticks={accepted} draws={draws} missing_support={absent} side_contacts={sideContacts}"));
+            verify(_camera.Current && _feet.IsOnFloor() && !_outsideView && !Driving &&
+                accepted >= 30 && draws >= 10 && absent == 0 && sideContacts == 0 && travel > .9f &&
+                maxGap < .045f && new Vector2(_feet.Velocity.X, _feet.Velocity.Z).Length() < .02f &&
+                (name == "flat" ? Math.Abs(rise) < .008f : rise > .023f),
+                $"signed walk, grounded stop and observed support on {name}");
+        }
+
+        await GroundEye610("flat", Vector3.Left, () => Move("walk", Key.W, 17, 24));
         verify(start.X - _feet.Position.X > 1 && _feet.IsOnFloor() && Math.Abs(_feet.Velocity.X) < .02f,
             "walk and settle in arrivals");
         start = _feet.Position;
@@ -152,6 +215,40 @@ public partial class City
         Handle(down);
         await Shot("exit");
         verify(_pitch < -1.3f && _feet.IsOnFloor(), "on foot again");
+
+        // The current Linux grade run measured a 194 mm rise across this westbound road.
+        // This is a staged on-foot observation on the same road, with the controls still live.
+        var span = Streets.P(64, -44);
+        var spot = span + Vector3.Up * (_valley.Grade.Height(span) + .08f);
+        using var shape = new CapsuleShape3D { Radius = .296f, Height = 1.76f };
+        using var clear = new PhysicsShapeQueryParameters3D
+        {
+            Shape = shape, Transform = new(Basis.Identity, spot + Vector3.Up * .885f),
+            CollisionMask = 1 | 4 | 8 | 16,
+            Exclude = new Godot.Collections.Array<Rid> { _feet.GetRid() }
+        };
+        await frames(1);
+        verify(GetWorld3D().DirectSpaceState.IntersectShape(clear, 1).Count == 0,
+            "clear Maitidevi start for grounded camera review");
+        stand(span, Mathf.Pi / 2);
+        Handle(down);
+        await frames(18);
+        await GroundEye610("grade", Vector3.Left, async () =>
+        {
+            await Shot("610-grade-start");
+            Press(Key.W, true);
+            try
+            {
+                await frames(23);
+                verify(Input.IsPhysicalKeyPressed(Key.W), "accepted grade motion input");
+                await Shot("610-grade-moving");
+                await frames(23);
+            }
+            finally { Press(Key.W, false); }
+            await frames(24);
+            await Shot("610-grade-stopped");
+        });
+
         GD.Print($"KTM BODY worst grip error {maxError * 1000:F3} mm");
 
         // Accurate fingertips can hide a collapsed elbow or wrist. Look down far
