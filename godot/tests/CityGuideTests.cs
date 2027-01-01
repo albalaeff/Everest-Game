@@ -30,7 +30,7 @@ public class CityGuideTests
             Assert.Equal(map.At(point), map.At(path[^1]));
             Assert.Equal(path.Zip(path.Skip(1), (a, b) => a.DistanceTo(b)).Sum(), CityGuide.Length(path), 2);
         }
-        Assert.Equal(Vector2.Right * 100 * map.Scale, map.At(P(100,0)) - map.At(P(0,0)));
+        Assert.True((map.At(P(100,0)) - map.At(P(0,0))).IsEqualApprox(Vector2.Right * 100 * map.Scale));
         Assert.True(map.At(Stupa).Y < map.At(Boudha).Y);
         Assert.Equal(-1, map.Pick(Vector2.Zero));
     }
