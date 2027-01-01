@@ -1,4 +1,4 @@
-name: Check low patrol clearances at the Bagmati
+name: Check kite water contact and roof clearance
 on:
   push:
     branches: [qa/923-kite-approaches]
@@ -22,29 +22,22 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-          ref: be2236825c726df670a76b93da1de0b641401390
+          ref: 5946d8c9b900922bf17ee61e8180ea75abd53fc9
       - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: "10.0.x"
-      - name: Check both banks after holding a roof through the turn
+      - name: Reproduce the splash above the Bagmati before correcting the approach
         run: |
           set -euo pipefail
           git rev-parse HEAD
           python - <<'PY'
           from pathlib import Path
-          file = Path('src/Core/Kathmandu/Birds/Kite.cs')
+          file = Path('tests/Birds/KiteTests.cs')
           src = file.read_text()
-          src = src.replace('if (need > .6f && _left > 0) return;', 'if ((Rise < 0 || need > .6f) && _left > 0) return;')
-          src = src.replace('if (Rise < 0) Rise = Min(0, Rise + 9 * dt);', '''if (Rise < 0)
-                      {
-                          float room = Max(0, At.Y - _sky.River.Water - .135f);
-                          Rise = Max(-Sqrt(2 * 9 * room), Min(0, Rise + 9 * dt));
-                      }''')
-          src = src.replace("        (_perch, _way) = pick;",'''        if (!_sky.Roost && ((_home - pick.Perch.At) with { Y = 0 }).LengthSquared() > reach * reach) return false;
-                  (_perch, _way) = pick;''')
+          before = "                caught += k.Cues.Count(c => c.What == \"splash\");"
+          assert src.count(before) == 1
+          src = src.replace(before, "                foreach (var cue in k.Cues.Where(c => c.What == \"splash\"))\n                {\n                    float foot = k.At.Y + Math.Min(k.Pose.LeftFoot.At.Y, k.Pose.RightFoot.At.Y);\n                    Assert.True(k.Holding && k.Doing == Soaring.Climb);\n                    Assert.True(foot <= Bagmati.Water, $\"Caught {foot - Bagmati.Water:F4} m above the water at {k.At}\");\n                    Assert.Equal(Bagmati.Water, cue.At.Y);\n                    caught++;\n                }")
           file.write_text(src)
-          tests = Path('tests/Birds/KiteTests.cs')
-          tests.write_text(tests.read_text().replace('Enumerable.Range(1, 32)', 'Enumerable.Range(1, 96)').replace('on tick {i}', 'on tick {i} after {k.Since} s'))
           PY
           git diff
-          dotnet test tests --filter FullyQualifiedName~KiteTests --logger "console;verbosity=normal" --nologo
+          dotnet test tests --filter FullyQualifiedName~KiteTests --logger "console;verbosity=detailed" --nologo
