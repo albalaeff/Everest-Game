@@ -384,9 +384,16 @@ internal sealed partial class StreetLife
         PoliceBody.Weather(_day.Rain, dipped);
         foreach (var (taxi, visual) in _rank)
         {
-            bool lit = dipped && taxi == _rankTaxi;
-            visual.Update(taxi.Position.DistanceSquaredTo(viewer), false, 0, lit);
-            if (lit) _fleet.Lights.Add(visual.Kind, taxi.Transform, _grade, false);
+            float distance = taxi.Position.DistanceSquaredTo(viewer);
+            if (taxi != _rankTaxi)
+            {
+                visual.Update(distance, false, 0, false);
+                continue;
+            }
+            bool braking = taxi.Get("braking").AsBool();
+            float signal = taxi.Get("indicating").AsBool() && _time % .72f < .36f ? -1 : 0;
+            visual.Update(distance, braking, signal, dipped, taxi.Get("travelled").AsSingle());
+            if (dipped) _fleet.Lights.Add(visual.Kind, taxi.Transform, _grade, braking);
         }
         Drive(dt, viewer, car, dipped);
     }

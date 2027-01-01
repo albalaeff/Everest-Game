@@ -1,39 +1,44 @@
 name: Kathmandu forecourt taxi review
 
 on:
-  pull_request:
-    branches: [main]
+  workflow_dispatch:
+  push:
+    branches: ["chore/609-*", "feature/609-*", "fix/609-*"]
     paths:
       - ".github/workflows/forecourt-609.yml"
       - ".github/kathmandu/Forecourt609Probe.cs"
+      - "godot/src/Kathmandu/ForecourtTaxi.gd"
+      - "godot/src/Kathmandu/StreetLife*.cs"
 
 permissions:
   contents: read
 
 concurrency:
-  group: forecourt-609-${{ github.event.pull_request.number }}
+  group: forecourt-609-journey-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   motion:
-    if: github.event.repository.private == false && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'dot-ci/forecourt-609-hosted-qa'
+    if: github.repository == 'albalaeff/Everest-Game' && github.event.repository.private == false
     runs-on: windows-2025
-    timeout-minutes: 40
+    # Allow for a cold import, both bounded visits and the artifact upload.
+    timeout-minutes: 115
     defaults:
       run:
         shell: pwsh
         working-directory: godot
     env:
-      DOTNET_CLI_TELEMETRY_OPTOUT: "1"
-      DOTNET_NOLOGO: "1"
+      DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+      DOTNET_NOLOGO: '1'
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
+          fetch-depth: 2
 
-      - uses: actions/setup-dotnet@v6
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6
         with:
-          dotnet-version: "10.0.x"
+          dotnet-version: '10.0.x'
 
       - name: Verify and install Godot for Windows
         run: |
@@ -54,52 +59,36 @@ jobs:
           "GODOT=$($editors[0].FullName)" >> $env:GITHUB_ENV
           git rev-parse HEAD
 
-      - name: Stage bounded native observer in disposable checkout
-        env:
-          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+      - name: Attach observer to the disposable Windows checkout
         run: |
-          $merge=git rev-parse HEAD
-          $parents=@(git -C .. cat-file -p $merge | Where-Object { $_ -match '^parent [0-9a-f]{40}$' } | ForEach-Object { $_.Substring(7) })
-          if ($LASTEXITCODE -or $parents.Count -ne 2 -or $parents[1] -ne $env:PR_HEAD) { throw 'Unexpected synthetic merge parents' }
-          $base=$parents[0]
-          Write-Host "actual base=$base PR head=$env:PR_HEAD integration=$merge"
-          git -C .. fetch --depth=1 origin $base
-          if ($LASTEXITCODE) { exit $LASTEXITCODE }
-          $allowed=@('.github/kathmandu/Forecourt609Probe.cs','.github/workflows/forecourt-609.yml','godot/src/Kathmandu/StreetLife.cs','godot/src/Kathmandu/ForecourtTaxi.gd','godot/src/Kathmandu/ForecourtTaxi.gd.uid')
-          $changed=@(git -C .. diff --name-only $base $merge)
-          if ($LASTEXITCODE -or @(Compare-Object ($allowed | Sort-Object) ($changed | Sort-Object)).Count -ne 0) { throw 'Unexpected candidate scope' }
+          if ((git rev-parse HEAD) -ne $env:GITHUB_SHA) { throw 'Unexpected checkout' }
+          Write-Host "KTM609 head=$env:GITHUB_SHA script=$(git rev-parse HEAD:godot/src/Kathmandu/ForecourtTaxi.gd)"
           function Replace-Once($path,$old,$replacement) {
-            $p=(Resolve-Path $path).Path; $content=[IO.File]::ReadAllText($p).Replace("`r`n","`n")
-            $old=$old.Replace("`r`n","`n"); $replacement=$replacement.Replace("`r`n","`n")
+            $p=(Resolve-Path $path).Path
+            $content=[IO.File]::ReadAllText($p).Replace([string][char]13+[char]10,[string][char]10)
+            $old=$old.Replace([string][char]13+[char]10,[string][char]10)
+            $replacement=$replacement.Replace([string][char]13+[char]10,[string][char]10)
             if ([regex]::Matches($content,[regex]::Escape($old)).Count -ne 1) { throw "Unexpected source anchor in $path" }
             [IO.File]::WriteAllText($p,$content.Replace($old,$replacement))
           }
-          Replace-Once 'src/Kathmandu/StreetLife.cs' 'internal sealed class StreetLife' 'internal sealed partial class StreetLife'
-          $end=@'
-                      Place(m, dt);
-                  }
-              }
-          }
-          '@
-          # After actual existing motor/walker loops, no extra simulation step.
-          $instrumented=@'
-                      Place(m, dt);
-                  }
+          $step = '        Drive(dt, viewer, car, dipped);'
+          $instrumented = @'
+                  Drive(dt, viewer, car, dipped);
           #if DEBUG
-                  ObserveForecourt(viewer, car);
+                  ObserveForecourt(viewer);
           #endif
-              }
-          }
           '@
-          Replace-Once 'src/Kathmandu/StreetLife.cs' $end $instrumented
-          $dispatch=@'
-          if (_checking) CallDeferred(nameof(CheckCity));
+          Replace-Once 'src/Kathmandu/StreetLife.cs' $step $instrumented
+          $city = '        else if (OS.IsDebugBuild() && OS.GetEnvironment("EVEREST_KTM_HERD") != "") CallDeferred(nameof(MeetTheHerd));'
+          $dispatch = @'
+                  else if (OS.IsDebugBuild() && OS.GetEnvironment("EVEREST_KTM_HERD") != "") CallDeferred(nameof(MeetTheHerd));
           #if DEBUG
-                  if (!_checking && OS.GetEnvironment("EVEREST_FORECOURT_OBSERVE") is "fresh" or "reload")
+                  if (!_checking && (OS.GetEnvironment("EVEREST_FORECOURT_OBSERVE") is "fresh" or "reload"))
                       CallDeferred(nameof(CheckForecourt609));
           #endif
           '@
-          Replace-Once 'src/Kathmandu/City.cs' 'if (_checking) CallDeferred(nameof(CheckCity));' $dispatch
+          Replace-Once 'src/Kathmandu/City.cs' $city $dispatch
+          if (Test-Path 'src/Kathmandu/Forecourt609Probe.cs') { throw 'Probe destination already exists' }
           Copy-Item ../.github/kathmandu/Forecourt609Probe.cs src/Kathmandu/Forecourt609Probe.cs
 
       - name: Import and compile exact candidate
@@ -110,12 +99,13 @@ jobs:
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
 
       - name: Observe actual fresh visit and saved clearance reload
-        timeout-minutes: 25
+        timeout-minutes: 105
         run: |
           Add-Type -AssemblyName System.Windows.Forms
           $desktop=[System.Windows.Forms.SystemInformation]::VirtualScreen
           $root=New-Item -ItemType Directory "$env:RUNNER_TEMP\forecourt609-output"
           $name='ktm-609-'+[Guid]::NewGuid().ToString('N')
+          if (Test-Path -LiteralPath (Join-Path $env:APPDATA $name)) { throw 'Unexpected existing profile' }
           $env:EVEREST_FORECOURT_PROFILE_NAME=$name
           $p=(Resolve-Path 'project.godot').Path
           $original=[IO.File]::ReadAllText($p)
@@ -124,25 +114,34 @@ jobs:
           $settings=$anchor+"`nconfig/use_custom_user_dir=true`nconfig/custom_user_dir_name=`"$name`""
           [IO.File]::WriteAllText($p,$original.Replace($anchor,$settings))
           Remove-Item Env:EVEREST_KTM_CHECK,Env:EVEREST_KTM_MENU,Env:EVEREST_KTM_CURSOR,Env:EVEREST_KTM_FACES -ErrorAction SilentlyContinue
-          $failed=$false
-          foreach ($visit in @('fresh','reload')) {
-            if ([System.Windows.Forms.Cursor]::Clip -ne $desktop) { throw 'Expected free cursor' }
+          foreach ($visit in 'fresh','reload') {
+            if ([System.Windows.Forms.Cursor]::Clip -ne $desktop -or (Get-Process -Name 'Godot_v*' -ErrorAction SilentlyContinue)) { throw 'Expected clean desktop' }
             $env:EVEREST_FORECOURT_OBSERVE=$visit
             $env:EVEREST_FORECOURT_OUTPUT=(New-Item -ItemType Directory "$root\$visit").FullName
             $log=Join-Path $env:RUNNER_TEMP "forecourt-$visit.log"
             $err=Join-Path $env:RUNNER_TEMP "forecourt-$visit.err"
-            $options='--verbose --path . --display-driver windows --rendering-method mobile --rendering-driver d3d12 --audio-driver Dummy --resolution 960x540 res://scenes/kathmandu.tscn -- --quality=medium --windowed'
+            $options='--path . --display-driver windows --rendering-method mobile --rendering-driver d3d12 --audio-driver Dummy --resolution 960x540 --fixed-fps 10 res://scenes/kathmandu.tscn -- --quality=medium --windowed'
             $proc=Start-Process -FilePath $env:GODOT -ArgumentList $options -WorkingDirectory $PWD.Path -NoNewWindow -RedirectStandardOutput $log -RedirectStandardError $err -PassThru
-            if (!$proc.WaitForExit(600000)) { $proc.Kill($true); $proc.WaitForExit(); throw "Owned $visit exceeded its bound" }
-            $status=$proc.ExitCode
-            Get-Content $log,$err
-            Write-Host "KTM609 $visit exit $status cursor $([System.Windows.Forms.Cursor]::Clip)"
-            if ([System.Windows.Forms.Cursor]::Clip -ne $desktop -or (Get-Process -Name 'Godot_v*' -ErrorAction SilentlyContinue)) { throw 'Unexpected cursor/process residue' }
-            Get-Content $log | Where-Object { $_ -match '^KTM609 ' } | Set-Content (Join-Path $env:EVEREST_FORECOURT_OUTPUT 'trajectory.log')
-            if ($status -ne 0 -or !(Select-String -Quiet -Path $log -Pattern "^KTM609 COMPLETE $visit") -or (Select-String -Quiet -Path $log,$err -Pattern 'ERROR:')) { $failed=$true }
+            # The full reload reached the open trunk at ~2,880 physics ticks in 24 min
+            # on D3D12 software rendering. Loading, boarding and both drives still follow.
+            # The fresh visit now walks beyond passport control through the interrupted stop.
+            $minutes = if ($visit -eq 'fresh') { 35 } else { 65 }
+            $elapsed = [Diagnostics.Stopwatch]::StartNew()
+            $timeout = !$proc.WaitForExit($minutes * 60000)
+            if ($timeout -and !$proc.HasExited) { $proc.Kill($true) }
+            $exited=$proc.WaitForExit(10000)
+            $elapsed.Stop()
+            Write-Host "KTM609 $visit elapsed=$($elapsed.Elapsed) limitMinutes=$minutes"
+            $trace=@(Get-Content -LiteralPath $log | Where-Object { $_ -cmatch '^KTM609 ' })
+            $trace | Set-Content (Join-Path $env:EVEREST_FORECOURT_OUTPUT 'trajectory.log')
+            $trace | ForEach-Object { Write-Host $_ }
+            $cursorFree=[System.Windows.Forms.Cursor]::Clip -eq $desktop
+            $residue=@(Get-Process -Name 'Godot_v*' -ErrorAction SilentlyContinue).Count
+            $errors=[bool](Select-String -Quiet -Path $log,$err -Pattern 'ERROR:')
+            Write-Host "KTM609 $visit child=$($proc.ExitCode) exited=$exited timeout=$timeout cursorFree=$cursorFree residue=$residue engineErrors=$errors"
+            if ($timeout -or !$exited -or $proc.ExitCode -ne 0 -or !$cursorFree -or $residue -or $errors -or $trace -cnotcontains "KTM609 COMPLETE $visit") { throw "Incomplete $visit. See trace above." }
           }
-          if ($failed) { throw 'Visit probe did not complete; inspect retained output' }
-          "Fresh visit only prepares genuine saved clearance; reload observes the same signed actor after ≥3.5m actual departure displacement." >> $env:GITHUB_STEP_SUMMARY
+          "Saved clearance, interrupted glance, taxi service, pause, luggage, forward and reverse, 60 Hz physics, fixed 10 fps Windows render at $env:GITHUB_SHA" >> $env:GITHUB_STEP_SUMMARY
 
       # Only authored in-game telemetry and a visible game viewport, never profile/saves.
       - uses: actions/upload-artifact@v7
