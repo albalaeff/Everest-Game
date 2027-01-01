@@ -103,13 +103,8 @@ public partial class CityHud
         QueueRedraw();
     }
 
-    public override void _Process(double delta)
+    private void StepPassport(double delta)
     {
-        if (_accent > 0)
-        {
-            _accent = Mathf.MoveToward(_accent, 0, (float)delta / .15f);
-            QueueRedraw();
-        }
         if (Game.Panel == Page.Passport) Game.ParkForPassport((float)delta);
         if (_passport is not { } scene) return;
         // Escape can arrive mid-physics. Resume in idle so moving bodies

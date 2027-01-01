@@ -9,7 +9,7 @@ namespace Everest.Kathmandu;
 public partial class City
 {
     internal GuideGround GuideGround() => new(_valley.GuideLots, _valley.GuideTrees,
-        _valley.Fronts.Where(f => f.Open).Select(f => (f.Wall, f.Normal)).ToArray());
+        _valley.Stores.Select(room => (room.Position, room.Basis.Z)).ToArray());
 }
 
 internal sealed partial class Valley

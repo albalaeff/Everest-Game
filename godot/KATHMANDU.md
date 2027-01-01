@@ -18,7 +18,7 @@ After stowing the case, press **Space** to jump. Approach a low barrier or broad
 
 1. Walk to lane 03. Press **E** near the desk, then **Enter** or **E** to present your passport. The officer examines it, scans it and hands it back. Press **Esc** during the exchange to cancel. Once your clearance is saved, walk through the gap on the left and head outside. If saving fails, the lane stays closed and you can try again at the desk.
 2. Pull your case to the rear of the gold 4×4. Press **E** to open the trunk, **E** to load the case, then **E** to close the trunk. Wait for each prompt. **Backspace** brings the case back down if you change your mind. Press **E** again to get in: you walk round to the driver's door on the right, and drive once it has shut. Any walking key on the way calls it off. **E** gets you out again when the car stands still. Only this vehicle can be driven. Traffic keeps left. Press **C** to alternate between driver and chase views.
-3. Press **M** and select a destination. Follow the orange line. The distance shown is straight-line distance. The orange square marks your parked car.
+3. Press **M** for the illustrated city guide. The blue arrow shows your position and heading. **P** marks your parked 4×4. Hover over a drawing or a nearby place, or use **↑ / ↓** to preview the route. Click or press **Enter** to follow it. **Esc** or **M** closes the guide without changing your destination. The orange chevrons point along the route to the entrance or approach. The destination distance follows the route. **Nearby** shows straight-line distances. On foot, the short gold marks on the minimap show shop doors.
 4. Stop, step out and walk through a shop’s open door. Press **E** near the counter. Each item can be bought once. Use **I** to see your purchases.
 5. Press **Esc**, choose **Everest / Mountain menu**, then choose Everest to begin or continue. On a new climb the pack editor includes your purchases. You can still change the pack.
 
@@ -66,7 +66,7 @@ Walk up to a dog slowly. Most come to sniff your hand, and one that lets you can
 
 ## Swayambhu, the Monkey Temple
 
-Walk to the foot of the hill's east stair (*Swayambhunath / East stair* on the map) and press **E**, or choose **Swayambhu** in the main menu. 365 steps lead up through the trees to the stupa, its prayer wheels and shrines, and a troop of rhesus macaques lives there: families, rivals, mothers with infants, thieves. Hold food out low and slowly and they come to trust you. Watch your glasses. **J** opens the notebook for the pictures you take. The way down leads back to the city. [How to play it, tune the troop and build on it](../docs/swayambhu.md).
+Walk to the foot of the hill's east stair (**Swayambhu** in the city guide) and press **E**, or choose **Swayambhu** in the main menu. 365 steps lead up through the trees to the stupa, its prayer wheels and shrines, and a troop of rhesus macaques lives there: families, rivals, mothers with infants, thieves. Hold food out low and slowly and they come to trust you. Watch your glasses. **J** opens the notebook for the pictures you take. The way down leads back to the city. [How to play it, tune the troop and build on it](../docs/swayambhu.md).
 
 ## Looking down
 

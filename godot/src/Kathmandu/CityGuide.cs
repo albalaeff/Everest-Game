@@ -19,7 +19,7 @@ internal sealed class CityGuide(float width)
     internal static Landmark Entry(int i) => i switch
     {
         0 => new("Thamel", "Khumbu Alpine", "Red stripes under brick arches", 2,-58,86),
-        1 => new("Maitidevi", "Summit Oxygen", "Blue awning on the north side", 0,-57,93),
+        1 => new("Maitidevi", "Summit Oxygen", "Blue awning on the north side", -20,-57,93),
         2 => new("Ason", "Ason Provisions", "Green stripes east of the junction", 30,-57,70),
         3 => new("Durbar Square", "Palace square", "Double roofs and a brick plaza", -48,57,113),
         4 => new("Boudha Stupa", "Boudhanath", "South lane to the pilgrim path", 48,-57,111),
@@ -29,10 +29,10 @@ internal sealed class CityGuide(float width)
         8 => new("New Road", "Shopping street", "Arcades east of the square", -26,57,84),
         9 => new("Dharahara", "Sundhara", "Look west for the white tower", 29,70,87),
         10 => new("Singha Durbar", "Government palace", "View the columns from the gate", 26,63,112),
-        11 => new("Lazimpat", "Garden quarter", "Twin pavilions behind the trees", 4,-58,86),
+        11 => new("Lazimpat", "Garden quarter", "Twin pavilions behind the trees", 12,-58,86),
         12 => new("Baluwatar", "Residential quarter", "White terraces with blue trim", 9,-58,91),
         13 => new("Swayambhu", "Swayambhunath", "Climb the east stair on foot", -16,-65,104),
-        14 => new("Pashupatinath", "West bank", "Golden roofs beside the river", -41,-57,111),
+        14 => new("Pashupatinath", "West bank", "Golden roofs beside the river", -66,-57,111),
         15 => new("Patan", "Krishna Mandir", "Stone spires above the square", 0,41,79),
         16 => new("Baneshwor", "Commercial district", "Glass towers at the junction", -34,61,96),
         17 => new("Bhaktapur", "Bhaktapur outskirts", "Low houses past Baneshwor", 34,55,94),

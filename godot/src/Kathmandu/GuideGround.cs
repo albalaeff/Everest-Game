@@ -38,6 +38,8 @@ internal sealed class GuideGround
         Print($"<circle cx='{Stupa.X}' cy='{Stupa.Z}' r='{BoudhaPlan.Wall}' fill='#fffbee' stroke='#ba8c51' stroke-width='2'/>");
         // Only this portion of the Bagmati is open within the playable city.
         svg.Append("""
+            <rect x="666" y="108" width="22" height="84" fill="#d7966e"/>
+            <path d="M666 108V148M666 152V192" stroke="#6a8c8c" stroke-width="3"/>
             <path d="M477-145V305" stroke="#77b5b2" stroke-width="19" stroke-linecap="butt"/>
             <path d="M473-141V300M480-141V300" stroke="#b6ddc9" stroke-width="1.5" stroke-dasharray="11 8"/>
             """);

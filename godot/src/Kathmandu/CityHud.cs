@@ -22,6 +22,14 @@ public partial class CityHud : Node2D
     private void Rect(float x, float y, float w, float h, Color c) => DrawRect(new(x, y, w, h), c);
     public override void _Ready() => TextureFilter = TextureFilterEnum.LinearWithMipmaps;
 
+    public override void _Process(double delta)
+    {
+        StepPassport(delta);
+        if (_accent <= 0) return;
+        _accent = Mathf.MoveToward(_accent, 0, (float)delta / .15f);
+        QueueRedraw();
+    }
+
     public override void _Input(InputEvent input)
     {
         if (Game == null) return;
@@ -33,6 +41,7 @@ public partial class CityHud : Node2D
         var panel = Game.Panel;
         int before = Game.Selection;
         Game.Handle(input);
+        if (Game.Panel == Page.Map && panel != Page.Map) _openingPointer = true;
         if (panel == Page.Map && (Game.Panel == Page.Map && before != Game.Selection ||
             input is InputEventKey { Pressed: true, Keycode: Key.Enter or Key.KpEnter or Key.E })) _accent = 1;
         if (Game.Panel == Page.Play || _scale <= 0) return;
@@ -61,6 +70,8 @@ public partial class CityHud : Node2D
     public override void _Draw()
     {
         if (Game == null || PresentingPassport) return;
+        // Bake the static street layer on the first city frame, before leaving arrivals.
+        _ground ??= Game.GuideGround();
         Vector2 size = GetViewportRect().Size;
         _scale = Math.Min(size.Y / 720, size.X / 1100);
         _width = size.X / _scale;

@@ -1,5 +1,4 @@
 using System;
-using System.Linq;
 using Godot;
 using static Everest.Kathmandu.City;
 using static Everest.Kathmandu.Streets;
@@ -15,9 +14,15 @@ public partial class CityHud
     private static readonly Rect2 Accept = new(22, 611, 256, 47);
     private float _accent;
     private Vector2 _pageOffset;
+    private bool _openingPointer;
 
     private void GuideInput(InputEventMouse input)
     {
+        // Releasing the captured pointer can emit a synthetic motion at
+        // screen centre. Opening M must keep the active route selected.
+        if (input is InputEventMouseMotion motion && _openingPointer &&
+            (motion.Relative.IsZeroApprox() || motion.Position.DistanceSquaredTo(GetViewportRect().Size / 2) < 4)) return;
+        _openingPointer = false;
         var p = input.Position / _scale - _pageOffset;
         int place = new CityGuide(_width).Pick(p);
         if (p.X is >= 21 and < 279 && p.Y is >= 429 and < 591)
@@ -70,13 +75,24 @@ public partial class CityHud
         GuideText("P", p+new Vector2(0,5), 13, Saffron, true);
     }
 
+    private void Parked(Vector2 park, Vector2 player)
+    {
+        if (park.DistanceSquaredTo(player) < 28*28)
+        {
+            var badge = player + new Vector2(park.X < player.X ? -31 : 31, 0);
+            DrawLine(park,badge,Ink,2,true);
+            park = badge;
+        }
+        VehicleMark(park);
+    }
+
     private void Margin(Vector3[] path)
     {
         int n = Game.Selection;
         var entry = CityGuide.Entry(n);
         Rect(0,0,300,720,Ink);
         Rect(296,0,4,720,new("d59a52"));
-        // Gold stepped border and a double pennant over the valley.
+        // Double pennant over the valley.
         Text("N E P A L     /     C I T Y   G U I D E",24,31,13,Saffron,true);
         Text("Kathmandu",21,80,43,Cream,true);
         DrawLine(new(250,30),new(250,80),Saffron,2);
@@ -84,7 +100,6 @@ public partial class CityHud
         DrawColoredPolygon([new(253,45),new(281,65),new(253,65)],Saffron);
         Rect(22,102,256,141,new("f6e5bc"));
         DrawTextureRect(_woodcuts[-1],new Rect2(23,116,254,68),false);
-        DrawCircle(new(150,204),27,new("d4bc8c"));
         Illustration(n,new(150,168),148);
         DrawRect(new(26,106,248,133),new("ad784d"),false,1);
         Text($"DESTINATION     {n+1:00}   /   {Places.Length}",24,271,13,Saffron,true);
@@ -132,13 +147,20 @@ public partial class CityHud
     {
         const float x = 334, y = 683;
         Locator(new(x+4,y),0,11);
-        GuideText("You",new(x+24,y+5),15,Ink);
-        DrawLine(new(x+79,y),new(x+113,y),RouteInk,5,true);
-        GuideText("Route",new(x+122,y+5),15,Ink);
-        for (int j = 0; j < 5; ++j) DrawCircle(new(x+196+j*7,y),2,new("966a45"));
-        GuideText("On foot",new(x+235,y+5),15,Ink);
-        VehicleMark(new(x+328,y));
-        GuideText("Parked 4×4",new(x+347,y+5),15,Ink);
+        int close = CityGuide.Nearby(Game.Player)[0];
+        var d = Flat(Game.Player) - Flat(Places[close].Point);
+        string location = CityGuide.Entry(close).Title;
+        string[] directions = ["E", "SE", "S", "SW", "W", "NW", "N", "NE"];
+        string bearing = directions[(Mathf.RoundToInt(d.Angle()*4/Mathf.Pi)+8)%8];
+        string where = d.Length() < 10 ? location : $"{Metres(d.Length())} {bearing} of {location}";
+        GuideText("You",new(x+24,y-2),15,Ink);
+        Text(where,x+24,y+16,14,Ink);
+        DrawLine(new(x+243,y),new(x+276,y),RouteInk,5,true);
+        GuideText("Route",new(x+284,y+5),15,Ink);
+        for (int j = 0; j < 5; ++j) DrawCircle(new(x+356+j*7,y),2,new("966a45"));
+        GuideText("On foot",new(x+393,y+5),15,Ink);
+        VehicleMark(new(x+493,y));
+        GuideText("Parked 4×4",new(x+510,y+5),15,Ink);
         float w = map.Scale * 200;
         float end = _width-40;
         Rect(end-w,686,w,4,Ink);
@@ -157,7 +179,7 @@ public partial class CityHud
         DrawSetTransform(_pageOffset*_scale,0,Vector2.One*_scale);
         Rect(300,0,_width-300,720,Paper);
         DrawTextureRect(_woodcuts[-1],new Rect2(303,23,Math.Min(548,(_width-300)*.6f),102),false);
-        var plate = (_ground ??= Game.GuideGround()).Plate;
+        var plate = _ground!.Plate;
         DrawTextureRect(plate,new Rect2(map.At(Vector3.Zero) - GuideGround.Origin*map.Scale, plate.GetSize()*map.Scale),false);
         DrawRect(new(312,11,_width-324,697),new("b58d5b"),false,1);
         Compass(_width-62);
@@ -190,7 +212,7 @@ public partial class CityHud
             if (active) DrawCircle(at,3,Cream);
         }
         var player = map.At(Game.Player);
-        if (!Game.Driving) VehicleMark(map.At(Game.Vehicle.Position));
+        if (!Game.Driving) Parked(map.At(Game.Vehicle.Position),player);
         Locator(player,Game.Heading,14);
         Margin(path);
     }
@@ -248,7 +270,7 @@ public partial class CityHud
 
     private void StreetGuide()
     {
-        var ground = _ground ??= Game.GuideGround();
+        var ground = _ground!;
         Rect2 box = new(31,460,208,208);
         var center = box.GetCenter();
         float scale = Game.Driving ? .64f : 1.55f;
@@ -279,9 +301,9 @@ public partial class CityHud
             DrawCircle(p,5,Cream);
             DrawCircle(p,4,target ? RouteInk : Ink);
         }
-        if (Game.Collected && !Game.OnWalk) Trace(Game.Route, At,box.Grow(-5));
+        if (Game.Collected && !Game.OnWalk) Trace(Game.Route, At,box.Grow(-6));
         var car = At(Game.Vehicle.Position);
-        if (!Game.Driving && box.Grow(-10).HasPoint(car)) VehicleMark(car);
+        if (!Game.Driving && box.Grow(-10).HasPoint(car)) Parked(car,center);
         Locator(center,Game.Heading,13);
         GuideText("N",new(222,481),14,Ink,true,true);
     }
