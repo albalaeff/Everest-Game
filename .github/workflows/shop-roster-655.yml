@@ -1,4 +1,4 @@
-name: Verify passage around the centre line
+name: Check shop entrances after passing pedestrians
 on:
   push:
     branches: [qa/655-roster-visits]
@@ -11,14 +11,14 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        trades: ["customer-centre"]
-    timeout-minutes: 80
+        trades: ["mithai,momo,butcher,pharmacy,leaf"]
+    timeout-minutes: 33
     defaults:
       run:
         shell: pwsh
         working-directory: godot
     env:
-      SUBJECT: f496aec2f687f86885954ec36f8b8478fc06711e
+      SUBJECT: 548723676e0ffc7385166858d28d2cfc287a2d8a
       TRADES: ${{ matrix.trades }}
       DOTNET_CLI_TELEMETRY_OPTOUT: "1"
     steps:
@@ -60,42 +60,32 @@ jobs:
 
       - name: Restore matching imported assets
         uses: ./.github/actions/last-import
-      - name: Stage the customer camera in the hosted runner
-        if: startsWith(matrix.trades, 'customer')
-        run: |
-          $visits = 'src/Kathmandu/StreetLife.ShopVisits.cs'
-          $where = '                StandAt(to);'
-          $trace = '                if (_wait == 0 || Engine.GetPhysicsFrames()%60 == 0) { using var collision = new KinematicCollision3D(); bool wall = body.TestMove(body.Transform, by.Normalized() * Max(.08f, by.Length()),collision); GD.Print($"STOP {Room.Name} leg={_leg} side={_passSide} local={here} player={Room.ToLocal(life._seen)} to={Room.ToLocal(to)} speed={p.Speed} align={align} by={by} drift={drift} pace={p.Pass?.Pace} wall={wall} normal={(wall? collision.GetNormal(): default)} collider={(wall ? collision.GetCollider() : null)}"); }'
-          $contents = Get-Content $visits -Raw
-          Set-Content $visits $contents.Replace($where,$trace + [Environment]::NewLine + $where)
-          $city = 'src/Kathmandu/City.cs'
-          $code = Get-Content -Raw $city
-          $code.Replace('CallDeferred(nameof(CheckCity))','CallDeferred(nameof(ReviewCity))').Replace('Axis(Key.S, Key.W)','(_reviewForward ? -1f : Axis(Key.S, Key.W))').Replace('Input.IsPhysicalKeyPressed(Key.Shift)','(_reviewRun || Input.IsPhysicalKeyPressed(Key.Shift))') | Set-Content $city
-          $check = Get-Content -Raw ../probe/.github/kathmandu/Visit655.txt
-          $review = Get-Content -Raw ../.github/kathmandu/Review.cs
-          $review.Replace('Trip.Stow();', ('Trip.Stow(); if (OS.GetEnvironment("EVEREST_KTM_BUYER") == "1") ' + $check)) | Set-Content src/Kathmandu/City.Review.cs
       - name: Import assets and build debug on Windows
         run: |
           & $env:GODOT --headless --path . --import
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           dotnet build Everest.csproj -c Debug --nologo -warnaserror
 
-      - name: Check all rooms, the street and the display fronts
-        if: matrix.trades == 'rooms'
-        timeout-minutes: 7
+      - name: Recover the obstructed views at the sweets, momo, butcher, pharmacy and tea shops
+        timeout-minutes: 25
         run: |
-          $failed = $false
-          foreach ($probe in 'rooms','street','fronts') {
-            $log = "$env:RUNNER_TEMP/$probe.log"
-            & $env:GODOT --headless --path . --script "res://tools/check-shop-$probe.gd" 2>&1 | Tee-Object -FilePath $log
-            if ($LASTEXITCODE -or (Select-String -Quiet -Path $log -Pattern '(SCRIPT |SHADER )?ERROR:') -or !(Select-String -Quiet -Path $log -Pattern '(ROOM CHECK layouts=63 .*|SHOP STREET visited=24 )failures=0|Shop fronts: .* 0 failures')) { $failed = $true }
-          }
-          if ($failed) {throw 'Shop checks failed'}
-      - name: Follow the customer from the pavement to the side counter and back
-        if: startsWith(matrix.trades, 'customer')
-        timeout-minutes: 36
-        run: |
-          $env:EVEREST_KTM_CHECK = (New-Item -ItemType Directory "$env:RUNNER_TEMP/views").FullName
-          $env:EVEREST_KTM_BUYER = '1'
-          & $env:GODOT --headless --path . --fixed-fps 60 res://scenes/kathmandu.tscn -- --quality=medium --windowed 2>&1 | Tee-Object -FilePath visit.log
-          if ($LASTEXITCODE -or !(Select-String -Quiet -Path visit.log -Pattern 'REVIEW COMPLETE') -or (Select-String -Quiet -Path visit.log -Pattern '(SCRIPT |SHADER )?ERROR:')) { throw 'Visitor failed' }
+          Add-Type -AssemblyName System.Windows.Forms
+          $desktop = [System.Windows.Forms.SystemInformation]::VirtualScreen
+          if ([System.Windows.Forms.Cursor]::Clip -ne $desktop) { throw 'Unexpected cursor limits' }
+          $env:SHOP_VIEWS = (New-Item -ItemType Directory "$env:RUNNER_TEMP/views").FullName
+          $log = Join-Path $env:RUNNER_TEMP shops.log
+          & $env:GODOT --path . --display-driver windows --rendering-method mobile --rendering-driver d3d12 --audio-driver Dummy --windowed --resolution 960x540 --fixed-fps 10 --script res://tools/check-shop-visit.gd -- --quality=medium 2>&1 | Tee-Object -FilePath $log
+          $result = $LASTEXITCODE
+          $after = [System.Windows.Forms.Cursor]::Clip
+          Write-Host "SHOP EXIT code=$result cursor=$after desktop=$desktop"
+          $lines = Get-Content $log
+          if ($result -or $after -ne $desktop -or (Get-Process 'Godot_v*' -ErrorAction SilentlyContinue)) { throw 'Shutdown failed' }
+          $n = $env:TRADES.Split(',').Count
+          if ($lines -cnotcontains 'SHOP TOUR failures=0' -or ($lines -match '^SHOP VIEW ').Count -ne 16 -or ($lines -match '^(SCRIPT |SHADER )?ERROR:')) { throw 'Shop visit failed' }
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: shops-after-pedestrians-${{ env.SUBJECT }}
+          path: ${{ runner.temp }}/views/*.png
+          retention-days: 7
+          if-no-files-found: error
