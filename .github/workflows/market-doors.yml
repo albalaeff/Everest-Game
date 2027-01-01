@@ -44,6 +44,20 @@ jobs:
         run: |
           set -euo pipefail
           git rev-parse HEAD
+          python3 - <<'PY'
+          from pathlib import Path
+          file=Path('src/Kathmandu/City.ArchitectureCheck.cs')
+          src=file.read_text()
+          before='            await CheckOldTown(recordCourt: true);\n'
+          assert src.count(before+'            GetTree().Quit();')==1
+          file.write_text(src.replace(before+'            GetTree().Quit();',before+'''            // Movie Writer advances audio only on a drawn frame. Release the
+                      // scene before the last mixes so it can drain the playing streams.
+                      var tree = GetTree();
+                      QueueFree();
+                      for (int i = 0; i < 12; i++) await tree.ToSignal(tree, SceneTree.SignalName.ProcessFrame);
+                      tree.Quit();'''))
+          PY
+          git diff
           godot --headless --path . --import > "$RUNNER_TEMP/import.log"
           dotnet build Everest.csproj -c Debug --nologo -warnaserror
       - name: Check the commercial street and yard on Linux
@@ -65,8 +79,9 @@ jobs:
           icds=(/usr/share/vulkan/icd.d/lvp_icd*.json)
           export VK_DRIVER_FILES="${icds[0]}"
           log="$RUNNER_TEMP/sound/movie.log"
-          timeout 360s xvfb-run -a -s "-screen 0 1280x720x24" godot --path . --display-driver x11 --rendering-method mobile --rendering-driver vulkan --windowed --resolution 256x144 --fixed-fps 60 --write-movie "$RUNNER_TEMP/passage.png" res://scenes/kathmandu.tscn -- --quality=medium 2>&1 | tee "$log"
+          timeout 360s xvfb-run -a -s "-screen 0 1280x720x24" godot --verbose --path . --display-driver x11 --rendering-method mobile --rendering-driver vulkan --windowed --resolution 256x144 --fixed-fps 60 --write-movie "$RUNNER_TEMP/passage.png" res://scenes/kathmandu.tscn -- --quality=medium --windowed 2>&1 | tee "$log"
           grep -Fx 'KTM ARCH SOUND COMPLETE' "$log"
+          if grep -E '^(SCRIPT )?ERROR:' "$log"; then exit 1; fi
           ffmpeg -v warning -i "$RUNNER_TEMP/passage.wav" -ar 24000 -ac 2 -c:a pcm_s16le "$RUNNER_TEMP/sound/passage.wav"
       - uses: actions/upload-artifact@v7
         if: always()
