@@ -161,19 +161,21 @@ internal sealed partial class Valley
     {
         _pendingFronts.Clear();
         var ahead = eye + lead;
-        float search = SetOut + lead.Length();
-        int right = Mathf.FloorToInt((eye.X + search) / Quarter);
-        int bottom = Mathf.FloorToInt((eye.Z + search) / Quarter);
-        for (int x = Mathf.FloorToInt((eye.X - search) / Quarter); x <= right; x++)
-            for (int z = Mathf.FloorToInt((eye.Z - search) / Quarter); z <= bottom; z++)
+        // Turning back must not enqueue a new crescent of shops at full speed.
+        // The existing 16 m buffer covers all sides. Travel only sets the order.
+        int right = Mathf.FloorToInt((eye.X + SetOut) / Quarter);
+        int bottom = Mathf.FloorToInt((eye.Z + SetOut) / Quarter);
+        for (int x = Mathf.FloorToInt((eye.X - SetOut) / Quarter); x <= right; x++)
+            for (int z = Mathf.FloorToInt((eye.Z - SetOut) / Quarter); z <= bottom; z++)
             {
                 if (!_fronts.TryGetValue((x, z), out var here)) continue;
                 foreach (var front in here)
                 {
                     float far = front.At.DistanceSquaredTo(eye);
+                    if (far >= SetOut * SetOut || _setOut.ContainsKey(front)) continue;
+                    // Even from the rear, have pots ready 16 m before the side view opens.
+                    if (InFront(front, eye) < -16 && (front.Outside < 0 || far >= 40 * 40)) continue;
                     float priority = Math.Min(far, front.At.DistanceSquaredTo(ahead));
-                    if (priority >= SetOut * SetOut || _setOut.ContainsKey(front)) continue;
-                    if (front.Outside < 0 && InFront(front, eye) < -16 && InFront(front, ahead) < -16) continue;
                     // Visible work always sorts ahead of speculative work.
                     _pendingFronts.Add((Displayed(front, eye) ? far - Display * Display : priority, front));
                 }
