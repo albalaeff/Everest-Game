@@ -14,6 +14,13 @@ public partial class City
 
 internal sealed partial class Valley
 {
+    internal static CityGuide.Sites GuideSites => new(Civic.Dharahara, Civic.Singha,
+        Civic.Lazimpat, Civic.Baluwatar, Hill, Pashupati, Krishna);
     internal IEnumerable<Lot> GuideLots => _lots.All;
     internal IEnumerable<Vector3> GuideTrees => _trees;
+}
+
+internal sealed partial class CityGuide
+{
+    internal CityGuide(float width) : this(width, Valley.GuideSites) { }
 }

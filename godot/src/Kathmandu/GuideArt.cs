@@ -182,9 +182,12 @@ internal sealed class GuideArt
                 Line("M60 27V18M75 27V18M92 27V18M57 21H95",Ink,2),
             18 => Path("M11 88V43H109V88Z",Clay) + Row(17,51,7,13,Windows) +
                 Row(15,68,7,13,Arches) + Path("M5 44L12 35H108L115 44Z",Gold) +
-                Group("translate(60 27) scale(.63)",Roof(Gold)) +
+                Path("M38 36V22H82V36Z",Paper) + Row(44,26,3,13,Path("M0 0H6V9H0Z",Blue,1)) +
+                Group("translate(60 21) scale(.63)",Roof(Gold)) + Path("M56 10L60 2L64 10Z",Gold) +
                 Path("M39 88V48H81V88Z",Brick) + Row(43,55,3,14,Windows) +
-                Path("M50 88V70H70V88Z",Blue) + Line("M7 90H113M39 49H81",Gold,4),
+                Path("M50 88V70H70V88Z",Blue) + Line("M7 90H113M39 49H81",Gold,4) +
+                Line("M42 66V89M48 66V89M72 66V89M78 66V89",Clay,3) +
+                Path("M42 93L46 88H74L78 93Z",Shadow),
             _ => throw new ArgumentOutOfRangeException(nameof(i))
         };
         return "<ellipse cx='60' cy='91' rx='53' ry='6' fill='#8d6c42' stroke='none' opacity='.26'/>" + drawing;

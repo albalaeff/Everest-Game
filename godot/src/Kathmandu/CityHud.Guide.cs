@@ -84,7 +84,6 @@ public partial class CityHud
         if (park.DistanceSquaredTo(player) < 28*28)
         {
             var badge = player + new Vector2(park.X < player.X ? -31 : 31, 0);
-            DrawLine(park,badge,Ink,2,true);
             park = badge;
         }
         VehicleMark(park);
@@ -184,38 +183,22 @@ public partial class CityHud
         _pageOffset = new(0,(viewport.Y/_scale-720)/2);
         DrawSetTransform(_pageOffset*_scale,0,Vector2.One*_scale);
         Rect(300,0,_width-300,720,Paper);
-        DrawTextureRect(_woodcuts[-1],new Rect2(322,23,Math.Min(510,(_width-300)*.55f),87),false);
+        DrawTextureRect(_woodcuts[-1],new Rect2(322,23,Math.Min(488,(_width-300)*.49f),87),false);
         var plate = _ground!.Plate;
         DrawTextureRect(plate,new Rect2(map.At(Vector3.Zero) - GuideGround.Origin*map.Scale, plate.GetSize()*map.Scale),false);
         DrawRect(new(312,11,_width-324,697),new("b58d5b"),false,1);
         Compass(_width-62);
         KeyToGuide(map);
-        // Hairline leaders meet the arrival, never the building centre.
-        for (int i=0; i<Places.Length; ++i)
-        {
-            Vector2 p = map.At(Places[i].Point);
-            var rect = map.Picture(i);
-            Vector2 end = p.Clamp(rect.Position+new Vector2(17,14),rect.End-new Vector2(17,8));
-            DrawLine(p,end,new("93704e"),1.5f,true);
-        }
-        for (int i=0; i<Places.Length; ++i)
-        {
-            var r = map.Picture(i);
-            var c = r.GetCenter();
-            bool active = i == Game.Selection;
-            if (active) DrawCircle(c-new Vector2(0,10),32,new("f6bf53"),true,-1,true);
-            Illustration(i,c-new Vector2(0,11), i is 4 or 3 or 13 or 14 or 15 or 18 ? 70 : 61);
-            if (active) Rect(r.Position.X,c.Y+15,r.Size.X,23,RouteInk);
-            GuideText(CityGuide.Entry(i).Title,c+new Vector2(0,32),14,active ? Cream : Ink,true,!active);
-        }
         Trace(path,map.At,null);
         for (int i=0; i<Places.Length; ++i)
         {
-            var at = map.At(Places[i].Point);
+            var picture = map.Picture(i);
+            var label = map.Label(i);
             bool active = i == Game.Selection;
-            DrawCircle(at,active ? 9 : 4,Cream,true,-1,true);
-            DrawCircle(at,active ? 7 : 3,active ? RouteInk : Ink,true,-1,true);
-            if (active) DrawCircle(at,3,Cream);
+            DrawTextureRect(_woodcuts[i],picture,false);
+            if (active) DrawRect(label,RouteInk);
+            GuideText(CityGuide.Entry(i).Title,label.GetCenter()+new Vector2(0,5),14,
+                active ? Cream : Ink,true,!active);
         }
         var player = map.At(Game.Player);
         if (!Game.Driving) Parked(map.At(Game.Vehicle.Position),player);
@@ -295,19 +278,18 @@ public partial class CityHud
                 DrawLine(p-d,p+d,Ink,4,true);
                 DrawLine(p-d,p+d,Saffron,2,true);
             }
-        // Miniatures sit beside the threshold. Keep the true door visible
-        // even when the drawing is too close to the edge of the crop.
+        if (Game.Collected && !Game.OnWalk) Trace(Game.Route, At,box.Grow(-6));
         for (int i=0; i<Places.Length; ++i)
         {
-            var p = At(Places[i].Point);
-            if (!box.Grow(-5).HasPoint(p)) continue;
-            bool target = Game.Collected && !Game.OnWalk && i == Game.Target;
-            var above = p-new Vector2(0,21);
-            if (box.Grow(-21).HasPoint(above)) Illustration(i,above,39);
-            DrawCircle(p,5,Cream);
-            DrawCircle(p,4,target ? RouteInk : Ink);
+            Vector2 p = At(Valley.GuideSites.Centre(i));
+            Vector2 size = new(39,32.5f);
+            var symbol = new Rect2(p-size/2, size);
+            var crop = box.Intersection(symbol);
+            if (!crop.HasArea()) continue;
+            var print = _woodcuts[i];
+            var ratio = print.GetSize()/size;
+            DrawTextureRectRegion(print,crop,new((crop.Position-symbol.Position)*ratio,crop.Size*ratio));
         }
-        if (Game.Collected && !Game.OnWalk) Trace(Game.Route, At,box.Grow(-6));
         var car = At(Game.Vehicle.Position);
         if (!Game.Driving && box.Grow(-10).HasPoint(car)) Parked(car,center);
         Locator(center,Game.Heading,13);
