@@ -8,8 +8,12 @@ permissions:
 jobs:
   approaches:
     if: github.event.repository.private == false
-    runs-on: ubuntu-24.04
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2025]
     defaults:
       run:
         shell: bash
@@ -26,7 +30,7 @@ jobs:
         run: |
           set -euo pipefail
           git rev-parse HEAD
-          python3 - <<'PY'
+          python - <<'PY'
           from pathlib import Path
           file = Path('src/Core/Kathmandu/Birds/Kite.cs')
           src = file.read_text()
@@ -41,6 +45,12 @@ jobs:
                           _under = _roof;
                       }
           ''' + src[last:]
+          src = src.replace('Since <= .25f || Since >= _hold', 'Since >= _hold').replace('        Begin(doing, seconds);','        _hold = 0;\n        Begin(doing, seconds);')
+          src = src.replace('if (Rise < 0) Rise = Min(0, Rise + 9 * dt);', '''if (Rise < 0)
+                      {
+                          float room = Max(0, At.Y - _sky.River.Water - .135f);
+                          Rise = Max(-Sqrt(2 * 9 * room), Min(0, Rise + 9 * dt));
+                      }''')
           file.write_text(src)
           PY
           git diff
