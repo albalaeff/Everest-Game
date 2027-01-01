@@ -1,0 +1,158 @@
+name: Kathmandu illustrated guide review
+on:
+  push:
+    branches: ["qa/912-city-guide"]
+    paths:
+      - .github/workflows/guide-912.yml
+      - .github/kathmandu/Guide912.cs
+
+permissions:
+  contents: read
+
+concurrency:
+  group: qa-912-city-guide
+  cancel-in-progress: false
+
+jobs:
+  guide:
+    if: github.event.repository.private == false
+    runs-on: windows-2025
+    timeout-minutes: 35
+    defaults:
+      run:
+        shell: pwsh
+        working-directory: godot
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+      DOTNET_NOLOGO: "1"
+      CANDIDATE: '3a2e810d7a9d072a833703c2a60d3a722e6344f9'
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.CANDIDATE }}
+          persist-credentials: false
+
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          path: guide-harness
+          sparse-checkout: |
+            .github/kathmandu
+
+      - name: Verify the pinned revision and insert just the isolated guide probe
+        working-directory: .
+        run: |
+          if ((git rev-parse HEAD) -ne $env:CANDIDATE) { throw 'Wrong task checkout' }
+          if ((git -C guide-harness rev-parse HEAD) -ne $env:GITHUB_SHA) { throw 'Wrong probe' }
+          Write-Host "GUIDE PIN $env:CANDIDATE HARNESS $env:GITHUB_SHA"
+          Copy-Item guide-harness/.github/kathmandu/Guide912.cs godot/src/Kathmandu/City.Guide912Check.cs
+          $file = 'godot/src/Kathmandu/City.Check.cs'
+          $check = Get-Content -Raw $file
+          $where = '            if (OS.GetEnvironment("EVEREST_KTM_BAG") != "")'
+          if (!$check.Contains($where)) { throw 'Missing city hook' }
+          $hook = @'
+                      if (OS.GetEnvironment("EVEREST_KTM_GUIDE") == "1")
+                      {
+                          await CheckGuide(SaveView, Verify, Stand);
+                          GetTree().Quit();
+                          return;
+                      }
+          '@
+          Set-Content -NoNewline -Path $file -Value $check.Replace($where, $hook + [char]10 + $where)
+          git diff -- $file
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Verify and install Godot for Windows
+        run: |
+          $release = '4.8-stable'
+          $url = "https://github.com/godotengine/godot/releases/download/$release"
+          $archive = "Godot_v${release}_mono_win64.zip"
+          $zip = Join-Path $env:RUNNER_TEMP $archive
+          $sums = Join-Path $env:RUNNER_TEMP SHA512-SUMS.txt
+          Invoke-WebRequest "$url/SHA512-SUMS.txt" -OutFile $sums -MaximumRetryCount 3
+          Invoke-WebRequest "$url/$archive" -OutFile $zip -MaximumRetryCount 3
+          $hash = (Get-FileHash $zip -Algorithm SHA512).Hash
+          $pattern = '^' + $hash + '\s+\*?' + [regex]::Escape($archive) + '$'
+          if (!(Select-String -Quiet -Path $sums -Pattern $pattern)) { throw 'Editor checksum mismatch' }
+          $dir = Join-Path $env:RUNNER_TEMP editor
+          Expand-Archive -Path $zip -DestinationPath $dir
+          $editors = @(Get-ChildItem $dir -Recurse -Filter '*_console.exe')
+          if ($editors.Count -ne 1) { throw 'Expected one Godot console executable' }
+          "GODOT=$($editors[0].FullName)" >> $env:GITHUB_ENV
+          git rev-parse HEAD
+
+      - name: Find the last import
+        uses: ./.github/actions/last-import
+
+      - name: Import assets and build debug on Windows
+        run: |
+          & $env:GODOT --headless --path . --import
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          dotnet build Everest.csproj -c Debug --nologo -warnaserror
+
+      - name: Render the map, preview the route, select and cancel
+        timeout-minutes: 20
+        run: |
+          Add-Type -AssemblyName System.Windows.Forms
+          $env:EVEREST_KTM_CHECK = (New-Item -ItemType Directory "$env:RUNNER_TEMP\guide").FullName
+          $env:EVEREST_KTM_GUIDE = '1'
+          $log = Join-Path $env:RUNNER_TEMP guide.log
+          $desktop = [System.Windows.Forms.SystemInformation]::VirtualScreen
+          $before = [System.Windows.Forms.Cursor]::Clip
+          Write-Host "Desktop $desktop, initial cursor limits $before"
+          if ($before -ne $desktop) { throw 'The VM did not start with a free cursor' }
+          & $env:GODOT --path . --display-driver windows --rendering-method mobile --rendering-driver d3d12 --audio-driver Dummy --windowed --resolution 1280x720 --fixed-fps 60 res://scenes/kathmandu.tscn -- --quality=medium --windowed 2>&1 | Tee-Object -FilePath $log
+          $result = $LASTEXITCODE
+          $after = [System.Windows.Forms.Cursor]::Clip
+          Write-Host "Guide exit $result, final cursor limits $after"
+          if ($result -ne 0 -or $before -ne $after) { throw 'Shutdown or cursor release failed' }
+          if (Get-Process -Name 'Godot_v*' -ErrorAction SilentlyContinue) { throw 'Godot is still running' }
+          $lines = Get-Content $log
+          if ($lines -cnotcontains 'GUIDE COMPLETE' -or ($lines -match '^((SCRIPT|SHADER) )?ERROR:')) { throw 'Scene assertions or engine checks failed' }
+
+      - name: Verify named in-game views, including evidence up to a failure
+        if: always()
+        run: |
+          Add-Type -AssemblyName System.Drawing
+          $out = New-Item -ItemType Directory "$env:RUNNER_TEMP\views"
+          $names = 'mini-pickup airport-to-thamel airport-to-boudha mini-thamel thamel mini-across-city mini-south-lane mini-kora boudha boudha-to-durbar mini-asan old-city-narrow mini-to-durbar mini-indra old-city-540'.Split(' ')
+          $names += 1..12 | ForEach-Object { "accent-{0:D2}" -f $_ }
+          if (Test-Path "$env:RUNNER_TEMP\guide\shechen.png") { $names += 'shechen' }
+          $bad = @()
+          foreach ($name in $names) {
+            $file = "$env:RUNNER_TEMP\guide\$name.png"
+            if (!(Test-Path -LiteralPath $file)) { $bad += $name; continue }
+            $frame = [System.Drawing.Bitmap]::new($file)
+            try {
+              $colors = [Collections.Generic.HashSet[int]]::new()
+              for ($y = 0; $y -lt $frame.Height; $y += 19) {
+                for ($x = 0; $x -lt $frame.Width; $x += 19) {
+                  [void]$colors.Add($frame.GetPixel($x,$y).ToArgb())
+                }
+              }
+              $size = "$($frame.Width)x$($frame.Height)"
+              Write-Host "$name $size sampled colors $($colors.Count)"
+              $expected = switch ($name) {
+                { $_ -in 'mini-asan','old-city-narrow','mini-to-durbar' } { '1100x720'; break }
+                { $_ -in 'mini-indra','old-city-540' } { '960x540'; break }
+                default { '1280x720' }
+              }
+              if ($colors.Count -lt 12 -or $size -ne $expected) { $bad += $name }
+            } finally { $frame.Dispose() }
+            Copy-Item $file $out.FullName
+          }
+          if ($bad.Count) { throw "Missing or incomplete views $bad" }
+          "Guide $env:CANDIDATE with $($names.Count) full-size views under $env:GITHUB_SHA." >> $env:GITHUB_STEP_SUMMARY
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: guide-${{ env.CANDIDATE }}
+          path: ${{ runner.temp }}/views/*.png
+          retention-days: 1
+          if-no-files-found: warn
