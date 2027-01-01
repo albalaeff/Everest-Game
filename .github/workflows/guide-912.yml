@@ -1,4 +1,4 @@
-name: Kathmandu illustrated guide with Shechen
+name: Kathmandu illustrated guide review
 on:
   push:
     branches: ["qa/912-city-guide"]
@@ -10,7 +10,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: qa-912-shechen
+  group: qa-912-city-guide
   cancel-in-progress: false
 
 jobs:
@@ -26,7 +26,6 @@ jobs:
       DOTNET_CLI_TELEMETRY_OPTOUT: "1"
       DOTNET_NOLOGO: "1"
       CANDIDATE: 'c3ef96dccba425770c40dccf5f87797c9994778e'
-      SHECHEN: '7a9653be6b3f87ace9c4345ed3f9cbae82d39c99'
 
     steps:
       - uses: actions/checkout@v7
@@ -42,31 +41,12 @@ jobs:
           sparse-checkout: |
             .github/kathmandu
 
-      - uses: actions/checkout@v7
-        with:
-          ref: ${{ env.SHECHEN }}
-          persist-credentials: false
-          path: shechen-lane
-          sparse-checkout-cone-mode: false
-          sparse-checkout: |
-            /godot/src/Kathmandu/City.cs
-            /godot/src/Kathmandu/Streets.cs
-
       - name: Verify the pinned revision and insert just the isolated guide probe
         working-directory: .
         run: |
           if ((git rev-parse HEAD) -ne $env:CANDIDATE) { throw 'Wrong task checkout' }
           if ((git -C guide-harness rev-parse HEAD) -ne $env:GITHUB_SHA) { throw 'Wrong probe' }
           Write-Host "GUIDE PIN $env:CANDIDATE HARNESS $env:GITHUB_SHA"
-          if ((git -C shechen-lane rev-parse HEAD) -ne $env:SHECHEN) { throw 'Wrong Shechen source' }
-          Write-Host "GUIDE COMBINATION HUD $env:CANDIDATE SHECHEN $env:SHECHEN"
-          foreach ($name in 'Streets.cs','City.cs') {
-            $path = "godot/src/Kathmandu/$name"
-            $source = git -C shechen-lane rev-parse "HEAD:$path"
-            Copy-Item -Force "shechen-lane/$path" $path
-            if ((git hash-object -- $path) -ne $source) { throw "Incorrect $path" }
-            Write-Host "GUIDE SOURCE $source $path"
-          }
           Copy-Item guide-harness/.github/kathmandu/Guide912.cs godot/src/Kathmandu/City.Guide912Check.cs
           $file = 'godot/src/Kathmandu/City.Check.cs'
           $check = Get-Content -Raw $file
@@ -115,7 +95,7 @@ jobs:
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           dotnet build Everest.csproj -c Debug --nologo -warnaserror
 
-      - name: Render the Shechen approach and confirm the route
+      - name: Render the map, preview the route, select and cancel
         timeout-minutes: 20
         run: |
           Add-Type -AssemblyName System.Windows.Forms
@@ -140,7 +120,9 @@ jobs:
         run: |
           Add-Type -AssemblyName System.Drawing
           $out = New-Item -ItemType Directory "$env:RUNNER_TEMP\views"
-          $names = 'boudha-to-shechen thamel-to-shechen thamel-to-shechen-hover final-lane mini-final-lane'.Split(' ')
+          $names = 'mini-pickup airport-open airport-to-thamel airport-to-boudha mini-thamel thamel mini-across-city mini-south-lane mini-kora boudha boudha-to-durbar mini-asan old-city-narrow mini-to-durbar mini-indra old-city-540 nearby-540'.Split(' ')
+          $names += 1..12 | ForEach-Object { "accent-{0:D2}" -f $_ }
+          if (Test-Path "$env:RUNNER_TEMP\guide\shechen.png") { $names += 'shechen' }
           $bad = @()
           foreach ($name in $names) {
             $file = "$env:RUNNER_TEMP\guide\$name.png"
@@ -155,13 +137,17 @@ jobs:
               }
               $size = "$($frame.Width)x$($frame.Height)"
               Write-Host "$name $size sampled colors $($colors.Count)"
-              $expected = '1280x720'
+              $expected = switch ($name) {
+                { $_ -in 'mini-asan','old-city-narrow','mini-to-durbar' } { '1100x720'; break }
+                { $_ -in 'mini-indra','old-city-540','nearby-540' } { '960x540'; break }
+                default { '1280x720' }
+              }
               if ($colors.Count -lt 12 -or $size -ne $expected) { $bad += $name }
             } finally { $frame.Dispose() }
             Copy-Item $file $out.FullName
           }
           if ($bad.Count) { throw "Missing or incomplete views $bad" }
-          "Guide $env:CANDIDATE and Shechen geometry $env:SHECHEN with $($names.Count) full-size views under $env:GITHUB_SHA." >> $env:GITHUB_STEP_SUMMARY
+          "Guide $env:CANDIDATE with $($names.Count) full-size views under $env:GITHUB_SHA." >> $env:GITHUB_STEP_SUMMARY
 
       - uses: actions/upload-artifact@v7
         if: always()
