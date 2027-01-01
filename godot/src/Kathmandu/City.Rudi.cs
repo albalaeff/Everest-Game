@@ -85,10 +85,14 @@ public partial class City
         _rudiSlope = Basis.Identity;
         bool car = RideRudi(dt);
         bool greeting = !car && GreetRudi(dt);
-        bool free = !car && !greeting && !Loading && _pets == null && !AtDoor;
+        // Stay under the veranda, out of the central doorway. The same
+        // companion pathfinder brings him back to heel on the way out.
+        bool visiting = Shechen.Site.Inside(Player) > 0;
+        bool free = !car && !greeting && !Loading && _pets == null && !AtDoor && !visiting;
         bool waiting = free && _feet.Velocity.LengthSquared() < .08f;
         if (!waiting || _rudiTracks.Count == 0 || Player.DistanceSquaredTo(_rudiAt) > 4) _rudiSpin = 0;
-        if (!car && !greeting && _rudiSpin == 0) FollowRudi(dt);
+        if (!car && !greeting && _rudiSpin == 0)
+            FollowRudi(dt, visiting ? Shechen.Site.Point(-2.46f,2.62f) : null);
         _rudi.Root.Visible = _rudiAboard || _rudiTracks.Count != 0;
         if (!_rudi.Root.Visible) return;
 

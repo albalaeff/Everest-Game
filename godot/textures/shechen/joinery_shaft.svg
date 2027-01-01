@@ -1,0 +1,76 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1024" height="2048" viewBox="0 0 512 1024">
+<defs>
+<linearGradient id="leaf" x1="0" y1="0" x2=".16" y2="1">
+  <stop stop-color="#ffdf72"/><stop offset=".28" stop-color="#ffce4d"/><stop offset=".45" stop-color="#de8d28"/><stop offset=".73" stop-color="#ffda68"/><stop offset="1" stop-color="#b4541e"/>
+</linearGradient>
+<linearGradient id="night" x2="0" y2="1">
+  <stop stop-color="#102347"/><stop offset=".4" stop-color="#203f6c"/><stop offset=".7" stop-color="#185675"/><stop offset="1" stop-color="#152348"/>
+</linearGradient>
+<linearGradient id="red" x2="0" y2="1">
+  <stop stop-color="#541732"/><stop offset=".22" stop-color="#8a1c36"/><stop offset=".68" stop-color="#b0273a"/><stop offset="1" stop-color="#8b1934"/>
+</linearGradient>
+<linearGradient id="green" x2="0" y2="1">
+  <stop stop-color="#acc885"/><stop offset=".35" stop-color="#2e9085"/><stop offset="1" stop-color="#174754"/>
+</linearGradient>
+<radialGradient id="coral" cx=".35" cy=".3" r=".76">
+  <stop stop-color="#ffe6a7"/><stop offset=".28" stop-color="#fc9353"/><stop offset=".72" stop-color="#d9362b"/><stop offset="1" stop-color="#8b1829"/>
+</radialGradient>
+<radialGradient id="turquoise" cx=".36" cy=".31" r=".73">
+  <stop stop-color="#e0e5bf"/><stop offset=".34" stop-color="#60b7ae"/><stop offset=".76" stop-color="#196979"/><stop offset="1" stop-color="#163756"/>
+</radialGradient>
+<g id="scroll">
+  <path fill="url(#leaf)" stroke="#64241c" stroke-width="2" d="M-4 48C-4 26-16 15-27 11C-43 5-56-10-52-29C-47-55-23-66-2-55C15-46 20-24 5-11C-8 0-28-6-27-20C-27-32-12-37-9-24C-16-26-18-17-11-16C2-14 5-34-9-41C-27-51-44-36-38-17C-32 0-8-5 6 11C9-3 25-16 39-10C55-3 46 16 35 12C49 36 22 48 13 31Q7 37 7 48Z"/>
+  <path stroke="#ffe895" stroke-width="3" fill="none" d="M-6 28C-9 11-45 12-47-19C-50-45-25-58-7-48C20-33 3-3-12-10M8 17C22-3 40-9 41 4M6 21Q23 13 27 21Q30 30 23 29"/>
+  <path fill="#98391d" d="M5 11C-5-9-36 1-36-27C-30-13-25 5-4-6Z"/>
+</g>
+<g id="peony">
+  <path fill="#b94538" stroke="#712636" stroke-width="1.2" d="M0 0Q-21-11-20-32C-20-45-8-42-5-49Q0-57 5-49C8-42 20-45 20-32Q21-11 0 0Z"/>
+  <path fill="#e97858" stroke="#fbb996" stroke-width="1.6" d="M0-5Q-23-30-9-37Q-3-38 0-44Q3-38 9-37Q23-30 0-5Z"/>
+  <path fill="#8f2935" d="M0-12Q-11-24-4-31Q0-28 4-31Q11-24 0-12Z"/>
+</g>
+<g id="blossom">
+  <use xlink:href="#peony" transform="rotate(0)"/><use xlink:href="#peony" transform="rotate(45)"/><use xlink:href="#peony" transform="rotate(90)"/><use xlink:href="#peony" transform="rotate(135)"/><use xlink:href="#peony" transform="rotate(180)"/><use xlink:href="#peony" transform="rotate(225)"/><use xlink:href="#peony" transform="rotate(270)"/><use xlink:href="#peony" transform="rotate(315)"/>
+  <use xlink:href="#peony" transform="rotate(22.5) scale(.57)"/><use xlink:href="#peony" transform="rotate(82.5) scale(.57)"/><use xlink:href="#peony" transform="rotate(142.5) scale(.57)"/><use xlink:href="#peony" transform="rotate(202.5) scale(.57)"/><use xlink:href="#peony" transform="rotate(262.5) scale(.57)"/><use xlink:href="#peony" transform="rotate(322.5) scale(.57)"/>
+  <circle r="14" stroke="#762928" stroke-width="2" fill="url(#leaf)"/><circle r="8" fill="url(#turquoise)" stroke="#ffe991" stroke-width="1.5"/>
+</g>
+<g id="arc">
+ <path fill="#aa4631" stroke="#eeaa69" stroke-width="3" d="M-32-4V-16Q0-76 32-16V-4Z"/>
+ <path fill="#21344b" stroke="#58ac90" stroke-width="4" d="M-22-4Q0-50 22-4Z"/>
+ <path fill="url(#green)" stroke="#ffcf68" stroke-width="4" d="M-32 65V40Q-32 8 0 5Q32 8 32 40V65Z"/>
+ <path fill="#2c4354" stroke="#c4dfbb" stroke-width="2" d="M-19 65Q-24 17 0 28Q24 17 19 65Z"/>
+ <circle cy="52" r="11" fill="url(#coral)"/>
+</g>
+<g id="swan">
+ <path fill="url(#night)" stroke="#552636" stroke-width="4" d="M0 144H256L232 232Q188 304 165 473Q138 717 0 1022Z"/>
+ <path fill="url(#leaf)" stroke="#6c2f25" stroke-width="7" d="M0 179C52 128 173 136 212 232Q237 278 173 399Q157 548 99 725L0 1018V925Q27 903 34 859Q16 876 0 872V798Q41 778 51 726Q28 739 0 735V598Q34 566 39 529Q17 551 0 541V397C49 422 135 406 148 339C163 257 61 210 61 305C61 341 124 323 97 283C145 295 143 371 77 380C2 391-17 307 0 179Z"/>
+ <path fill="none" stroke="#fff3a2" stroke-width="11" d="M5 207C50 158 169 168 193 251C219 347 165 387 119 414Q56 455 37 481M32 900Q113 702 135 524"/>
+ <path fill="url(#green)" stroke="#fbc667" stroke-width="4" d="M0 379Q58 423 123 350Q64 453 0 453Z"/>
+ <use xlink:href="#scroll" transform="translate(93 458) rotate(38) scale(1.24 1.02)"/>
+ <use xlink:href="#scroll" transform="translate(60 558) rotate(27) scale(-1.07 1.02)"/>
+ <use xlink:href="#scroll" transform="translate(43 655) rotate(32) scale(.97 .91)"/>
+ <use xlink:href="#scroll" transform="translate(37 749) rotate(23) scale(-.77 .75)"/>
+ <use xlink:href="#scroll" transform="translate(21 821) rotate(17) scale(.56 .64)"/>
+ <use xlink:href="#scroll" transform="translate(12 888) rotate(7) scale(-.39 .54)"/>
+ <ellipse cx="97" cy="311" rx="24" ry="27" fill="url(#turquoise)" stroke="#85372c" stroke-width="5"/>
+ <ellipse cx="157" cy="205" rx="18" ry="23" fill="url(#coral)" stroke="#85372c" stroke-width="4"/>
+ <path fill="none" stroke="#fbde8b" stroke-width="6" d="M4 975Q120 717 145 601Q190 319 237 243"/>
+</g>
+</defs>
+<rect width="512" height="1024" fill="url(#red)"/>
+<rect x="0" y="0" width="512" height="147" fill="url(#night)"/>
+<path fill="none" stroke="#edca8f" stroke-width="5" d="M0 7H512M0 58H512M0 142H512"/>
+<use xlink:href="#arc" transform="translate(0 61)"/>
+<use xlink:href="#arc" transform="translate(64 61)"/>
+<use xlink:href="#arc" transform="translate(128 61)"/>
+<use xlink:href="#arc" transform="translate(192 61)"/>
+<use xlink:href="#arc" transform="translate(256 61)"/>
+<use xlink:href="#arc" transform="translate(320 61)"/>
+<use xlink:href="#arc" transform="translate(384 61)"/>
+<use xlink:href="#arc" transform="translate(448 61)"/>
+<use xlink:href="#arc" transform="translate(512 61)"/>
+<use xlink:href="#swan"/>
+<use xlink:href="#swan" transform="translate(512 0) scale(-1 1)"/>
+<use xlink:href="#blossom" transform="translate(256 171) scale(.81)"/>
+<path fill="#1d4e51" stroke="url(#leaf)" stroke-width="8" d="M256 294Q240 232 212 209L256 192L300 209Q272 232 256 294Z"/>
+<ellipse cx="256" cy="227" rx="14" ry="22" fill="url(#coral)" stroke="#f6e3a4" stroke-width="4"/>
+</svg>

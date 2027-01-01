@@ -209,6 +209,15 @@ public partial class City
             Verify(Civic.ClearOfStreets(), "civic plot and approach setbacks");
             Verify(Valley.SacredClearOfStreets(), "sacred plot setbacks and kora clearance");
             Verify(_valley.CheckBuildings(), "district coverage and 100 built frontages");
+            if (OS.GetEnvironment("EVEREST_KTM_SHECHEN") == "1")
+            {
+                await Frames(1);
+                Verify(PrepareStairWalk(), "Shechen visitor");
+                await CheckShechen();
+                GD.Print("KTM ARCH SHECHEN COMPLETE");
+                GetTree().Quit();
+                return;
+            }
             if (OS.GetEnvironment("EVEREST_KTM_GURU") == "1")
             {
                 Verify(CheckDharma(GetNode<Node3D>("Boudhanath")), "original Dharma placement over the Guru entrance");

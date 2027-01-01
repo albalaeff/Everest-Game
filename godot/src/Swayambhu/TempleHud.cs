@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using Everest.Core.Swayambhu;
 using Everest.Core.Swayambhu.Monkeys;
+using Everest.Interface;
 using Godot;
 using static Everest.Swayambhu.Temple;
 
@@ -25,7 +26,7 @@ public partial class TempleHud : Node2D
 
     public override void _Input(InputEvent input)
     {
-        if (Game is null) return;
+        if (Game is null || HudVisibility.Handle(this, input)) return;
         Game.Handle(input);
         if (Game.Panel == Page.Play || input is not InputEventMouse mouse || _scale <= 0) return;
         var p = mouse.Position / _scale;
@@ -64,6 +65,7 @@ public partial class TempleHud : Node2D
             case Page.Pause: Rect(0, 0, _width, high, new(0, 0, 0, .35f)); Pause(high); return;
             case Page.Troop: Rect(0, 0, _width, high, new(0, 0, 0, .35f)); Troop(high); return;
         }
+        if (!HudVisibility.Shown) return;
         if (Game.Aiming > .4f) Finder(high);
         else
         {
@@ -237,6 +239,7 @@ public partial class TempleHud : Node2D
     private void Pause(float high)
     {
         Sheet("Swayambhu", "The temple is open day and night. Nobody hurries here.", high, Pauses.Length);
+        Text("F4   Show or hide the HUD during play", _rowX, _rowY + Pauses.Length * _rowHigh + 22, 14, Ice);
         for (int i = 0; i < Pauses.Length; i++) Row(i, Pauses[i], i == 2 ? Hours[Game.Wait].Name : "", _rowWide);
     }
 

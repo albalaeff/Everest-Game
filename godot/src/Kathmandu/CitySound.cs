@@ -79,7 +79,7 @@ internal sealed class CitySound
         CityDay day, StreetLife life)
     {
         life.ListenFrom(inside, cabin);
-        _traffic.VolumeDb = inside ? -28 : cabin ? -23 : -15;
+        _traffic.VolumeDb = inside ? -28 : cabin ? -23 : -15 - 13 * Shechen.Site.Inside(player);
         _ambience.Update(dt, inside, cabin, day, player, car);
         _vehicle.Update(dt, car, cabin, day.Rain);
     }

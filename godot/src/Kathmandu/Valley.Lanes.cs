@@ -8,7 +8,7 @@ namespace Everest.Kathmandu;
 internal sealed partial class Valley
 {
     // Half the city's width and depth, and the metres to a texel. The shader has the same numbers.
-    private const int LaneHalfWidth = 768, LaneHalfDepth = 576, LaneTexel = 2;
+    private const int LaneHalfWidth = 768, LaneHalfDepth = 736, LaneTexel = 2;
 
     /// <summary>The city paves whatever is left between its houses: brick on edge in the old towns, stone flags round
     /// the bazaars, cement slabs in the newer quarters. Villa gardens and the fields at the edge stay soft.</summary>
@@ -48,6 +48,14 @@ internal sealed partial class Valley
                     if (x * x + z * z > radius * radius) continue;
                     int i = ((int)((middle.Z + z + LaneHalfDepth) / LaneTexel) * width + (int)((middle.X + x + LaneHalfWidth) / LaneTexel)) * 2;
                     (paint[i], paint[i + 1]) = (255, (byte)(255 * kind));
+                }
+        // A continuous flagstone lane even where the houses give way to the garden wall.
+        for (int z = -652; z <= -492; z += LaneTexel)
+            for (int x = 448; x <= 628; x += LaneTexel)
+                if (Shechen.Site.OnWay(P(x + 1, z + 1), z > -602 ? 6.5f : 2.3f))
+                {
+                    int i = ((z + LaneHalfDepth) / LaneTexel * width + (x + LaneHalfWidth) / LaneTexel) * 2;
+                    (paint[i], paint[i + 1]) = (255, 128);
                 }
         return ImageTexture.CreateFromImage(Image.CreateFromData(width, depth, false, Image.Format.Rg8, paint));
     }

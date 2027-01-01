@@ -76,6 +76,7 @@ internal sealed partial class ValleyTerrain
 
     internal bool Clear(float x, float z, float radius)
     {
+        if (z < -560 + radius && z > -740 - radius && x > 435 - radius && x < 605 + radius) return false;
         if (Abs(x) > 875 || Abs(z) > 692) return true;
         if (x > 592 - radius && x < 699 + radius && Abs(z - 150) < 60 + radius) return false;
         if (x > 690 && x < 850 && Abs(z - 150) < 18 + radius && radius > 1) return false;
