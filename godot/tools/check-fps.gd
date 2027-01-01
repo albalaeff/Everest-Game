@@ -77,6 +77,7 @@ func run():
         check(not paused and label.is_visible_in_tree(), "counter on climb")
         root.disable_3d = false
         await capture("climb")
+        await toggle_hud("climb", label)
         # Enable during the one frame that Pause is copying into the frozen background.
         await key_press(KEY_F3)
         check(not label.is_visible_in_tree(), "counter hidden before pause")
@@ -110,6 +111,7 @@ func run():
             check(root.get_node("FrameRate") == counter and label.is_visible_in_tree(), "same counter in " + place)
             root.disable_3d = false
             await capture(place)
+            await toggle_hud(place, label)
             await key_press(KEY_F3)
             check(not label.is_visible_in_tree() and counter.get_node("Refresh").is_stopped(), "off in " + place)
             if place == "kathmandu":
@@ -131,6 +133,40 @@ func run():
     unload_current_scene()
     await settle(0.3)
     quit(0 if failures == 0 else 1)
+
+func toggle_hud(place: String, label: Label):
+    await key_press(KEY_F4)
+    check(not paused and not label.is_visible_in_tree() and saved(), place + " F4 hides FPS without changing the preference")
+    await capture(place + "-hidden", false)
+    root.disable_3d = true
+    for modifier in ["echo", "shift_pressed", "ctrl_pressed", "meta_pressed", "alt_pressed"]:
+        var event := InputEventKey.new()
+        event.keycode = KEY_F4
+        event.physical_keycode = KEY_F4
+        event.pressed = true
+        event.set(modifier, true)
+        root.push_input(event, true)
+        check(not label.is_visible_in_tree(), place + " ignores F4 with " + modifier)
+    if place == "climb":
+        var hud := current_scene.get_node("Hud/Climb")
+        check(not hud.find_children("*", "Label", true, false).any(func(l): return l.is_visible_in_tree()), "climb readouts hidden")
+        await key_press(KEY_TAB)
+        await settle(0.45)
+        check(hud.Open != null and hud.Open.is_visible_in_tree(), "self-check still opens")
+        await key_press(KEY_TAB)
+        await settle(0.45)
+        check(hud.Open == null, "self-check closes")
+    await key_press(KEY_ESCAPE)
+    await settle(0.6)
+    check(paused, place + " can pause while hidden")
+    await capture(place + "-menu", false)
+    await key_press(KEY_ESCAPE)
+    await settle(0.6)
+    check(not paused and not label.is_visible_in_tree(), place + " resumes with HUD hidden")
+    await key_press(KEY_F4)
+    check(not paused and label.is_visible_in_tree() and saved(), place + " F4 restores HUD and FPS")
+    root.disable_3d = false
+    await capture(place + "-restored")
 
 func saved() -> bool:
     var config := ConfigFile.new()
