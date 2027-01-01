@@ -1,4 +1,4 @@
-name: Shechen contact diagnostic
+name: Shechen visitor diagnostic
 
 on:
   push:
@@ -11,7 +11,7 @@ jobs:
   contact:
     if: github.event.repository.private == false
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 32
     defaults:
       run:
         working-directory: godot
@@ -22,7 +22,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: 'a1f0fd8ffb2617bef7f3d38c3a88be8b9f727a03'
+          ref: 'f7f4587f84bbdb0618aec59933a85774a274aa40'
           persist-credentials: false
       - uses: actions/setup-dotnet@v6
         with:
@@ -39,36 +39,51 @@ jobs:
           unzip -q "$editor"
           ln -s "$PWD"/Godot_v*_mono_linux_x86_64/Godot_v*_mono_linux.x86_64 godot
           echo "$PWD" >> "$GITHUB_PATH"
-      - name: Import the pinned revision and omit image readback in the headless diagnostic only
+      - name: Inspect the crowd route on the integrated tree
         run: |
           set -euo pipefail
           git rev-parse HEAD
           godot --headless --path . --import > "$RUNNER_TEMP/import.log"
           python3 - <<'PY'
           from pathlib import Path
-          p=Path('src/Kathmandu/City.ShechenCheck.cs')
+          p=Path('src/Kathmandu/StreetLife.Routines.cs')
           s=p.read_text()
-          a=s.index('            view.Disable3D = false;',s.index('async Task Photo('))
-          b=s.index('            _pitch = -.07f;',a)
-          s=s[:a]+'''            await Rest(24);
-                      Lens();
-                      GD.Print($"CONTACT {name} player={Player} eye={_camera.GlobalPosition} cover={StreetWeather.CoverAt(_camera.GlobalPosition)}");
-          '''+s[b:]
-          s=s.replace('                    await Draw();','                    await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);')
-          s=s.replace('        async Task Draw() => await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);','')
-          a=s.index('                    if (frames % 3 == 0)')
-          b=s.index('                    last = Time.GetTicksUsec();',a)
-          s=s[:a]+s[b:]
-          p.write_text(s)
+          anchor='                Turn(p, dt);'
+          assert s.count(anchor)==1
+          p.write_text(s.replace(anchor,'''                if (p.Person.Id == 434 && _tick % 60 == 0)
+                              GD.Print($"DIAG t={_tick} here={p.Here} body={p.Body.Position} player={viewer} at={p.A} to={p.B} target={p.Target} stuck={p.Stuck}");
+          '''+anchor))
+          p=Path('src/Kathmandu/City.CrowdCheck.cs')
+          s=p.read_text()
+          anchor='if (space.IntersectShape(query, 1)'
+          assert s.count(anchor)==1
+          p.write_text(s.replace(anchor,'''if (_ticks < 16 && space.IntersectShape(query, 1) is { Count: > 0 } obstacle &&
+                          obstacle[0]["collider"].AsGodotObject() is CollisionObject3D obj &&
+                          obj.ShapeOwnerGetOwner(obj.ShapeFindOwner(obstacle[0]["shape"].AsInt32())) is CollisionShape3D hit)
+                          GD.Print($"DIAG {p.What} touching {hit.GetPath()} {hit.GlobalPosition} {hit.Shape.GetClass()} {hit.Shape.Get("size")}");
+                      '''+anchor))
           PY
-          git diff -- src/Kathmandu/City.ShechenCheck.cs
-          dotnet build Everest.csproj -c Debug --nologo -warnaserror
-      - name: Test physics and lens clearance only
-        timeout-minutes: 9
-        run: |
-          set -euo pipefail
-          export EVEREST_KTM_CHECK="$(mktemp -d)" EVEREST_KTM_SHECHEN=1 XDG_DATA_HOME="$(mktemp -d)"
-          godot --headless --path . --fixed-fps 10 res://scenes/kathmandu.tscn -- --quality=medium 2>&1 | tee "$RUNNER_TEMP/contact.log"
-          grep -F 'Shechen complete third lensHits=0' "$RUNNER_TEMP/contact.log"
-          grep -F 'Shechen complete first lensHits=0' "$RUNNER_TEMP/contact.log"
-          if grep -E '^((SCRIPT|SHADER) )?ERROR:' "$RUNNER_TEMP/contact.log"; then exit 1; fi
+          for mode in shared separate; do
+            if [ "$mode" = separate ]; then
+              python3 - <<'PY'
+          from pathlib import Path
+          p=Path('src/Kathmandu/StreetLife.People.cs')
+          s=p.read_text()
+          a=s.index('        p.Wall = Houses(p);')
+          b=s.index('    // ---- for a check',a)
+          r='        var choices = p.Place == "Shechen Monastery" ? new Random(307 + p.Person.Id) : _whim;\n'
+          p.write_text(s[:a]+r+s[a:b].replace('_whim.', 'choices.')+s[b:])
+          PY
+            fi
+            echo "Comparing $mode"
+            dotnet build Everest.csproj -c Debug --nologo -warnaserror
+            log="$RUNNER_TEMP/crowd-$mode.log"
+            result=0
+            XDG_DATA_HOME="$(mktemp -d)" EVEREST_KTM_HOUR=10 EVEREST_KTM_CROWD=20,cases,talk,road,stupa timeout 410s godot --headless --fixed-fps 60 --path . res://scenes/kathmandu.tscn > "$log" 2>&1 || result=$?
+            grep -E '^(DIAG|KTM CROWD (road|PASS|FAILED)|.*FAIL |(SCRIPT |SHADER )?ERROR:)' "$log" || true
+            echo "mode=$mode exit=$result"
+            if [ "$mode" = separate ]; then
+              test "$result" = 0
+              grep -Fxq 'KTM CROWD PASS' "$log"
+            fi
+          done
