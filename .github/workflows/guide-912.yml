@@ -10,7 +10,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: qa-912-shechen
+  group: qa-912-city-centres
   cancel-in-progress: false
 
 jobs:
@@ -115,7 +115,7 @@ jobs:
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           dotnet build Everest.csproj -c Debug --nologo -warnaserror
 
-      - name: Render the Shechen approach and confirm the route
+      - name: Render the map, preview the route, select and cancel
         timeout-minutes: 20
         run: |
           Add-Type -AssemblyName System.Windows.Forms
@@ -140,7 +140,11 @@ jobs:
         run: |
           Add-Type -AssemblyName System.Drawing
           $out = New-Item -ItemType Directory "$env:RUNNER_TEMP\views"
-          $names = 'boudha-to-shechen thamel-to-shechen thamel-to-shechen-hover final-lane mini-final-lane'.Split(' ')
+          $names = 'mini-pickup airport-open airport-to-thamel airport-to-boudha mini-thamel thamel thamel-to-shechen mini-across-city mini-south-lane mini-kora boudha boudha-to-durbar boudha-to-shechen mini-final-lane final-lane mini-hall mini-palace durbar mini-asan old-city-narrow mini-to-durbar mini-indra old-city-540 nearby-540'.Split(' ')
+          foreach ($w in 1100,1280,1500,960) {
+            $names += @("asan-indra-$w","asan-durbar-$w","asan-shechen-$w")
+          }
+          $names += 1..12 | ForEach-Object { "accent-{0:D2}" -f $_ }
           $bad = @()
           foreach ($name in $names) {
             $file = "$env:RUNNER_TEMP\guide\$name.png"
@@ -155,7 +159,12 @@ jobs:
               }
               $size = "$($frame.Width)x$($frame.Height)"
               Write-Host "$name $size sampled colors $($colors.Count)"
-              $expected = '1280x720'
+              $expected = switch ($name) {
+                { $_ -like '*-1500' } { '1500x680'; break }
+                { $_ -like '*-1100' -or $_ -in 'old-city-narrow','mini-to-durbar' } { '1100x720'; break }
+                { $_ -like '*-960' -or $_ -in 'mini-indra','old-city-540','nearby-540' } { '960x540'; break }
+                default { '1280x720' }
+              }
               if ($colors.Count -lt 12 -or $size -ne $expected) { $bad += $name }
             } finally { $frame.Dispose() }
             Copy-Item $file $out.FullName
