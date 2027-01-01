@@ -58,6 +58,16 @@ public partial class City
             await Shot("reverse",Valley.Dispatch - P(0,2.15f),Mathf.Pi,.12f);
             foreach (int side in new[] {-1,1})
                 await Shot(side == 1 ? "ne" : "en",_valley.Boudhanath.Centre+P(side*2.428f,-49.1f),Mathf.Pi,-.18f);
+            foreach (int side in new[] {-1,1})
+                await Shot(side == 1 ? "near-ne" : "near-en",_valley.Boudhanath.Centre+P(side*2.428f,-48.83f),Mathf.Pi,-.22f);
+            foreach (string language in new[] { "ne", "en" })
+            {
+                var terminal = GetNode<MeshInstance3D>("Terminal_" + language);
+                var bounds = terminal.Transform * terminal.GetAabb();
+                GD.Print($"FASCIA {language} {bounds} basis {terminal.Basis.Z}");
+                if (bounds.Size.Z <= 9 || bounds.Size.Y <= .58f || Math.Abs(bounds.End.X-656.70f) >= .002f)
+                    throw new InvalidOperationException("Terminal lettering bounds");
+            }
             var shop = Shops[0];
             var basis = new Basis(Vector3.Up, shop.Yaw);
             await Shot("fitting",shop.Door + basis * new Vector3(.99f,0,-3.37f),shop.Yaw-west,.04f);

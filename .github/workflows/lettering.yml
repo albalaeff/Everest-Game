@@ -18,7 +18,7 @@ jobs:
           persist-credentials: false
       - uses: actions/checkout@v7
         with:
-          ref: e38d3447deeafcd65dce3682a65db32da7a68a3d
+          ref: d92a5e1fdf29029b09cad25bcf118cdbe02b2bf7
           path: scene
           persist-credentials: false
       - name: Connect the camera tour to the selected revision
@@ -64,7 +64,7 @@ jobs:
           $log = Join-Path $env:RUNNER_TEMP views.log
           & $env:GODOT --path . --display-driver windows --rendering-method mobile --rendering-driver d3d12 --audio-driver Dummy --resolution 1440x810 --fixed-fps 10 res://scenes/kathmandu.tscn -- --quality=medium --windowed 2>&1 | Tee-Object -FilePath $log
           $lines = Get-Content $log
-          if ($LASTEXITCODE -or $lines -cnotcontains 'SIGN CHECK COMPLETE' -or ($lines -match '^SIGN VIEW ').Count -ne 14 -or ($lines -match '^((SCRIPT|SHADER) )?ERROR:')) { throw 'Incomplete visit' }
+          if ($LASTEXITCODE -or $lines -cnotcontains 'SIGN CHECK COMPLETE' -or ($lines -match '^SIGN VIEW ').Count -ne 16 -or ($lines -match '^((SCRIPT|SHADER) )?ERROR:')) { throw 'Incomplete visit' }
       - uses: actions/upload-artifact@v7
         if: always()
         with:
