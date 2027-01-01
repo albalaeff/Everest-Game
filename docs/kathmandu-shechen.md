@@ -1,6 +1,8 @@
 # Walking to Shechen from Boudha
 
-Press **M**, choose **19   Shechen Monastery** and press **Enter**. The pin marks the turn just inside the street gate. From the stupa, leave the kora through the north opening. Follow the turns west through the houses past the red Shechen signs. Take the narrow final lane to the metal gate and turn right inside the garden. Climb the pot-lined stair, pass between the paired reliefs, then cross the court to the red hall. The entire visit takes place in the Kathmandu scene. Return through the same passage. The monks' residence, side buildings and upper storeys are closed.
+Press **M** and look just northwest of Boudha Stupa. Click **Shechen Monastery** or select it with the arrow keys and press **Enter**. The illustration sits over the main hall. The orange route leads to the turn just inside the garden gate. Once you enter, the guide shows **Arrived** and **Nearby** measures the remaining straight-line distance to the hall.
+
+From the stupa, leave the kora through the north opening. Follow the turns west through the houses past the red Shechen signs. Take the narrow final lane to the metal gate and turn right inside the garden. Climb the pot-lined stair, pass between the paired reliefs, then cross the court to the red hall. The entire visit takes place in the Kathmandu scene. Return through the same passage. The monks' residence, side buildings and upper storeys are closed.
 
 ## Which monastery
 

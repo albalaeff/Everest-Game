@@ -386,7 +386,11 @@ public partial class City
             MapKey(Key.M);
             MapKey(Key.Up);
             var screen = GetViewport().GetVisibleRect().Size;
-            using (var restored = new InputEventMouseMotion { Position = new Vector2(160, 270) * Math.Min(screen.X / 1100, screen.Y / 720) })
+            // Restore over another clickable picture after keyboard selection.
+            var mapScale = Math.Min(screen.X / 1100, screen.Y / 720);
+            var indra = new CityGuide(screen.X / mapScale).Picture(7).GetCenter();
+            var pointer = indra * mapScale + Vector2.Down * ((screen.Y - 720 * mapScale) / 2);
+            using (var restored = new InputEventMouseMotion { Position = pointer })
                 _hud._Input(restored);
             Verify(Panel == Page.Map && Streets.Places[Selection].Point == gateTurn, "select Shechen on the map");
             using (var map = await View())

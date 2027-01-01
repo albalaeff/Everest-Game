@@ -103,7 +103,7 @@ public partial class CityHud
         QueueRedraw();
     }
 
-    public override void _Process(double delta)
+    private void StepPassport(double delta)
     {
         if (Game.Panel == Page.Passport) Game.ParkForPassport((float)delta);
         if (_passport is not { } scene) return;
