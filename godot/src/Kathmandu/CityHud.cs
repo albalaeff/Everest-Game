@@ -14,6 +14,7 @@ public partial class CityHud : Node2D
     private readonly Color _dark = new("0e1b23ed"), _orange = new("ffae51"), _ice = new("b5d8e6"), _white = new("f5f4ec");
     private readonly Font _font = GD.Load<Font>("res://fonts/Inter.ttf"), _display = GD.Load<Font>("res://fonts/Jost.ttf");
     private float _scale, _width, _rowY;
+    private Vector2? _mapPointer;
     private float Row => Game.Panel == Page.Map ? 414f / Places.Length : 45;
     public int Count => Game.Panel switch { Page.Pause => Game.CanVisitSquare ? 4 : 3, Page.Journal => Notes.Length, Page.Map => Places.Length, Page.Checkout => Game.Shop!.Stock.Length, _ => 1 };
 
@@ -29,10 +30,23 @@ public partial class CityHud : Node2D
             GetViewport().SetInputAsHandled();
             return;
         }
+        if (Game.Panel != Page.Map) _mapPointer = null;
         Game.Handle(input);
         if (Game.Panel == Page.Play || _scale <= 0) return;
         if (input is InputEventMouse mouse)
         {
+            // Releasing mouse capture can report a restored cursor over a row
+            // a frame after M or an arrow key. Only a move or a click takes over.
+            if (Game.Panel == Page.Map)
+            {
+                if (mouse is InputEventMouseMotion motion)
+                {
+                    var previous = _mapPointer;
+                    _mapPointer = motion.Position;
+                    if (previous == null || previous == motion.Position || motion.Relative == Vector2.Zero) return;
+                }
+                else if (mouse is not InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left }) return;
+            }
             var p = mouse.Position / _scale;
             int row = (int)MathF.Floor((p.Y - _rowY) / Row);
             if (p.X < 55 || p.X > 495 || row < 0 || row >= Count) return;
@@ -52,13 +66,21 @@ public partial class CityHud : Node2D
     }
 
     private static Vector2 Flat(Vector3 v) => new(v.X, v.Z);
+    private static readonly float NorthPin = Places.Min(p => p.Point.Z), SouthPin = Places.Max(p => p.Point.Z);
     private void Chart(bool large)
     {
         var center = large ? new Vector2(525 + (_width - 550) / 2, 364) : new Vector2(135, 564);
         float extent = large ? Math.Min(_width - 560, 935) : 208;
-        float across = Math.Max(Math.Abs(Game.Player.X), Math.Abs(Game.Player.Z + 46));
-        float scale = large ? extent / Math.Max(1520, 2 * across + 48) : Game.Driving ? .64f : 1.55f;
-        var origin = large ? new Vector2(0, -46) : Flat(Game.Player);
+        var origin = large ? new Vector2(0, (NorthPin + SouthPin) / 2) : Flat(Game.Player);
+        float scale = Game.Driving ? .64f : 1.55f;
+        if (large)
+        {
+            // The panel stays 635 units tall even on an ultrawide display.
+            // Leave room for the pin numbers and for a player inside the hall.
+            float depth = Math.Max(SouthPin - origin.Y, Math.Abs(Game.Player.Z - origin.Y));
+            if (!Game.Driving) depth = Math.Max(depth, Math.Abs(Game.Vehicle.Position.Z - origin.Y));
+            scale = Math.Min(extent / Math.Max(1520, 2 * Math.Abs(Game.Player.X) + 48), 292 / depth);
+        }
         Vector2 At(Vector3 p) => center + (Flat(p) - origin) * scale;
         float radius = extent / 2;
         bool In(Vector2 v) => large || (Math.Abs(v.X - center.X) < radius && Math.Abs(v.Y - center.Y) < radius);
@@ -85,9 +107,20 @@ public partial class CityHud : Node2D
         Stroke(At(P(477, -145)), At(P(477, 305)), new("4684a2"), large ? 6 : 9);
         foreach (var road in Roads)
             Stroke(At(road.A), At(road.B), new("687a81"), large ? road.Width * .36f : road.Width * scale);
+        foreach (var walk in Footpaths)
+            Stroke(At(walk.A), At(walk.B), new("8c9d9c"), large ? 1.6f : walk.Width * scale);
         var route = large ? Guide(Game.Player, Places[Game.Selection].Point) : Game.Route;
         if (large || (Game.Collected && !Game.OnWalk))
-            for (int i = 1; i < route.Length; i++) Stroke(At(route[i - 1]), At(route[i]), _orange, large ? 3 : 4);
+        {
+            float accent = large ? 0 : Game.RouteAccent;
+            for (int i = 1; i < route.Length; i++)
+            {
+                var a = At(route[i - 1]);
+                var b = At(route[i]);
+                Stroke(a, b, _orange, large ? 3 : 4 + 2 * accent);
+                if (a.DistanceTo(b) > 11) accent = 0; // Skip projections under the player arrow.
+            }
+        }
         for (int i = 0; i < Places.Length; i++)
         {
             var p = At(Places[i].Point);
@@ -204,7 +237,9 @@ public partial class CityHud : Node2D
             {
                 Chart(true);
                 _rowY = 192;
-                Text("Select a destination to set your route.", 60, 176, 16, _ice);
+                Text(Places[Game.Selection].Point == ShechenGate
+                    ? "Walk from the north side of Boudha to the gate."
+                    : "Select a destination to set your route.", 60, 176, 16, _ice);
                 lines = Places.Select((p, i) => $"{i + 1}     {p.Name}").ToArray();
             }
             else if (Game.Panel == Page.Passport)
