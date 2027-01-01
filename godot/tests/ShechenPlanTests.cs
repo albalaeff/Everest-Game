@@ -8,6 +8,22 @@ namespace Everest.Tests;
 
 public class ShechenPlanTests
 {
+    [Theory]
+    [InlineData(-11, 8)]
+    [InlineData(11, 1)]
+    public void Shechen_directions_stay_on_the_ring_road_at_its_inner_edge(int x, int corner)
+    {
+        // Both starts are on the road but closer to the stupa than the north exit.
+        var start = Streets.Stupa + Streets.P(x, 87);
+        var bend = Streets.BoudhaRing[corner];
+        var north = Streets.Stupa - Streets.P(0, BoudhaPlan.Kora);
+        foreach (var route in new[] { Streets.Guide(start, Streets.ShechenGate), Streets.Guide(Streets.ShechenGate, start) })
+        {
+            Assert.Contains(bend, route);
+            Assert.DoesNotContain(north, route);
+        }
+    }
+
     [Fact]
     public void The_map_leads_to_the_street_gate_by_the_north_lane_in_both_directions()
     {
