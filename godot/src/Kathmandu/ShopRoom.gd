@@ -195,9 +195,15 @@ func _threshold(k: Kit) -> void:
     var ramp := CollisionShape3D.new()
     ramp.shape = wedge
     support.add_child(ramp)
-    var angle := atan2(lip.y-toe.y,toe.z-lip.z)
-    var centre := (lip+toe)*.5 - Vector3.UP.rotated(Vector3.RIGHT,angle)*.04
-    k.box(centre,Vector3(1.94,.08,lip.distance_to(toe)),"8c7f70","metal",Vector3(angle,0,0))
+    # Return the sill to the tile edge so the lower pavement cannot show
+    # through between the metal and the shop floor.
+    _sill_plate(k,Vector3(0,.006,-.07),lip)
+    _sill_plate(k,lip,toe)
+
+func _sill_plate(k: Kit, back: Vector3, front: Vector3) -> void:
+    var angle := atan2(back.y-front.y,front.z-back.z)
+    var centre := (back+front)*.5 - Vector3.UP.rotated(Vector3.RIGHT,angle)*.04
+    k.box(centre,Vector3(1.94,.08,back.distance_to(front)),"8c7f70","metal",Vector3(angle,0,0))
 
 func _block(p: Vector3, size: Vector3) -> void:
     var collision := CollisionShape3D.new()
