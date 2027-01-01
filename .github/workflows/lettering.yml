@@ -18,7 +18,7 @@ jobs:
           persist-credentials: false
       - uses: actions/checkout@v7
         with:
-          ref: 391f1f8e841470f9cc06e50769751479367c4602
+          ref: e38d3447deeafcd65dce3682a65db32da7a68a3d
           path: scene
           persist-credentials: false
       - name: Connect the camera tour to the selected revision
