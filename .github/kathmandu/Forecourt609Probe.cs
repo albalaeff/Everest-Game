@@ -4,11 +4,18 @@ using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 using Godot;
+using Everest.Kathmandu.Asan;
+using Everest.Kathmandu.Crowds;
 
 namespace Everest.Kathmandu;
 
 internal sealed partial class StreetLife
 {
+    // Identify the two people by their actual posts, independent of the behaviour under test.
+    internal (Vector3 At, Figure Shape, float Chat, float Cooldown)[] Drivers609() =>
+        _near.Where(p => p.A == p.B && p.A.X is > 661 and < 665 && Math.Abs(p.A.Z - 150) < 4)
+            .OrderBy(p => p.A.Z).Select(p => (p.Here, p.Shape!, p.Chat, p.Cooldown)).ToArray();
+
     private readonly System.Collections.Generic.List<int> _phases609 = [];
     private ulong _actor609;
     private float _nearest609 = float.PositiveInfinity, _turn609;
@@ -380,6 +387,36 @@ public partial class City
             Need(_life.Id609 == id && _life.Phase609 == 4, "taxi service replayed");
         }
 
+        async Task Offer(int index)
+        {
+            var driver = _life.Drivers609()[index];
+            var toward = driver.At - Player;
+            Need(toward.Length() is > 1 and < 2.4f && driver.Chat == 0 && driver.Cooldown == 0,
+                $"unsolicited offer or out of reach {toward}", ForecourtFailure.Alignment);
+            int cash = Trip.Cash;
+            string before = Trip.Write();
+            Look(Mathf.Atan2(-toward.X, -toward.Z));
+            await Until(() => Prompt.Contains("Say hello", StringComparison.Ordinal), 90, "optional greeting");
+            await View("driver-ready");
+            await Tap(Key.E);
+            var takes = new System.Collections.Generic.HashSet<Clip>();
+            for (int i = 0; i < 38; i++)
+            {
+                await View($"driver-{i:D2}");
+                Ground();
+                takes.Add(driver.Shape.Clip);
+            }
+            Need(Notice.Contains("taxi", StringComparison.OrdinalIgnoreCase) && driver.Shape.Line != null &&
+                takes.Any(Acting.Sales), "missing driver line or gesture", ForecourtFailure.Alignment);
+            GD.Print($"KTM609 OFFER post={index} gap={toward.Length():F2} clips={string.Join(",", takes)} line={Notice}");
+            Look(Mathf.Pi / 2);
+            await Walk(Key.W, p => p.X < driver.At.X - 4.1f, 180);
+            await Until(() => _life.Drivers609()[index].Chat <= 0, 60, "driver released");
+            Need(_life.Drivers609()[index].Cooldown > 0 && driver.Shape.Line == null &&
+                !ConversationBeat.Expressive(driver.Shape.Clip) && Trip.Cash == cash && Trip.Write() == before &&
+                Everest.Core.Kathmandu.Arrival.Load(SaveFolder).Write() == before, "offer persisted or changed trip");
+        }
+
         async Task View(string tag)
         {
             await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
@@ -412,6 +449,10 @@ public partial class City
             Ground();
             id = _life.Id609;
             Need(id != 0, "actual taxi binding absent", ForecourtFailure.Actor);
+            var drivers = _life.Drivers609();
+            Need(drivers.Length == 2 && drivers[0].Shape.Look.Rig != drivers[1].Shape.Look.Rig &&
+                drivers.All(d => Math.Abs(d.At.Z - 150) >= 2.7f && d.Chat == 0),
+                "expected two distinct waiting drivers outside the through path", ForecourtFailure.Actor);
             Mark(ForecourtStage.GroundAndActor);
             if (visit == "fresh")
             {
@@ -460,6 +501,9 @@ public partial class City
                     "clearance missing after rereading the disposable save", ForecourtFailure.Save);
                 Mark(ForecourtStage.Saved);
                 await InterruptGlance();
+                Look(-Mathf.Pi / 2);
+                await Walk(Key.W, p => p.X >= 663.35f);
+                await Offer(0);
                 GD.Print("KTM609 COMPLETE fresh");
                 exit = 0;
                 return;
@@ -509,6 +553,7 @@ public partial class City
             Need(_life.Cycle609 && _life.Id609 == id, "service incomplete", ForecourtFailure.SignedCycle);
             Mark(ForecourtStage.SignedCycle);
             Need(resumed && _life.Interaction609, "glance, release or lamp failure", ForecourtFailure.Alignment);
+            await Offer(1);
             await ReturnAndDrive();
             GD.Print("KTM609 COMPLETE reload");
             exit = 0;
