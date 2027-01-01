@@ -1,0 +1,16 @@
+        foreach (var shop in Stores)
+        {
+            var c = shop.ToGlobal(new Vector3(0,0,-4));
+            var area = new Lot(c.X,c.Z,shop.Call("half_width").AsSingle(),4,shop.Rotation.Y,0);
+            foreach (var site in _sites)
+            {
+                var k = site.Kit;
+                if (k.Centre.DistanceSquaredTo(c) > 400 || (site.Store && k.Centre.DistanceSquaredTo(c)<1)) continue;
+                var plot = k.Ground(0);
+                var clearance = Lots.Gap(area,plot);
+                if (clearance >= -.01f) continue;
+                GD.Print($"INTRUSION {shop.Name} door={shop.Position} w={area.HalfWidth * 2} rot={area.Yaw} gap={clearance:F3} front={k.Origin} origin={shop.ToLocal(k.Origin)} width={k.Width} d={k.Depth} street={k.Street} signs={k.Signs.Length} store={site.Store} display={site.Shopped} garden={k.Garden} yaw={plot.Yaw} style={k.Plan.Style}");
+                foreach (int sign in new[] {-1,1}) GD.Print($"CORNER {sign} front={shop.ToLocal(k.At(sign*k.Width/2,0,0))} back={shop.ToLocal(k.At(sign*k.Width/2,0,-k.Depth))}");
+            }
+        }
+        GD.Print($"CHECKED {Stores.Count} plots");
