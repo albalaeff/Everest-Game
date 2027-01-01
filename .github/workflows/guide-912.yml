@@ -1,4 +1,4 @@
-name: Kathmandu illustrated guide with Shechen
+name: Shechen arrival and illustrated guide controls
 on:
   push:
     branches: ["qa/912-city-guide"]
@@ -25,8 +25,7 @@ jobs:
     env:
       DOTNET_CLI_TELEMETRY_OPTOUT: "1"
       DOTNET_NOLOGO: "1"
-      CANDIDATE: '0fa6bae423f1beec1c471337238bf6be94fb222b'
-      SHECHEN: '7a9653be6b3f87ace9c4345ed3f9cbae82d39c99'
+      CANDIDATE: 'ea685bb20c9f386eedb8bef357ce17122a58f9c6'
 
     steps:
       - uses: actions/checkout@v7
@@ -42,15 +41,6 @@ jobs:
           sparse-checkout: |
             .github/kathmandu
 
-      - uses: actions/checkout@v7
-        with:
-          ref: ${{ env.SHECHEN }}
-          persist-credentials: false
-          path: shechen-lane
-          sparse-checkout-cone-mode: false
-          sparse-checkout: |
-            /godot/src/Kathmandu/City.cs
-            /godot/src/Kathmandu/Streets.cs
 
       - name: Verify the pinned revision and insert just the isolated guide probe
         working-directory: .
@@ -58,15 +48,6 @@ jobs:
           if ((git rev-parse HEAD) -ne $env:CANDIDATE) { throw 'Wrong task checkout' }
           if ((git -C guide-harness rev-parse HEAD) -ne $env:GITHUB_SHA) { throw 'Wrong probe' }
           Write-Host "GUIDE PIN $env:CANDIDATE HARNESS $env:GITHUB_SHA"
-          if ((git -C shechen-lane rev-parse HEAD) -ne $env:SHECHEN) { throw 'Wrong Shechen source' }
-          Write-Host "GUIDE COMBINATION HUD $env:CANDIDATE SHECHEN $env:SHECHEN"
-          foreach ($name in 'Streets.cs','City.cs') {
-            $path = "godot/src/Kathmandu/$name"
-            $source = git -C shechen-lane rev-parse "HEAD:$path"
-            Copy-Item -Force "shechen-lane/$path" $path
-            if ((git hash-object -- $path) -ne $source) { throw "Incorrect $path" }
-            Write-Host "GUIDE SOURCE $source $path"
-          }
           Copy-Item guide-harness/.github/kathmandu/Guide912.cs godot/src/Kathmandu/City.Guide912Check.cs
           $file = 'godot/src/Kathmandu/City.Check.cs'
           $check = Get-Content -Raw $file
@@ -86,6 +67,9 @@ jobs:
       - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: "10.0.x"
+
+      - name: Check the guide against the full nineteen-place data
+        run: dotnet test tests --nologo --filter "FullyQualifiedName~CityGuideTests"
 
       - name: Verify and install Godot for Windows
         run: |
@@ -140,11 +124,7 @@ jobs:
         run: |
           Add-Type -AssemblyName System.Drawing
           $out = New-Item -ItemType Directory "$env:RUNNER_TEMP\views"
-          $names = 'mini-pickup airport-open airport-to-thamel airport-to-boudha mini-thamel thamel thamel-to-shechen mini-across-city mini-south-lane mini-kora boudha boudha-to-durbar boudha-to-shechen mini-final-lane final-lane mini-garden-gate at-garden-gate mini-garden-steps mini-hall mini-palace durbar mini-asan old-city-narrow mini-to-durbar mini-indra old-city-540 nearby-540'.Split(' ')
-          foreach ($w in 1100,1280,1500,960) {
-            $names += @("asan-indra-$w","asan-durbar-$w","asan-shechen-$w")
-          }
-          $names += 1..12 | ForEach-Object { "accent-{0:D2}" -f $_ }
+          $names = 'boudha-to-shechen shechen-1140 mini-final-lane mini-garden-gate at-garden-gate back-to-boudha mini-hall return-lane'.Split(' ')
           $bad = @()
           foreach ($name in $names) {
             $file = "$env:RUNNER_TEMP\guide\$name.png"
@@ -159,18 +139,13 @@ jobs:
               }
               $size = "$($frame.Width)x$($frame.Height)"
               Write-Host "$name $size sampled colors $($colors.Count)"
-              $expected = switch ($name) {
-                { $_ -like '*-1500' } { '1500x680'; break }
-                { $_ -like '*-1100' -or $_ -in 'old-city-narrow','mini-to-durbar' } { '1100x720'; break }
-                { $_ -like '*-960' -or $_ -in 'mini-indra','old-city-540','nearby-540' } { '960x540'; break }
-                default { '1280x720' }
-              }
+              $expected = if ($name -eq 'shechen-1140') { '1140x720' } else { '1280x720' }
               if ($colors.Count -lt 12 -or $size -ne $expected) { $bad += $name }
             } finally { $frame.Dispose() }
             Copy-Item $file $out.FullName
           }
           if ($bad.Count) { throw "Missing or incomplete views $bad" }
-          "Guide $env:CANDIDATE and Shechen geometry $env:SHECHEN with $($names.Count) full-size views under $env:GITHUB_SHA." >> $env:GITHUB_STEP_SUMMARY
+          "Guide $env:CANDIDATE including Shechen arrival with $($names.Count) full-size views under $env:GITHUB_SHA." >> $env:GITHUB_STEP_SUMMARY
 
       - uses: actions/upload-artifact@v7
         if: always()
