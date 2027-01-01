@@ -27,6 +27,11 @@ public partial class City
         {
             using var key = new InputEventKey { Keycode = code, PhysicalKeycode = code, Pressed = true };
             GetViewport().PushInput(key, true);
+            GD.Print($"GUIDE KEY {code} page={Panel} paused={GetTree().Paused} selected={Selection} active={Target} pointer={GetViewport().GetMousePosition()}");
+            // The opaque atlas completely covers the city. Skip only invisible 3D
+            // work for its held frames on the software adapter. All play frames
+            // still use the original 3D renderer, and all HUD draws stay intact.
+            GetViewport().Disable3D = Panel == Page.Map;
         }
         void Point(int i, bool click = false)
         {
@@ -38,18 +43,20 @@ public partial class City
                 : new InputEventMouseMotion { Relative = new Vector2(3, 1) };
             pointer.Position = pointer.GlobalPosition = p;
             GetViewport().PushInput(pointer, true);
+            if (click) GetViewport().Disable3D = Panel == Page.Map;
+            GD.Print($"GUIDE POINTER {i} click={click} at={p} page={Panel} preview={Selection} active={Target}");
         }
         async Task Size(int w, int h)
         {
             DisplayServer.WindowSetSize(new(w,h));
-            await Draw(4);
+            await Draw(2);
             verify(GetViewport().GetVisibleRect().Size == new Vector2(w,h), $"viewport {w}x{h} actual {GetViewport().GetVisibleRect().Size}");
         }
         async Task Stage(Vector3 point, float angle)
         {
             stand(point, angle);
             _nav = 0;
-            await Draw(4);
+            await Draw(3);
             verify(!Driving && Panel == Page.Play && (Player with { Y = 0 }).DistanceTo(point) < 1.5f, $"stage at {point}");
         }
 
@@ -63,8 +70,12 @@ public partial class City
         await Stage(P(651,149), Mathf.Pi/2);
         Shot("mini-pickup");
         Tap(Key.M);
-        await Draw(11);
         verify(GetTree().Paused && Panel == Page.Map && Selection == Target && Target == 0, "M opens active destination");
+        await Draw(3);
+        Shot("airport-open");
+        GD.Print($"GUIDE OPEN after 3 frames selection={Selection} active={Target} pointer={GetViewport().GetMousePosition()}");
+        Point(0);
+        await Draw(11);
         Shot("airport-to-thamel");
         Point(4);
         await Draw(11);
@@ -82,6 +93,8 @@ public partial class City
         await Stage(P(-469,-272), 0);
         Shot("mini-thamel");
         Tap(Key.M);
+        await Draw(3);
+        Point(0);
         await Draw(11);
         Shot("thamel");
         var start = Player;
@@ -103,6 +116,8 @@ public partial class City
         await Stage(Stupa + P(0, 55), 0);
         Shot("mini-kora");
         Tap(Key.M);
+        await Draw(3);
+        Point(4);
         await Draw(11);
         Shot("boudha");
         Point(3);
@@ -133,6 +148,8 @@ public partial class City
         await Stage(Indra, 1.46f);
         Shot("mini-indra");
         Tap(Key.M);
+        await Draw(3);
+        Point(3);
         await Draw(11);
         Shot("old-city-540");
         for (int i = 0; i < Places.Length; i++)
