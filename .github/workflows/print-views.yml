@@ -7,7 +7,7 @@ permissions:
 jobs:
   views:
     runs-on: windows-2025
-    timeout-minutes: 44
+    timeout-minutes: 53
     defaults:
       run:
         shell: pwsh
@@ -44,7 +44,6 @@ jobs:
           Copy-Item .github/Press/*.py scene/godot/tools
           Copy-Item godot/tests/*LetteringTests.cs scene/godot/tests
           Copy-Item godot/tests/InstrumentFontTests.cs scene/godot/tests
-          Copy-Item shop/godot/tools/check-shop-rooms.gd scene/godot/tools
           python -m pip install --disable-pip-version-check fonttools==4.59.2 uharfbuzz==0.51.0 ruff
           python -X utf8 scene/godot/tools/counter_print.py
           if ($LASTEXITCODE) { throw "Print error" }
@@ -106,7 +105,7 @@ jobs:
 
       - name: Check signs in the city
         if: ${{ !cancelled() && env.GODOT != '' }}
-        timeout-minutes: 23
+        timeout-minutes: 32
         run: |
           $env:EVEREST_KTM_CHECK = (New-Item -ItemType Directory "$env:RUNNER_TEMP\signs").FullName
           $log = Join-Path $env:RUNNER_TEMP views.log

@@ -69,7 +69,7 @@ func _cloth(f,k,a: float,b: float,c: float,layout: int) -> void:
         else:
             _shawls(f,k,x,layout+int(x*4)+7)
     f.box(Vector3(b,2.412,-.106),Vector3(1.084,.22,.484),dye,"wood")
-    k.imprint(Vector3(b,2.41,.137),Vector2(1.012,0.199),Kit.Print.DHAKA)
+    k.imprint(Vector3(b,2.416,.14),Vector2(1.012,0.199),Kit.Print.DHAKA)
     k.box(Vector3(b,2.284,.088),Vector3(.94,.036,.053),LIGHTS.textile,"light")
 
 func _swatches(f,k,x: float,height: float,layout: int) -> void:

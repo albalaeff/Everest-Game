@@ -98,6 +98,21 @@ public partial class City
                     if (!face.IsVisibleInTree()) throw new InvalidOperationException("Invisible "+visit);
                     var from = (at+2.1f*z+.18f*x) with {Y=room.GlobalPosition.Y+1.62f};
                     await Photo(visit,from,at,53);
+                    if (trade is "pharmacy" or "textile" || visit == "butcher1" || visit == "produce0")
+                    {
+                        view.Fov = 48;
+                        for (int step = 0; step < 9; step++)
+                        {
+                            float t = step / 8f;
+                            var centre = at+z*(trade=="produce"?1.82f:1.23f)+Vector3.Up*(room.GlobalPosition.Y+1.69f-at.Y);
+                            var eye = centre + x*(t*1.12f-.56f);
+                            view.LookAtFromPosition(eye,at,Vector3.Up);
+                            await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
+                            using var move = GetViewport().GetTexture().GetImage();
+                            if (!view.Current || !face.IsVisibleInTree() || move.SavePng(Path.Combine(_probe,$"{visit}-walk-{step:00}.png")) != Error.Ok)
+                                throw new InvalidOperationException("Lost print "+visit);
+                        }
+                    }
                     if (trade is "pharmacy" or "butcher" or "produce" or "trek")
                         await Photo(visit+"-near",at+z*(trade is "produce" or "trek" ? 1.85f : 1.21f)-x*.18f+Vector3.Down*.08f,at,35);
                 }
