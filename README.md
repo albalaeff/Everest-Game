@@ -4,9 +4,21 @@ Everest is a Windows desktop simulator-trainer for climbing Everest by the South
 
 Download [Everest-Windows.zip](https://github.com/albalaeff/Everest-Game/releases/latest/download/Everest-Windows.zip), extract it and run `Everest.exe`. Choose **Kathmandu** for the airport arrivals preview, **Swayambhu** for [the Monkey Temple](docs/swayambhu.md) or **Everest** for the climb. The [Kathmandu preview guide](godot/KATHMANDU.md) walks you through your first visit. See [godot/README.md](godot/README.md) for running, building and testing it. The standalone 2D and three.js browser clients, including mobile play and Pages publishing, are retired (#402, #337).
 
-**[Copyright and permissions](LICENSE.md)** · © 2026 Aleksandr Balaev and other Everest contributors. All rights reserved. Please share the official release link. Reposting, selling or rebranding the game requires permission unless otherwise allowed by law or a separate license. Third-party licenses still apply.
+**[Copyright and permissions](LICENSE.md)** · © 2026–2027 Aleksandr Balaev and other Everest contributors. All rights reserved. Please share the official release link. Reposting, selling or rebranding the game requires permission unless otherwise allowed by law or a separate license. Third-party licenses still apply.
 
 GitHub’s **Download ZIP** and source tar archives contain only the notice. Contributors working on the game need a Git checkout for the development steps below.
+
+## Verify the Windows download
+
+Before opening the ZIP, compare its SHA-256 with the one on the [official release](https://github.com/albalaeff/Everest-Game/releases/latest). In PowerShell, run `Get-FileHash .\Everest-Windows.zip -Algorithm SHA256` in the download folder. If it differs, do not run the game.
+
+With [GitHub CLI](https://cli.github.com/), you can also verify the signed build provenance against this repository’s release workflow on `main`.
+
+```powershell
+gh attestation verify .\Everest-Windows.zip --repo albalaeff/Everest-Game --signer-workflow albalaeff/Everest-Game/.github/workflows/godot.yml --source-ref refs/heads/main --deny-self-hosted-runners
+```
+
+The ZIP includes the source commit in `build.txt`, a list of file hashes in `Credits/Everest-source.sha256` and the applicable notices. See [how the release is verified](docs/production.md#the-windows-build).
 
 ## Contents
 
@@ -337,7 +349,7 @@ Every issue is a card on the [project board](https://github.com/users/albalaeff/
 Set once on GitHub, by the owner:
 
 - **Default branch `main`**, the only long-lived one (#300), so a merged PR's `Closes #n` closes the issue and the scripts' `status` reads the right thing.
-- **Ruleset:** "main": it changes only through a PR with the `checks` job green, by squash, no force pushes or deletions.
+- **Ruleset:** "main": it changes only through a PR with the `checks` and `secrets` jobs green and review threads resolved, by squash, no force pushes or deletions. Actions from external fork contributors require approval.
 - **Automatically delete head branches:** Settings → General → Pull Requests, so GitHub deletes a merged PR's branch, as [docs/workflow.md](docs/workflow.md) expects; without it, every merged branch stays on GitHub. `scripts/check_setup.py` says when it's off.
 - **Dependabot alerts and security updates:** Settings → Advanced Security → Dependabot: *Enable* both, so an advisory in a lock file opens a PR with its fix at once (Tests → Vulnerable dependencies above). The weekly version updates need nothing here: `.github/dependabot.yml` turns them on.
 - **Labels:** `scripts/setup.sh` makes `model:*`, `effort:*`, `priority:*` and `compact:*`; `claude:<login>` for each developer (hand an issue to their Claude); `postponed`. The `waiting:<login>` labels are made by the scripts.
