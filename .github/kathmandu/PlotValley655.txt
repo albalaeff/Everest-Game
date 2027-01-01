@@ -243,7 +243,7 @@ internal sealed partial class Valley
         }
     }
 
-    private void House(Vector3 p, float w, float depth, float angle, bool old, float road, float setback)
+    private void House(Vector3 p, float w, float depth, float angle, bool old, float road, float setback = 0)
     {
         // Keep the plot and stock streams aligned through the last named shop.
         // Consume legacy draws even where a landmark approach now cuts a lane.
