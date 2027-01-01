@@ -1,0 +1,143 @@
+name: Asan market door approaches
+on:
+  push:
+    branches: [qa/599-market-door-walk]
+permissions:
+  contents: read
+jobs:
+  approaches:
+    if: github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        revision: [391f1f8e841470f9cc06e50769751479367c4602, 1db225d7b63e1a1c1bfaae0a7d49c7025fd4a9d3]
+    defaults:
+      run:
+        working-directory: godot
+    env:
+      GODOT: 4.8-stable
+      DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ matrix.revision }}
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: "10.0.x"
+      - name: Use the same verified Godot editor on both revisions
+        working-directory: ${{ runner.temp }}
+        run: |
+          set -euo pipefail
+          base="https://github.com/godotengine/godot/releases/download/$GODOT"
+          editor="Godot_v${GODOT}_mono_linux_x86_64.zip"
+          curl -fsSL --retry 4 -O "$base/SHA512-SUMS.txt"
+          curl -fsSL --retry 4 -O "$base/$editor"
+          grep -F "  $editor" SHA512-SUMS.txt | sha512sum -c -
+          unzip -q "$editor"
+          ln -s "$PWD"/Godot_v*_mono_linux_x86_64/Godot_v*_mono_linux.x86_64 godot
+          echo "$PWD" >> "$GITHUB_PATH"
+      - uses: ./.github/actions/last-import
+      - name: Add only a disposable input and observation script
+        run: |
+          set -euo pipefail
+          git rev-parse HEAD
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path('src/Kathmandu/City.Check.cs')
+          code = p.read_text()
+          marker = 'if (OS.GetEnvironment("EVEREST_KTM_BAG") != "")'
+          assert code.count(marker) == 1
+          p.write_text(code.replace(marker, '''if (OS.GetEnvironment("DOORS599") != "")
+                      {
+                          await VisitMarketDoors();
+                          return;
+                      }
+                      ''' + marker))
+          PY
+          cat > src/Kathmandu/City.ShopVisit.cs <<'CS'
+          using Godot;
+          using System;
+          using System.Threading.Tasks;
+
+          namespace Everest.Kathmandu;
+          public partial class City
+          {
+              private async Task VisitMarketDoors()
+              {
+                  async Task Ticks(int count)
+                  {
+                      for (int i=0; i<count; i++) await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);
+                  }
+                  void Press(Key key, bool held)
+                  {
+                      using var e = new InputEventKey { Keycode=key, PhysicalKeycode=key, Pressed=held };
+                      Input.ParseInputEvent(e);
+                      Input.FlushBufferedEvents();
+                  }
+                  _outsideView = false;
+                  _hud.Visible = false;
+                  await Ticks(10);
+                  if (!PrepareStairWalk()) throw new InvalidOperationException("Not on foot");
+                  _valley.Day.SkipHours(4);
+                  int cleared = 0;
+                  foreach (int id in new[]{34,35,36,37})
+                  {
+                      var room=GetNode<Node3D>($"ShopRoom{id}");
+                      Vector3 Here() => room.ToLocal(Player);
+                      var start = room.ToGlobal(new Vector3(0,0,3.1f));
+                      _feet.Position=start with { Y=_valley.Grade.Height(start)+.05f };
+                      _feet.Velocity=Vector3.Zero;
+                      _feet.ResetPhysicsInterpolation();
+                      ResetOnFootCamera();
+                      ResetFlight();
+                      _traveller.ResetStance();
+                      _yaw=room.GlobalRotation.Y;
+                      _pitch=-.07f;
+                      await Ticks(78);
+                      GD.Print($"DOOR {id} {room.Call("store_name")} at {room.Position} entry={Here()}");
+                      int lost=0, outside=0;
+                      float worst=0;
+                      async Task Leg(Key key, Func<bool> arrived)
+                      {
+                          Press(key,true);
+                          try
+                          {
+                              int steps=0;
+                              while (!arrived() && ++steps < 285)
+                              {
+                                  await Ticks(1);
+                                  if (!_feet.IsOnFloor()) lost++;
+                                  if (_showShoulder || !_camera.Current) outside++;
+                                  worst = Math.Max(worst,Math.Abs(Here().X));
+                              }
+                              GD.Print($"DOOR {id} {key} steps={steps} feet={Here()}");
+                          }
+                          finally { Press(key,false); }
+                          await Ticks(15);
+                      }
+                      await Leg(Key.W,()=>Here().Z < -1.15f);
+                      bool entered=Here().Z < -1 && _inShop;
+                      await Leg(Key.S,()=>Here().Z > 3);
+                      bool clear=entered && Here().Z > 2.9f && !_inShop && lost==0 && outside==0 && worst < .55f;
+                      GD.Print($"DOOR {id} clear={clear} entered={entered} floor_lost={lost} camera_changes={outside} max_side={worst:F3}");
+                      if (clear) cleared++;
+                  }
+                  GD.Print($"DOORS COMPLETE {cleared}/4");
+                  GetTree().Quit();
+              }
+          }
+          CS
+          git status --short
+          godot --headless --path . --import > "$RUNNER_TEMP/import.log"
+          dotnet build Everest.csproj -c Debug --nologo -warnaserror
+      - name: Walk straight into every shop then back out at normal speed
+        run: |
+          set -euo pipefail
+          log="$RUNNER_TEMP/visit.log"
+          DOORS599=1 EVEREST_KTM_CHECK="$(mktemp -d)" XDG_DATA_HOME="$(mktemp -d)" timeout 240s godot --headless --path . --fixed-fps 60 res://scenes/kathmandu.tscn -- --quality=medium 2>&1 | tee "$log" | grep -E '^(DOOR|ERROR|SCRIPT ERROR|.*Exception)'
+          grep '^DOORS COMPLETE' "$log"
+          if grep -E '^(SCRIPT )?ERROR:' "$log"; then exit 1; fi
+          if [[ "$(git rev-parse HEAD)" == "1db225d7b63e1a1c1bfaae0a7d49c7025fd4a9d3" ]]; then grep -Fx 'DOORS COMPLETE 4/4' "$log"; fi
