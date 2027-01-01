@@ -1,0 +1,69 @@
+name: Shop roster and street check
+on:
+  push:
+    branches: [qa/655-roster-visits]
+permissions:
+  contents: read
+jobs:
+  visit:
+    if: github.event.repository.private == false
+    runs-on: windows-2025
+    timeout-minutes: 55
+    defaults:
+      run:
+        shell: pwsh
+        working-directory: godot
+    env:
+      SUBJECT: 391f1f8e841470f9cc06e50769751479367c4602
+      DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          ref: ${{ env.SUBJECT }}
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          path: probe
+      - name: Verify the pinned tree and stage the shop visit only
+        run: |
+          if ((git rev-parse HEAD) -ne $env:SUBJECT) { throw 'Wrong subject' }
+          Write-Host "SHOP SOURCE $env:SUBJECT"
+          Copy-Item ../probe/godot/tools/check-shop-visit.gd tools/check-shop-visit.gd
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Verify and install Godot for Windows
+        run: |
+          $release = '4.8-stable'
+          $url = "https://github.com/godotengine/godot/releases/download/$release"
+          $archive = "Godot_v${release}_mono_win64.zip"
+          $zip = Join-Path $env:RUNNER_TEMP $archive
+          $sums = Join-Path $env:RUNNER_TEMP SHA512-SUMS.txt
+          Invoke-WebRequest "$url/SHA512-SUMS.txt" -OutFile $sums -MaximumRetryCount 3
+          Invoke-WebRequest "$url/$archive" -OutFile $zip -MaximumRetryCount 3
+          $hash = (Get-FileHash $zip -Algorithm SHA512).Hash
+          $pattern = '^' + $hash + '\s+\*?' + [regex]::Escape($archive) + '$'
+          if (!(Select-String -Quiet -Path $sums -Pattern $pattern)) { throw 'Editor checksum mismatch' }
+          $dir = Join-Path $env:RUNNER_TEMP editor
+          Expand-Archive -Path $zip -DestinationPath $dir
+          $editors = @(Get-ChildItem $dir -Recurse -Filter '*_console.exe')
+          if ($editors.Count -ne 1) { throw 'Expected one Godot console executable' }
+          "GODOT=$($editors[0].FullName)" >> $env:GITHUB_ENV
+          git rev-parse HEAD
+
+      - name: Restore matching imported assets
+        uses: ./.github/actions/last-import
+      - name: Import assets and build debug on Windows
+        run: |
+          & $env:GODOT --headless --path . --import
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          dotnet build Everest.csproj -c Debug --nologo -warnaserror
+
+      - name: Verify each trade has three real sites
+        timeout-minutes: 6
+        run: |
+          $env:SHOP_VIEWS = (New-Item -ItemType Directory "$env:RUNNER_TEMP/views").FullName
+          & $env:GODOT --headless --path . --script res://tools/check-shop-visit.gd 2>&1 | Tee-Object -FilePath roster.log
+          if ($LASTEXITCODE -or !(Select-String -Quiet -Path roster.log -Pattern '^SHOP COVERAGE failures=0$')) { throw 'Incomplete coverage' }
