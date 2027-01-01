@@ -191,6 +191,11 @@ public partial class City
             if (i != 6) SmallSymbol(overview, i);
         }
         cards.BlitRect(overview, new Rect2I(14,393,272,200), new Vector2I(3 * 360,4 * 228));
+        await Size(960,540);
+        Point(6);
+        await Draw(11);
+        Shot("airport-pickup-960");
+        await Size(1280,720);
         Point(0);
         Tap(Key.Up);
         verify(Selection == Places.Length - 1 && Target == 0, "up wraps without confirming");
@@ -210,7 +215,24 @@ public partial class City
         Shot("thamel");
         // The player and the short pickup route are now clear of the plane.
         using (var away = GetViewport().GetTexture().GetImage())
+        {
             SmallSymbol(away, 6);
+            var rect = guide.Picture(6);
+            int jet = 0, covered = 0;
+            for (int y = (int)rect.Position.Y; y < rect.End.Y; ++y)
+                for (int x = (int)rect.Position.X; x < rect.End.X; ++x)
+                {
+                    var clear = away.GetPixel(x, y);
+                    // Dark teal contour and blue wing interiors from a view
+                    // clear of the player. Ignore paper, roads and clouds.
+                    if (clear.R > .27f || clear.G > .45f || clear.B < clear.R + .05f) continue;
+                    ++jet;
+                    var pickup = overview.GetPixel(x, y);
+                    if (Math.Abs(pickup.R-clear.R) + Math.Abs(pickup.G-clear.G) +
+                        Math.Abs(pickup.B-clear.B) > .12f) ++covered;
+                }
+            verify(jet >= 80 && covered == 0, $"airliner silhouette at pickup, {covered}/{jet} dark aircraft pixels obscured");
+        }
         save("landmarks", cards);
         Point(6);
         await Draw(11);

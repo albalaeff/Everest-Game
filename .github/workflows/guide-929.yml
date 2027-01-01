@@ -25,7 +25,7 @@ jobs:
     env:
       DOTNET_CLI_TELEMETRY_OPTOUT: "1"
       DOTNET_NOLOGO: "1"
-      CANDIDATE: '1e9201d61ad30b6f58072e38a12850d7e85d3117'
+      CANDIDATE: '23d0f1000ef11535403f12f6b665c7227381e08c'
       SHECHEN: '7a9653be6b3f87ace9c4345ed3f9cbae82d39c99'
 
     steps:
@@ -145,7 +145,7 @@ jobs:
         run: |
           Add-Type -AssemblyName System.Drawing
           $out = New-Item -ItemType Directory "$env:RUNNER_TEMP\views"
-          $names = 'mini-pickup airport-open airport-to-thamel airport-to-boudha mini-thamel thamel thamel-to-shechen mini-across-city mini-south-lane mini-kora boudha boudha-to-durbar boudha-to-shechen mini-final-lane final-lane mini-garden-gate at-garden-gate mini-garden-steps mini-hall mini-palace durbar mini-asan old-city-narrow mini-to-durbar mini-indra old-city-540 nearby-540'.Split(' ')
+          $names = 'mini-pickup airport-pickup-960 airport-open airport-to-thamel airport-to-boudha mini-thamel thamel thamel-to-shechen mini-across-city mini-south-lane mini-kora boudha boudha-to-durbar boudha-to-shechen mini-final-lane final-lane mini-garden-gate at-garden-gate mini-garden-steps mini-hall mini-palace durbar mini-asan old-city-narrow mini-to-durbar mini-indra old-city-540 nearby-540'.Split(' ')
           foreach ($w in 1100,1280,1500,960) {
             $names += @("asan-indra-$w","asan-durbar-$w","asan-shechen-$w")
           }
