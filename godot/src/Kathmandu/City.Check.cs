@@ -72,6 +72,12 @@ public partial class City
         }
         try
         {
+            if (OS.GetEnvironment("EVEREST_KTM_INTERFACE") == "1")
+            {
+                await CheckInterface(Stand, SaveView, Verify);
+                GetTree().Quit();
+                return;
+            }
             if (OS.GetEnvironment("EVEREST_KTM_BAG") != "")
             {
                 bool realtime = OS.GetEnvironment("EVEREST_KTM_BAG") == "realtime";
