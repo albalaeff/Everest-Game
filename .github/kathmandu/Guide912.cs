@@ -33,11 +33,12 @@ public partial class City
             // still use the original 3D renderer, and all HUD draws stay intact.
             GetViewport().Disable3D = Panel == Page.Map;
         }
-        void Point(int i, bool click = false)
+        void Point(int i, bool click = false, Vector2? sidebar = null)
         {
             var size = GetViewport().GetVisibleRect().Size;
             var scale = Math.Min(size.X / 1100, size.Y / 720);
-            var p = new CityGuide(size.X / scale).Picture(i).GetCenter() * scale;
+            var offset = new Vector2(0, (size.Y - 720 * scale) / 2);
+            var p = (sidebar ?? new CityGuide(size.X / scale).Picture(i).GetCenter()) * scale + offset;
             using InputEventMouse pointer = click
                 ? new InputEventMouseButton { Pressed = true, ButtonIndex = MouseButton.Left }
                 : new InputEventMouseMotion { Relative = new Vector2(3, 1) };
@@ -73,6 +74,7 @@ public partial class City
         verify(GetTree().Paused && Panel == Page.Map && Selection == Target && Target == 0, "M opens active destination");
         await Draw(3);
         Shot("airport-open");
+        bool held = Selection == 0 && Target == 0 && Panel == Page.Map && GetTree().Paused;
         GD.Print($"GUIDE OPEN after 3 frames selection={Selection} active={Target} pointer={GetViewport().GetMousePosition()}");
         Point(0);
         await Draw(11);
@@ -159,7 +161,22 @@ public partial class City
         }
         Tap(Key.Escape);
         verify(Panel == Page.Play && Target == 3 && !GetTree().Paused, "all previews cancel cleanly");
+        Tap(Key.M);
+        await Draw(3);
+        var nearest = Enumerable.Range(0, Places.Length).OrderBy(n =>
+            Places[n].Point.DistanceSquaredTo(Player with { Y = 0 })).Take(3).ToArray();
+        for (int row = 0; row < nearest.Length; row++)
+        {
+            Point(nearest[row], false, new(135, 454 + 54 * row));
+            verify(Selection == nearest[row] && Target == 3 && Panel == Page.Map, $"nearby row {row + 1} previews {Places[Selection].Name}");
+        }
+        Point(nearest[0], false, new(135,454));
+        await Draw(11);
+        Shot("nearby-540");
+        Point(nearest[0], true, new(150,634));
         await Draw(2);
+        verify(Panel == Page.Play && Target == nearest[0] && Route.Last() == Places[nearest[0]].Point, "Set route button commits the nearby preview");
+        verify(held, "Thamel stays selected three frames after opening the map");
         GD.Print("GUIDE COMPLETE");
     }
 }

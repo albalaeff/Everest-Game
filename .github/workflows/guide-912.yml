@@ -25,7 +25,7 @@ jobs:
     env:
       DOTNET_CLI_TELEMETRY_OPTOUT: "1"
       DOTNET_NOLOGO: "1"
-      CANDIDATE: '3a2e810d7a9d072a833703c2a60d3a722e6344f9'
+      CANDIDATE: '00b46a9ec200c9f2831ecec3266a6f1f62be531c'
 
     steps:
       - uses: actions/checkout@v7
@@ -120,7 +120,7 @@ jobs:
         run: |
           Add-Type -AssemblyName System.Drawing
           $out = New-Item -ItemType Directory "$env:RUNNER_TEMP\views"
-          $names = 'mini-pickup airport-to-thamel airport-to-boudha mini-thamel thamel mini-across-city mini-south-lane mini-kora boudha boudha-to-durbar mini-asan old-city-narrow mini-to-durbar mini-indra old-city-540'.Split(' ')
+          $names = 'mini-pickup airport-open airport-to-thamel airport-to-boudha mini-thamel thamel mini-across-city mini-south-lane mini-kora boudha boudha-to-durbar mini-asan old-city-narrow mini-to-durbar mini-indra old-city-540 nearby-540'.Split(' ')
           $names += 1..12 | ForEach-Object { "accent-{0:D2}" -f $_ }
           if (Test-Path "$env:RUNNER_TEMP\guide\shechen.png") { $names += 'shechen' }
           $bad = @()
@@ -139,7 +139,7 @@ jobs:
               Write-Host "$name $size sampled colors $($colors.Count)"
               $expected = switch ($name) {
                 { $_ -in 'mini-asan','old-city-narrow','mini-to-durbar' } { '1100x720'; break }
-                { $_ -in 'mini-indra','old-city-540' } { '960x540'; break }
+                { $_ -in 'mini-indra','old-city-540','nearby-540' } { '960x540'; break }
                 default { '1280x720' }
               }
               if ($colors.Count -lt 12 -or $size -ne $expected) { $bad += $name }
