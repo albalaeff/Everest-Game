@@ -170,8 +170,8 @@ internal sealed partial class Traveller
     internal Vector3 TrouserFront(int side)
     {
         var limb = _sides[side < 0 ? 0 : 1];
-        var thigh = Pose(limb.Hip) * new Vector3(.3694f, side < 0 ? .0848f : .0841f, -.023f * side);
-        var shin = Pose(limb.Knee) * new Vector3(-.0398f, side < 0 ? .0805f : .0798f, -.023f * side);
+        var thigh = Pose(limb.Hip) * limb.TrouserThigh;
+        var shin = Pose(limb.Knee) * limb.TrouserShin;
         return _root.GlobalTransform * thigh.Lerp(shin, .25f);
     }
 }

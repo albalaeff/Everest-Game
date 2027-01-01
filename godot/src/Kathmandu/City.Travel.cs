@@ -185,10 +185,10 @@ public partial class City
     private bool BeyondCar()
     {
         if (_ignoredCar == null || !IsInstanceValid(_ignoredCar)) return true;
-        using var shape = new CapsuleShape3D { Height = 1.8f, Radius = .33f };
+        using var shape = new CapsuleShape3D { Height = StandingHeight, Radius = StandingRadius + .004f };
         using var query = new PhysicsShapeQueryParameters3D
         {
-            Shape = shape, CollisionMask = Traffic, Transform = new(Basis.Identity, Player + Vector3.Up * .9f)
+            Shape = shape, CollisionMask = Traffic, Transform = new(Basis.Identity, Player + Vector3.Up * CentreHeight)
         };
         var hits = GetWorld3D().DirectSpaceState.IntersectShape(query);
         foreach (var hit in hits)

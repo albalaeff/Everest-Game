@@ -42,7 +42,7 @@ public partial class City
         foreach (var q in _passage.People)
         {
             var delta = q.Here - origin;
-            float room = .38f + q.Build.Half + q.Build.Deep + Mathf.Max(q.Build.Pack, q.Build.Head);
+            float room = StandingRadius + .074f + q.Build.Half + q.Build.Deep + Mathf.Max(q.Build.Pack, q.Build.Head);
             // Only on an interrupted crossing may a step separate from a newly
             // overlapping safety margin. Never allow it to cut through a person.
             if (separating && delta.LengthSquared() < room * room && N2.Dot(delta, run) < 0 &&
@@ -183,10 +183,10 @@ public partial class City
             if (offset == Vector3.Zero) foot.Y = y;
             else if (Mathf.Abs(foot.Y - y) > .075f) return false;
         }
-        using var capsule = new CapsuleShape3D { Height = 1.8f, Radius = .34f };
+        using var capsule = new CapsuleShape3D { Height = StandingHeight, Radius = StandingRadius + .014f };
         using var test = new PhysicsShapeQueryParameters3D
         {
-            Shape = capsule, CollisionMask = _feet.CollisionMask, Transform = new(Basis.Identity, foot + Vector3.Up * .925f)
+            Shape = capsule, CollisionMask = _feet.CollisionMask, Transform = new(Basis.Identity, foot + Vector3.Up * (CentreHeight + .025f))
         };
         var blocked = space.IntersectShape(test, 1);
         return blocked.Count == 0;
@@ -195,7 +195,7 @@ public partial class City
     private bool VaultSweep(VaultPlan plan)
     {
         var space = GetWorld3D().DirectSpaceState;
-        using var capsule = new CapsuleShape3D { Height = 1.76f, Radius = .305f };
+        using var capsule = new CapsuleShape3D { Height = StandingHeight, Radius = StandingRadius + .009f };
         using var test = new PhysicsShapeQueryParameters3D { Shape = capsule, CollisionMask = _feet.CollisionMask };
         // The lone roof-height proxy was checked against its actual bodywork by Bonnet.
         if (plan.Hood is { } hood) test.Exclude = [hood.GetRid()];
@@ -204,7 +204,7 @@ public partial class City
         for (int i = 1; i <= segments; ++i)
         {
             var to = plan.At(i / (float)segments);
-            test.Transform = new(Basis.Identity, from + Vector3.Up * .896f);
+            test.Transform = new(Basis.Identity, from + Vector3.Up * (CentreHeight + .016f));
             test.Motion = to - from;
             if (space.CastMotion(test)[0] < 1) return false;
             from = to;

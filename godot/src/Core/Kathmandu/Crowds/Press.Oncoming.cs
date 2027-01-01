@@ -143,7 +143,10 @@ internal sealed partial class Press
             if (t is < 0 or > Foresight || q.Side != 0 && Vector2.Dot(beside, way) < -.2f) return;
             float aside = Vector2.Dot(off + v * t, left), wide = q.Home.Reach(left) + Hind, over = Vector2.Dot(beside, left);
             if (MathF.Abs(aside) >= wide) return;
-            float here = Way(1), there = Way(-1), side = here <= there ? 1 : -1, miss = wide - aside * side, room = MathF.Min(miss, Room(q, q.Body, left * side, miss, near, ground));
+            // Choose already allowed for the dog when picking a side of an oncoming player.
+            // Keep that side and wait for space instead of cutting back across the player.
+            float side = q.Side != 0 && Vector2.Dot(velocity, way) < -.3f ? q.Side : Way(1) <= Way(-1) ? 1 : -1;
+            float miss = wide - aside * side, room = MathF.Min(miss, Room(q, q.Body, left * side, miss, near, ground));
             drift = left * (side * MathF.Min(miss / MathF.Max(t - .4f, .3f), Sidestep) * Math.Clamp(room / MathF.Min(miss, .2f), 0, 1));
             pace = MathF.Min(pace, room < miss - .02f ? Math.Clamp((ahead - .42f) / 1.1f, 0, 1) : 1 - .3f * Math.Clamp(miss / .4f, 0, 1));
 

@@ -118,7 +118,7 @@ public partial class City
     private void TowGrip()
     {
         _cue = new(default, Traveller.Contact.Handle(_case.World, Suitcase.Grip(1),
-            Mathf.SmoothStep(0, 1, _grasp)), 0, 0);
+            Mathf.SmoothStep(0, 1, _grasp)), 0, 0, Towing: true);
     }
 
     // The game pauses for the document panel. The HUD still ticks, giving the

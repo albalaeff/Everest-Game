@@ -6,6 +6,7 @@ uniform sampler2D canvas : source_color, filter_linear_mipmap_anisotropic, repea
 uniform sampler2D relief : hint_normal, filter_linear_mipmap_anisotropic, repeat_disable;
 #include "res://shaders/cloth_scan.gdshaderinc"
 uniform float in_cabin = 0.;
+uniform bool refitted = false;
 // Fold and free edge of each strip, in world XZ. The shadow caster shares
 // this material. At the passport desk the visitor wears it at rest.
 uniform vec4 hem_l;
@@ -31,6 +32,12 @@ void vertex() {
     float side = smoothstep(-.115, .115, UV2.x);
     float x = abs(UV2.x);
     height = UV2.y;
+    if (refitted) {
+        // Convert the fitted hem, shin and cuffs back into the pattern's
+        // original metres. The wrist and boot tops stay attached.
+        x -= .030 * smoothstep(.16, .27, x) + .028 * smoothstep(.27, .64, x);
+        height -= .046 * smoothstep(.10, .94, height) + .034 * smoothstep(1.06, 1.60, height);
+    }
     float jacket = 1. - smoothstep(.195, .252, x);
     float waist = smoothstep(.77, .89, height) * jacket;
     float sleeve = smoothstep(.24, .34, x) * (1. - smoothstep(.475, .534, x));

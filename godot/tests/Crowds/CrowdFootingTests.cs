@@ -96,6 +96,123 @@ public class CrowdFootingTests
     }
 
     [Fact]
+    public void FirstPlantAfterLandingHonoursTheChosenSupport()
+    {
+        var feet = new Footing(player: true);
+        var swing = Right with { Down = false, Guided = true };
+        feet.Step(Dt, default, 0, default, 1, Left, swing);
+        Assert.True(feet.Feet[0].Down);
+        Assert.False(feet.Feet[1].Down);
+        feet.Reset();
+        feet.Step(Dt, default, 0, default, 1, Left with { Down = false }, Right);
+        Assert.False(feet.Feet[0].Down);
+        Assert.True(feet.Feet[1].Down);
+        feet.Reset();
+        feet.Step(Dt, default, 0, default, 0, Left, Right);
+        Assert.All(feet.Feet, foot => Assert.True(foot.Down));
+    }
+
+    [Fact]
+    public void StoppingFromAnUnobservedTakeoffUsesTheForwardShoe()
+    {
+        var feet = new Footing(player: true);
+        feet.Step(Dt, default, 0, new(0, 5), 1,
+            Left with { Spot = new(.1f, -.22f), Down = false, Guided = true },
+            Right with { Spot = new(-.1f, .18f), Down = false, Guided = true });
+        feet.Step(.05f, default, 0, default, 0, Left, Right);
+        Assert.True(feet.Feet[1].Down);
+        Assert.False(feet.Feet[0].Down);
+    }
+
+    [Theory]
+    [InlineData(20, 0)]
+    [InlineData(20, 1)]
+    [InlineData(60, 0)]
+    [InlineData(60, 1)]
+    [InlineData(120, 0)]
+    [InlineData(120, 1)]
+    public void StoppingBetweenPlantsReceivesWeightOnTheOlderSwing(int hz, int next)
+    {
+        float dt = 1f / hz;
+        var feet = new Footing(player: true);
+        var a = Left with { Spot = new(.16f, -.02f), Down = false, Guided = true };
+        var b = Right with { Spot = new(-.16f, .02f), Down = false, Guided = true };
+        // The last velocity deliberately points away from the receiving
+        // foot. A late reversal must not undo the observed release order.
+        var velocity = Vector2.UnitX * (next == 0 ? -2 : 2);
+        feet.Step(dt, default, 0, velocity, 1, next == 0 ? a : Left, next == 1 ? b : Right);
+        feet.Step(dt, default, 0, velocity, 1, a, b);
+        var lead = feet.Feet[next];
+        var trail = feet.Feet[1 - next];
+        Assert.False(lead.Down || trail.Down);
+        var print = lead.At;
+        float lift = 1;
+        for (int i = 1; i <= hz / 4; i++)
+        {
+            feet.Step(dt, default, 0, default, 0, Left, Right);
+            Assert.True(Vector2.Distance(print, lead.At) < .001f);
+            Assert.True(lead.Lift <= lift);
+            lift = lead.Lift;
+            if (i * dt >= .05f) Assert.True(lead.Down);
+            if (i * dt <= .10f) Assert.False(trail.Down);
+        }
+        Assert.True(lead.Down && trail.Down);
+    }
+
+    [Fact]
+    public void GuidedSwingTakesOverAtThePrintAndBrakesFromTheLastAirbornePose()
+    {
+        var feet = new Footing(player: true);
+        feet.Step(Dt, default, 0, default, 0, Left, Right);
+        var leg = feet.Feet[0];
+        var print = leg.At;
+        var moving = Left with { Guided = true, Down = false };
+        feet.Step(Dt, new(0, .08f), 0, new(0, 2), 1, moving with { Spot = new(.1f, -.08f) }, Right);
+        Assert.False(leg.Down);
+        Assert.True(Vector2.Distance(print, leg.At) < .001f);
+        feet.Step(Dt, default, 0, default, 1, moving with { Spot = new(.1f, .26f) }, Right);
+        var at = leg.At;
+        Assert.InRange(at.Y, .259f, .261f);
+        feet.Step(Dt, default, 0, default, 0, Left, Right);
+        Assert.True(Vector2.Distance(at, leg.At) < .04f);
+        Assert.True(feet.Feet[1].Down);
+        for (int i = 0; i < 15; i++) feet.Step(Dt, default, 0, default, 0, Left, Right);
+        Assert.True(leg.Down);
+        Assert.True(Vector2.Distance(leg.At, print) < .001f);
+    }
+
+    [Fact]
+    public void TheGatheringShoeYieldsAndLocksWithoutMovingTheSupport()
+    {
+        var feet = new Footing(player: true);
+        feet.Step(Dt, default, 0, default, 1, Left, Right);
+        var plant = feet.Feet[1].At;
+        var through = Left with { Spot = new(-.17f, 0), Down = false, Guided = true };
+        feet.Step(Dt, default, 0, default, 1, through, Right);
+        Assert.True(feet.Feet[0].At.X > plant.X + .12f);
+        feet.Step(Dt, default, 0, default, 1, through with { Down = true }, Right);
+        var caught = feet.Feet[0].At;
+        Assert.True(caught.X > plant.X + .12f);
+        feet.Step(Dt, default, 0, default, 1, Left, Right);
+        Assert.True(Vector2.Distance(plant, feet.Feet[1].At) < .001f);
+        Assert.True(Vector2.Distance(caught, feet.Feet[0].At) < .001f);
+    }
+
+    [Fact]
+    public void AReachableSupportRemainsLockedAsTheOtherLegFinishes()
+    {
+        var feet = new Footing(player: true);
+        feet.Step(Dt, default, 0, default, 1, Left with { Spot = new(.1f, .39f) }, Right);
+        var leg = feet.Feet[0];
+        var at = leg.At;
+        feet.Step(Dt, default, 0, default, 1, Left, Right with { Down = false, Guided = true });
+        Assert.True(Vector2.Distance(leg.At, at) < .001f);
+        for (int i = 0; i < 36; i++) feet.Step(Dt, default, 0, default, 0, Left, Right);
+        Assert.Equal(0f, leg.Slid);
+        Assert.All(feet.Feet, foot => Assert.True(foot.Down));
+    }
+
+    [Fact]
     public void StartingWalkingTurningAndStoppingNeverDragsAShoe()
     {
         var w = new Watch();
