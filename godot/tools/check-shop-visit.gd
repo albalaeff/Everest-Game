@@ -33,23 +33,69 @@ func tour():
     for i in 24:
         await physics_frame
     check_storefronts()
-    # Keep the live pedestrians and move to the doorway after they pass.
-    for i in [34,31,41]:
+    var camera := root.get_camera_3d()
+    var detail := Camera3D.new()
+    detail.near = .025
+    detail.cull_mask = camera.cull_mask
+    current_scene.add_child(detail)
+    for i in [42,43,44,45,46,47,48,49,50,51,52,53,54,55,56,11,12,13,24,25,26,37,38,39,14,9,15,59,62]:
         var room = current_scene.get_node("ShopRoom%d"%i)
-        var key_name := "%02d-%s-%d" % [i,room._trade,room._layout]
-        await place(room,.05,1.45,0.,-.115,key_name+"-street")
-        for tick in 110:
+        var label := "%02d-%s-%d" % [i,room._trade,room._layout]
+        var start: Vector3 = room.to_global(Vector3(.11,0,-4.58))
+        start.y = floor_at(start)+.032
+        feet.position = start
+        feet.velocity = Vector3.ZERO
+        feet.reset_physics_interpolation()
+        for tick in 18:
             await physics_frame
-        await shot(room,key_name+"-pause")
-        await place(room,-.06,.51,0.,-.11,key_name+"-door")
-        await place(room,.05,-1.29,0.,-.175,key_name+"-aisle")
-    await place(current_scene.get_node("ShopRoom25"),-.32,-2.25,PI*.5,-.135,"collection")
-    await place(current_scene.get_node("ShopRoom38"),.32,-2.14,-PI*.5,-.14,"consultation")
-    await place(current_scene.get_node("ShopRoom41"),0.,-3.37,-PI*.5,-.39,"cold-cases")
-    await place(current_scene.get_node("ShopRoom55"),.82,3.83,.19,.065,"mountain-tea")
+        var s := -1. if room._layout == 1 else 1.
+        var bay: float = s * (room.half_width()-.52)
+        if i in [42,43,44,45,46,13,14,59]:
+            await close_look(detail,room,Vector3(0,1.61,.73),Vector3(0,1.1,-4.35),68.,label+"-entrance")
+        if i >= 42 and i <= 56:
+            var z: float = -3.37+s*((room._layout+1)%3-1)*1.12
+            await close_look(detail,room,Vector3(bay-s*1.35,1.47,z+.14),Vector3(bay-s*.17,1.15,z),49.,label+"-bench")
+            camera.make_current()
+            await look(room,0.,-.72)
+            key(KEY_E,true)
+            key(KEY_E,false)
+            for tick in 33:
+                await physics_frame
+            if not room._offered or room._slide < .99:
+                fail("Tray failed "+label,feet.position)
+            await close_look(detail,room,Vector3(.25,1.321,-5.072),Vector3(.126,1.137,-5.466),38.,label+"-item")
+            camera.make_current()
+            key(KEY_E,true)
+            key(KEY_E,false)
+            for tick in 30:
+                await physics_frame
+            if room._offered or room._slide > .01:
+                fail("Tray return "+label,feet.position)
+        else:
+            await close_look(detail,room,Vector3(-s*.33,1.61,-3.34),Vector3(bay,1.13,-3.37),45.,label+"-bench")
+        if i in [43,45,11,12,13,59,62,14,15]:
+            var x: float = 1.60-room.half_width()+.19
+            await close_look(detail,room,Vector3(x+.22,1.37,-4.96),Vector3(x,1.162,-5.51),46.,label+"-pack")
+        camera.make_current()
+        await physics_frame
+    detail.queue_free()
+    if FileAccess.get_file_as_string("user://saves/kathmandu.txt") != "KTM2:0":
+        fail("Changed inventory",feet.position)
     Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
     print("SHOP TOUR failures=",failures)
     quit(1 if failures else 0)
+
+func close_look(camera: Camera3D, room: Node3D, eye: Vector3, target: Vector3, fov: float, label: String):
+    camera.fov = fov
+    camera.global_position = room.to_global(eye)
+    camera.look_at(room.to_global(target),Vector3.UP)
+    camera.reset_physics_interpolation()
+    camera.make_current()
+    for j in 3:
+        await process_frame
+    if root.get_camera_3d() != camera:
+        fail("Camera changed",feet.position)
+    await shot(room,label)
 
 func look(room: Node3D, angle: float, pitch: float):
     var camera := root.get_camera_3d()
@@ -69,15 +115,4 @@ func shot(room: Node3D, label: String):
         fail("Missing " + label,feet.position)
     print("SHOP VIEW ",label," local=",room.to_local(feet.position)," camera=",room.to_local(root.get_camera_3d().global_position))
     await physics_frame
-
-func place(room: Node3D, x: float, z: float, yaw: float, pitch: float, label: String):
-    var start := room.to_global(Vector3(x,0,z))
-    start.y = floor_at(start)+.026
-    feet.position = start
-    feet.velocity = Vector3.ZERO
-    feet.reset_physics_interpolation()
-    for i in 15:
-        await physics_frame
-    await look(room,yaw,pitch)
-    await shot(room,label)
 
