@@ -39,24 +39,24 @@ internal sealed partial class Precinct
         Slab(Divider, HalfWidth, -Front, 0, Balcony, Sand);
         Slab(-HalfWidth, Divider, -7.8f, 0, RoofY, Slate);
         Slab(Divider, HalfWidth, -Front, 0, RoofY, Slate);
-        Wall(new(-.90f, 5.31f, -7.69f), new(14.6f, 10.22f, .22f), "e5cba8");
-        Wall(new(7.94f, 5.31f, -7.69f), new(.52f, 10.22f, .22f), "e5cba8");
+        ShellWall(new(-.90f, 5.31f, -7.69f), new(14.6f, 10.22f, .22f), "e5cba8");
+        ShellWall(new(7.94f, 5.31f, -7.69f), new(.52f, 10.22f, .22f), "e5cba8");
         float low = .20f;
         foreach (float level in new[] { Porch, Balcony })
         {
             float sill = level + 3.49f;
-            Wall(new(7.04f, (low + sill) / 2, -7.69f), new(1.28f, sill - low, .22f), "b9553e");
+            ShellWall(new(7.04f, (low + sill) / 2, -7.69f), new(1.28f, sill - low, .22f), "b9553e");
             Window(7.04f, sill, -7.69f, 1.28f, 1.23f, 2, true);
             low = sill + 1.23f;
         }
-        Wall(new(7.04f, (low + RoofY) / 2, -7.69f), new(1.28f, RoofY - low, .22f), "b9553e");
+        ShellWall(new(7.04f, (low + RoofY) / 2, -7.69f), new(1.28f, RoofY - low, .22f), "b9553e");
         foreach (int s in new[] { -1, 1 })
         {
-            Wall(new(s * 8.1f, 5.31f, -3.79f), new(.20f, 10.22f, 7.58f), Saffron);
-            Wall(new(s * Divider, 5.28f, -4.81f), new(.2f, 9.88f, 5.54f), "af5740");
+            ShellWall(new(s * 8.1f, 5.31f, -3.79f), new(.20f, 10.22f, 7.58f), Saffron);
+            ShellWall(new(s * Divider, 5.28f, -4.81f), new(.2f, 9.88f, 5.54f), "af5740");
         }
         // The neighbouring great wheel is already a separate, working room.
-        Wall(new(-6.17f, 5.28f, -2.15f), new(3.66f, 9.88f, .22f), Saffron);
+        ShellWall(new(-6.17f, 5.28f, -2.15f), new(3.66f, 9.88f, .22f), Saffron);
         foreach (float y in new[] { Porch, Balcony })
         {
             Slab(4.34f, 5.82f, -7.58f, -Rear, y + 2.34f, Sand);
@@ -91,8 +91,19 @@ internal sealed partial class Precinct
         Hit(at, size);
     }
 
+    // Only the permanent masonry can hide the city behind it. Inset each
+    // occluder inside its own block so the windows and stairwell stay open.
+    private void ShellWall(Vector3 at, Vector3 size, string colour)
+    {
+        Wall(at, size, colour);
+        _guru.AddChild(new OccluderInstance3D
+        {
+            Position = at, Occluder = new BoxOccluder3D { Size = size - Vector3.One * .04f }
+        });
+    }
+
     private void Slab(float x0, float x1, float z0, float z1, float y, string colour, float depth = .20f) =>
-        Wall(new((x0 + x1) / 2, y - depth / 2, (z0 + z1) / 2), new(x1 - x0, depth, z1 - z0), colour);
+        ShellWall(new((x0 + x1) / 2, y - depth / 2, (z0 + z1) / 2), new(x1 - x0, depth, z1 - z0), colour);
 
     private void Stair(Flight f)
     {
@@ -105,7 +116,9 @@ internal sealed partial class Precinct
         var middle = Point(0, lift / 2, f.Run / 2);
         // Only the capsule rides the continuous carrier. Foot rays see level tread tops.
         Hit(middle - slope.Y * .095f, new(f.Width + .04f, .19f, length + .025f), slope, _slopes);
-        _j.Box(middle - slope.Y * .11f, new(f.Width + .04f, .21f, length), "b66851", Stone, slope);
+        // Let the stone overhang the support by 20 mm on each side. Flush
+        // sides put two different colours in the same plane through the rails.
+        _j.Box(middle - slope.Y * .11f, new(f.Width, .21f, length), "b66851", Stone, slope);
         for (int i = 0; i < f.Count; i++)
         {
             float up = (i + 1) * f.Rise, along = i * f.Going;

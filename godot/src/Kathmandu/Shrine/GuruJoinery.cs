@@ -51,6 +51,7 @@ internal sealed class GuruJoinery
                 float tooth = rng.NextSingle() - .5f;
                 heights[y * n + x] = finish switch
                 {
+                    Finish.Stone => .13f * tooth + .07f * Sin(5 * u + 2 * v + 3 * Sin(4 * v)),
                     Finish.Timber => grain + tooth * .16f,
                     Finish.Paint => .34f * grain + tooth * .075f,
                     Finish.Gold => .06f * Sin(24 * u + 3 * Sin(12 * v)) + tooth * .06f,
@@ -61,6 +62,8 @@ internal sealed class GuruJoinery
                 float brush = Sin(6 * u + 3 * Sin(v)) * Sin(5 * v + Sin(3 * u));
                 float light = finish switch
                 {
+                    // Keep fine stone grain without the regular brush grid on the long flights.
+                    Finish.Stone => .938f + .06f * tooth + .012f * Sin(2 * u + Sin(3 * v) + 2 * Sin(u - v)),
                     Finish.Timber => .84f + .25f * grain + .04f * brush,
                     Finish.Paint => .938f + .067f * grain + .04f * brush,
                     Finish.Steel => .978f + .014f * tooth,
@@ -122,6 +125,7 @@ internal sealed class GuruJoinery
             m.NormalTexture = Relief(f, out var grain);
             m.AlbedoTexture = grain;
             m.NormalScale = .64f;
+            if (f == Finish.Stone) m.TextureFilter = BaseMaterial3D.TextureFilterEnum.LinearWithMipmapsAnisotropic;
         }
         return _surface[f] = m;
     }
