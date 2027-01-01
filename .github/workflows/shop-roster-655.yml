@@ -31,6 +31,7 @@ jobs:
           Write-Host "SHOP SOURCE $env:SUBJECT"
           Copy-Item ../probe/godot/tools/check-shop-visit.gd tools/check-shop-visit.gd
           Copy-Item ../probe/.github/kathmandu/PlotValley655.txt src/Kathmandu/Valley.cs
+          Copy-Item ../probe/.github/kathmandu/PlotHouses655.txt src/Kathmandu/Valley.Houses.cs
           Copy-Item ../probe/.github/kathmandu/PlotGrade655.txt tools/check-kathmandu-grade.gd
           $file = 'src/Kathmandu/Valley.Houses.cs'
           $text = Get-Content $file -Raw
