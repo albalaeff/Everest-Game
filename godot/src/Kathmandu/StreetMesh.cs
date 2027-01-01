@@ -157,6 +157,25 @@ internal sealed class StreetMesh
     internal void Board(Vector3 centre, float yaw, Vector3 size, Color rim, int slot, bool projecting = false) =>
         Add(_box, centre, size, rim, new Basis(Vector3.Up, yaw), Finish.Lettering, 1, slot + (projecting ? 40 : 0));
 
+    public void Sign(Vector3 position, float angle, string text, float height, Color color, float distance = 48)
+    {
+        _root.AddChild(new Label3D
+        {
+            Text = text,
+            Position = position + Vector3.Up * Offset,
+            Rotation = Vector3.Up * angle,
+            FontSize = 56,
+            Font = GD.Load<Font>(text[0] >= '\u0900' && text[0] <= '\u097f' ?
+                "res://fonts/NotoSansDevanagari.ttf" : "res://fonts/Inter.ttf"),
+            PixelSize = height / 50,
+            Modulate = color,
+            OutlineSize = 0,
+            Shaded = false,
+            VisibilityRangeEnd = distance,
+            DoubleSided = false
+        });
+    }
+
     /// <summary>Every box of the streets and landmarks, for the seam check.</summary>
     internal void Trace(Houses.Seams seams)
     {

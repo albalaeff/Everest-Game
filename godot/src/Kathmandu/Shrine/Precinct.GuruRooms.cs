@@ -64,7 +64,7 @@ internal sealed partial class Precinct
         {
             PaintedCeiling();
             for (int i = 0; i < 4; i++)
-                _j.Box(new(0, .009f + .001f * i, -4.23f), new(2.35f - .125f * i, .003f, 2.35f - .125f * i),
+                _j.Box(new(0, .009f + .0015f * i, -4.23f), new(2.35f - .125f * i, .003f, 2.35f - .125f * i),
                     i % 2 == 0 ? Umber : "dd9c6e", Stone, new Basis(Vector3.Up, PI / 4));
         }
         foreach (int s in new[] { -1, 1 })
@@ -97,7 +97,7 @@ internal sealed partial class Precinct
         foreach (int s in new[] { -1, 1 })
         {
             float x = s * 4.118f;
-            _j.Box(new(x, .503f, -4.902f), new(.035f, 1, 5.226f), "60212b", Timber);
+            _j.Box(new(x, .503f, -4.902f), new(.035f, 1, 5.24f), "60212b", Timber);
             foreach (float h in new[] { .118f, .885f, 1.01f, 3.824f, 4.32f, 4.425f })
             {
                 _j.Box(new(s * 4.076f, h, -4.914f), new(.072f, .082f, 5.204f), h < 1 ? Umber : "902822", Timber);
@@ -141,11 +141,11 @@ internal sealed partial class Precinct
     {
         // Dark painted coffers, with scalloped edges on the front of the
         // cross beam. Keep the row of suspended lights in the central bay.
-        _j.Box(new(0, 4.813f, -4.92f), new(8.26f, .04f, 5.30f), "264044");
+        _j.Box(new(0, 4.813f, -4.92f), new(8.26f, .04f, 5.31f), "264044");
         foreach (float x in new[] { -3.92f, -2.10f, -.94f, .94f, 2.10f, 3.92f })
         {
             _j.Box(new(x, 4.711f, -4.92f), new(.168f, .172f, 5.30f), "602a26");
-            _j.Box(new(x, 4.618f, -4.92f), new(.19f, .022f, 5.30f), "1b7771");
+            _j.Box(new(x, 4.618f, -4.92f), new(.19f, .022f, 5.29f), "1b7771");
             _j.Box(new(x, 4.603f, -4.92f), new(.059f, .014f, 5.30f), "c69758");
         }
         foreach (float h in new[] { 4.49f, 4.76f })

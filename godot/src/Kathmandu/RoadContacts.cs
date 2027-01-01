@@ -118,8 +118,11 @@ internal sealed class RoadContacts
             HoodContact(point, _day.Wetness, speed);
             return;
         }
+        inside |= Shechen.Site.Inside(point) > .5f;
         float exposed = inside || Canopy(point) ? 0 : 1 - StreetWeather.CoverAt(point);
         var surface = inside ? new RoadSurface(GroundKind.Concrete) : RoadSurface.At(point);
+        if (!inside && (Shechen.Site.Raised(point) > 0 || surface.Kind == GroundKind.Soil && Shechen.Site.OnWay(point, 1)))
+            surface = new RoadSurface(GroundKind.Stone);
         float water = exposed > 0 && _day.Puddles > 0 ? exposed * Water(point, surface) : 0;
         float damp = exposed * Math.Max(rain, _day.Wetness);
         if (landing) water = Math.Max(water, .5f * damp);

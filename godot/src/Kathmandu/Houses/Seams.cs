@@ -120,7 +120,7 @@ internal sealed class Seams
     }
 
     /// <summary>Prints every kind of clash with the area it covers, and returns how many are big enough to notice.</summary>
-    internal int Report(float gap)
+    internal int Report(float gap, float minimumArea = Passed)
     {
         Parallel.ForEach(_faces, pair =>
         {
@@ -137,7 +137,7 @@ internal sealed class Seams
         });
         foreach (var ((a, b), f) in _found.OrderByDescending(f => f.Value.Area).Take(200))
             GD.Print($"KTM SEAM {f.Area:F2} m2 in {f.Count}, up to {f.Size.X:F2} x {f.Size.Y:F2}, {f.Gap * 1000:F1} mm apart: {a} | {b} facing {f.Way.X:F1} {f.Way.Y:F1} {f.Way.Z:F1} at {f.Where.X:F2} {f.Where.Y:F2} {f.Where.Z:F2}");
-        int clashes = _found.Count(f => f.Value.Area >= Passed);
+        int clashes = _found.Count(f => f.Value.Area >= minimumArea);
         GD.Print($"KTM SEAMS COMPLETE faces={_faces.Values.Sum(f => f.Count)} failures={clashes}");
         return clashes;
     }

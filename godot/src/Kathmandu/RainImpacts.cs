@@ -85,7 +85,7 @@ internal sealed class RainImpacts
             if (_roof.Eave(eye) is { } lip)
             {
                 // Runoff leaves the low edge even as the sky clears.
-                var p = lip with { Y = _grade.Height(lip) };
+                var p = lip with { Y = _grade.WalkHeight(lip) };
                 if (StreetWeather.CoverAt(p) == 0 && lip.Y > p.Y && lip.Y - p.Y < 7)
                     _marks[_count++] = new(p, Vector3.Up, .23f, .22f, null);
             }

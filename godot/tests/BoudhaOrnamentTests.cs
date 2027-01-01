@@ -69,4 +69,43 @@ public class BoudhaOrnamentTests
             Assert.InRange(section.Max(p => p.Y), x == 0 ? 1.58f : .84f, x == 0 ? 1.86f : 1.12f);
         }
     }
+
+    [Fact]
+    public void Close_casting_keeps_the_two_oval_plates_and_wheel_round()
+    {
+        var group = Read("Dharma_0", "gilt");
+
+        // Bound the gap between a straight mesh edge and the true arc, including
+        // the closing edge. Undo the plates' 2:1 squash before measuring it.
+        static void CheckRim(IEnumerable<Vector2> rim, float radius)
+        {
+            var angles = rim.Where(p => Math.Abs(p.Length() - radius) < .0001f)
+                .Select(p => MathF.Atan2(p.Y, p.X)).Order().ToArray();
+            Assert.NotEmpty(angles);
+            float step = angles.Append(angles[0] + MathF.Tau).Skip(1).Zip(angles, (b, a) => b - a).Max();
+            Assert.InRange(radius * (1 - MathF.Cos(step / 2)), 0, .0002f);
+        }
+
+        CheckRim(group.Where(p => Math.Abs(p.Z) < .0001f)
+            .Select(p => new Vector2(p.X, p.Y - 1.152f)), .534f);
+        foreach (float x in new[] { -1.041f, 1.041f })
+            CheckRim(group.Where(p => p.Y is > .06f and < .09f)
+                .Select(p => new Vector2(p.X - x, 2 * p.Z)), .44f);
+    }
+
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(1)]
+    public void Close_deer_have_raised_ears_and_folded_forelegs_on_the_plate(int side)
+    {
+        var deer = Read("Dharma_0", "gilt").Select(p => p with { X = side * p.X - 1.041f })
+            .Where(p => Math.Abs(p.X) < .44f && p.Y > .25f).ToArray();
+        foreach (int face in new[] { -1, 1 })
+        {
+            var ear = deer.Where(p => p.X is > -.19f and < -.12f && p.Z * face > .09f);
+            Assert.Contains(ear, p => p.Y > .989f);
+            Assert.Contains(ear, p => p.Y is > .90f and < .945f);
+            Assert.Contains(deer, p => p.X is > -.26f and < -.19f && p.Y is > .263f and < .275f && p.Z * face > .10f);
+        }
+    }
 }
