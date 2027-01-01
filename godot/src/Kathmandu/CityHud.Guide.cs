@@ -30,7 +30,7 @@ public partial class CityHud
         var p = input.Position / _scale - _pageOffset;
         int place = new CityGuide(_width).Pick(p);
         if (p.X is >= 21 and < 279 && p.Y is >= 429 and < 591)
-            place = CityGuide.Nearby(Game.Player)[(int)(p.Y-429)/54];
+            place = Valley.GuideSites.Nearby(Game.Player)[(int)(p.Y-429)/54];
         if (place >= 0 && place != Game.Selection)
         {
             Game.Selection = place;
@@ -117,13 +117,13 @@ public partial class CityHud
         Text("N E A R B Y",24,414,15,Saffron,true);
         Text("Straight line",188,414,14,new("c3d7c9"));
         int k = 0;
-        foreach (int i in CityGuide.Nearby(Game.Player))
+        foreach (int i in Valley.GuideSites.Nearby(Game.Player))
         {
             float y = 429 + 54*k++;
             if (i == n) Rect(21,y,257,52,new("2b5350"));
             Illustration(i,new(48,y+25),47);
             Text(i == 18 ? "Shechen" : CityGuide.Entry(i).Title,80,y+32,17,Cream,true);
-            string distance = Metres(Flat(Game.Player).DistanceTo(Flat(Places[i].Point)));
+            string distance = Metres(Flat(Game.Player).DistanceTo(Flat(Valley.GuideSites.Centre(i))));
             Text(distance,270-_font.GetStringSize(distance,fontSize:14).X,y+32,14,new("d4e7db"));
         }
         DrawRect(Accept,Saffron);
@@ -152,8 +152,8 @@ public partial class CityHud
     {
         const float x = 334, y = 683;
         Locator(new(x+4,y),0,11);
-        int close = CityGuide.Nearby(Game.Player)[0];
-        var d = Flat(Game.Player) - Flat(Places[close].Point);
+        int close = Valley.GuideSites.Nearby(Game.Player)[0];
+        var d = Flat(Game.Player) - Flat(Valley.GuideSites.Centre(close));
         string location = close == 18 ? "Shechen" : CityGuide.Entry(close).Title;
         string[] directions = ["E", "SE", "S", "SW", "W", "NW", "N", "NE"];
         string bearing = directions[(Mathf.RoundToInt(d.Angle()*4/Mathf.Pi)+8)%8];
@@ -269,15 +269,6 @@ public partial class CityHud
         DrawRect(box,Paper);
         Vector2 span = box.Size/scale;
         DrawTextureRectRegion(ground.Plate, box, new(GuideGround.Origin + here - span/2, span));
-        if (!Game.Driving)
-            foreach (var (wall,normal) in ground.Doors)
-            {
-                var p = At(wall);
-                if (!box.Grow(-6).HasPoint(p)) continue;
-                var d = Flat(normal).Orthogonal()*3;
-                DrawLine(p-d,p+d,Ink,4,true);
-                DrawLine(p-d,p+d,Saffron,2,true);
-            }
         if (Game.Collected && !Game.OnWalk) Trace(Game.Route, At,box.Grow(-6));
         for (int i=0; i<Places.Length; ++i)
         {
@@ -290,6 +281,15 @@ public partial class CityHud
             var ratio = print.GetSize()/size;
             DrawTextureRectRegion(print,crop,new((crop.Position-symbol.Position)*ratio,crop.Size*ratio));
         }
+        if (!Game.Driving)
+            foreach (var (wall,normal) in ground.Doors)
+            {
+                var p = At(wall);
+                if (!box.Grow(-6).HasPoint(p)) continue;
+                var d = Flat(normal).Orthogonal()*3;
+                DrawLine(p-d,p+d,Ink,4,true);
+                DrawLine(p-d,p+d,Saffron,2,true);
+            }
         var car = At(Game.Vehicle.Position);
         if (!Game.Driving && box.Grow(-10).HasPoint(car)) Parked(car,center);
         Locator(center,Game.Heading,13);

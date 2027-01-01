@@ -63,10 +63,10 @@ public class CityGuideTests
     {
         for (int i = 0; i < Places.Length; i++)
         {
-            var here = Places[i].Point;
-            var nearest = CityGuide.Nearby(here + Vector3.Up * 18);
+            var here = Sites.Centre(i);
+            var nearest = Sites.Nearby(here + Vector3.Up * 18);
             Assert.Equal(i, nearest[0]);
-            Assert.Equal(Enumerable.Range(0, Places.Length).OrderBy(n => Places[n].Point.DistanceTo(here)).Take(3), nearest);
+            Assert.Equal(Enumerable.Range(0, Places.Length).OrderBy(n => Sites.Centre(n).DistanceTo(here)).Take(3), nearest);
         }
     }
 }

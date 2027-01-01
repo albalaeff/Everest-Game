@@ -17,6 +17,14 @@ internal sealed partial class CityGuide(float width, CityGuide.Sites sites)
     internal readonly record struct Sites(Vector3 Tower, Vector3 Palace, Vector3 GardenHouse,
         Vector3 Duplex, Vector3 Hill, Vector3 Pashupati, Vector3 Krishna)
     {
+        internal int[] Nearby(Vector3 player)
+        {
+            var sites = this;
+            player.Y = 0;
+            return Enumerable.Range(0, Places.Length)
+                .OrderBy(i => sites.Centre(i).DistanceSquaredTo(player)).Take(3).ToArray();
+        }
+
         internal Vector3 Centre(int i)
         {
             switch (i)
@@ -76,7 +84,9 @@ internal sealed partial class CityGuide(float width, CityGuide.Sites sites)
 
     internal Rect2 Picture(int i)
     {
-        var w = Entry(i).PrintWidth;
+        float w = Entry(i).PrintWidth;
+        // Ason and Ratna Park are only 66 m apart across the plan.
+        if (i is 2 or 5) w *= Scale / .50f;
         Vector2 size = new(w, w*5/6f);
         return new(At(sites.Centre(i)) - size/2, size);
     }
@@ -89,6 +99,7 @@ internal sealed partial class CityGuide(float width, CityGuide.Sites sites)
         var gap = (r.Size + size)/2 + Vector2.One*2;
         var offset = e.Caption switch
         {
+            Side.Left when i == 4 => Vector2.Left*(gap.X + 24), // clear the ring road
             Side.Left => Vector2.Left*gap.X + (i == 7 ? Vector2.Up*10 : Vector2.Zero),
             Side.Right => Vector2.Right*gap.X,
             Side.Above => Vector2.Up*gap.Y,
@@ -105,9 +116,6 @@ internal sealed partial class CityGuide(float width, CityGuide.Sites sites)
             if (At(Places[i].Point).DistanceSquaredTo(mouse) < 64) return i;
         return -1;
     }
-
-    internal static int[] Nearby(Vector3 player) => Enumerable.Range(0, Places.Length)
-        .OrderBy(i => Places[i].Point.DistanceSquaredTo(player with { Y = 0 })).Take(3).ToArray();
 
     internal static float Length(Vector3[] path)
     {
