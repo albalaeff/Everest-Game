@@ -43,6 +43,7 @@ internal static partial class Streets
         new("Summit Oxygen",P(99,-52),0,[2]),
         new("Ason Provisions",P(-438,-55),Mathf.Pi,[3,4])
     ];
+    internal static readonly Vector3 ShechenGate = Shechen.Site.Point(0, ShechenPlan.StreetGate);
     internal static readonly (string Name, Vector3 Point)[] Places =
     [
         ("Thamel  /  Khumbu Alpine",Shops[0].Door), ("Maitidevi  /  Summit Oxygen",Shops[1].Door),
@@ -54,7 +55,8 @@ internal static partial class Streets
         ("Lazimpat",P(-292,-316)), ("Baluwatar",P(-35,-338)),
         ("Swayambhunath  /  East stair",P(-667,-154)), ("Pashupatinath  /  West",P(440,-106)),
         ("Patan  /  Krishna Mandir",P(-42,390)), ("Baneshwor",Baneshwor),
-        ("Bhaktapur  /  Outskirts",Koteshwor.Lerp(Baneshwor,.12f))
+        ("Bhaktapur  /  Outskirts",Koteshwor.Lerp(Baneshwor,.12f)),
+        ("Shechen Monastery",ShechenGate)
     ];
     // The way round the houses that ring the stupa, east about.
     internal static readonly Vector3[] BoudhaRing =
@@ -63,9 +65,8 @@ internal static partial class Streets
         Stupa + P(-37, -88), Stupa + P(-88, -36), Stupa + P(-88, 30), Stupa + P(-60, 74), Boudha
     ];
     internal static readonly List<Street> Roads = [];
-    // Where one goes on by foot, to the mouth of the lane that opens on the stupa's square: the guide knows it, traffic doesn't.
-    private static readonly Street _toStupa = new(Boudha, Stupa + P(0, BoudhaPlan.LaneEnd), 2 * BoudhaPlan.Lane);
-    internal static IEnumerable<Street> Ways => Roads.Append(_toStupa);
+    internal static readonly Street[] Footpaths, Ways;
+    private static readonly Street[] _outsideSquare;
 
     static Streets()
     {
@@ -102,6 +103,45 @@ internal static partial class Streets
         Link(7, Dillibazar, P(113, 81), Baneshwor);
         Link(7, P(113, 81), Maitidevi);
         Link(7, P(387, 149), Gate);
+
+        // Split the north edge only for directions. Its midpoint is the walk
+        // to Shechen, but the road geometry and traffic junctions stay intact.
+        var approach = ShechenPlan.Approach;
+        var exit = Shechen.Site.World(approach[0]);
+        var streets = new List<Street>(Roads);
+        int edge = streets.FindIndex(r => r.A == BoudhaRing[4] && r.B == BoudhaRing[5]);
+        var north = streets[edge];
+        streets[edge] = north with { B = exit };
+        streets.Add(north with { A = exit });
+        var walks = new List<Street>();
+        for (int i = 1; i < approach.Length; i++)
+        {
+            var end = Shechen.Site.World(approach[i]);
+            walks.Add(new(Shechen.Site.World(approach[i - 1]), end, 2 * Shechen.Site.HalfWidth(i)));
+            if (end == ShechenGate) break;
+        }
+        _outsideSquare = [.. streets, .. walks];
+
+        // Connect both halves of the kora at exact shared endpoints. A walker
+        // on the square can leave by the north opening without crossing the wall.
+        var south = Stupa + P(0, BoudhaPlan.Kora);
+        var opening = Stupa - P(0, BoudhaPlan.Kora);
+        walks.Add(new(Boudha, south, 2 * BoudhaPlan.Lane));
+        walks.Add(new(opening, exit, 2 * BoudhaPlan.Lane));
+        foreach (int side in new[] { -1, 1 })
+        {
+            var previous = south;
+            for (int i = 1; i <= BoudhaPlan.Sides; i++)
+            {
+                float angle = side * i * Mathf.Pi / BoudhaPlan.Sides;
+                var next = i == BoudhaPlan.Sides ? opening :
+                    Stupa + P(Mathf.Sin(angle), Mathf.Cos(angle)) * BoudhaPlan.Kora;
+                walks.Add(new(previous, next, BoudhaPlan.KoraOut - BoudhaPlan.KoraIn));
+                previous = next;
+            }
+        }
+        Footpaths = [.. walks];
+        Ways = [.. streets, .. walks];
     }
 
     // Insert the two projections into the graph so a marker halfway down a block
@@ -109,8 +149,11 @@ internal static partial class Streets
     internal static Vector3[] Guide(Vector3 from, Vector3 to)
     {
         from.Y = to.Y = 0;
-        var begin = Ways.MinBy(r => r.Distance(from));
-        var end = Ways.MinBy(r => r.Distance(to));
+        // Never use the pedestrian square as a shortcut between outside streets.
+        var ways = from.DistanceTo(Stupa) < BoudhaPlan.LaneEnd || to.DistanceTo(Stupa) < BoudhaPlan.LaneEnd
+            ? Ways : _outsideSquare;
+        var begin = ways.MinBy(r => r.Distance(from));
+        var end = ways.MinBy(r => r.Distance(to));
         var start = begin.Nearest(from);
         var target = end.Nearest(to);
         if (begin == end) return [from, start, target, to];
@@ -132,7 +175,7 @@ internal static partial class Streets
             if (cost > distances[a]) continue;
             if (a == start) { Visit(a, begin.A); Visit(a, begin.B); }
             if (a == end.A || a == end.B) Visit(a, target);
-            foreach (var road in Ways)
+            foreach (var road in ways)
             {
                 if (a == road.A) Visit(a, road.B);
                 if (a == road.B) Visit(a, road.A);

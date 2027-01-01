@@ -22,6 +22,7 @@ public partial class City : Node3D
     internal ExpeditionCar Vehicle = null!;
     internal Vector3 Player => Vehicle.Driving ? Vehicle.Position : _feet.Position;
     internal Vector3[] Route = [];
+    internal float RouteAccent { get; private set; }
     internal string Notice = "";
     internal float Toast;
     internal string Prompt = "";
@@ -252,7 +253,9 @@ public partial class City : Node3D
             case Page.Map:
                 _walkingTour = false;
                 Target = Selection;
-                _nav = 0;
+                Route = Guide(Player, Places[Target].Point);
+                RouteAccent = 1;
+                _nav = .32f;
                 break;
             case Page.Passport:
                 Trip.Clear();
@@ -465,6 +468,7 @@ public partial class City : Node3D
         if (GreetingRudi) Prompt = "G   Let Rudi down";
         if (!Driving && !AtDoor && Prompt == "" && !held && _greeting.Ready(_yaw)) Prompt = "E   Say hello";
         if (FlightActive) Prompt = "";
+        RouteAccent = Mathf.MoveToward(RouteAccent, 0, dt / .15f);
         _nav -= dt;
         if (_nav <= 0)
         {

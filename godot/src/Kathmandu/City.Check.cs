@@ -377,9 +377,38 @@ public partial class City
                 SaveView("thamel", review);
             }
             Stand(Streets.P(-469, -272), 0);
-            Open(Page.Map);
-            await Capture("map");
-            Open(Page.Play);
+            void MapKey(Key code)
+            {
+                using var key = new InputEventKey { Pressed = true, Keycode = code };
+                _hud._Input(key);
+            }
+            var gateTurn = Shechen.Site.Point(0, ShechenPlan.StreetGate);
+            MapKey(Key.M);
+            MapKey(Key.Up);
+            Verify(Panel == Page.Map && Streets.Places[Selection].Point == gateTurn, "select Shechen on the map");
+            using (var map = await View())
+            {
+                MapKey(Key.Enter);
+                await Frames(2);
+                Verify(Panel == Page.Play && Collected && Route[^1] == gateTurn && RouteAccent is > 0 and < 1,
+                    "accept Shechen route and accent the first segment");
+                await Frames(10);
+                Verify(RouteAccent == 0 && Route[^1] == gateTurn, "settle the route within 180 ms");
+                MapKey(Key.M);
+                Verify(Selection == Target && Streets.Places[Target].Point == gateTurn, "remember Shechen selection");
+                MapKey(Key.Escape);
+                var corner = Shechen.Site.World(ShechenPlan.Approach[^4]);
+                var along = corner.DirectionTo(gateTurn);
+                Stand(corner, Mathf.Atan2(-along.X, -along.Z));
+                await Frames(24);
+                Verify(Route[0].DistanceTo(corner) < 1 && Route[^1] == gateTurn, "guide down the final Shechen lane");
+                using var approach = await View();
+                var size = map.GetSize();
+                using var sheet = Image.CreateEmpty(size.X, 2 * size.Y, false, map.GetFormat());
+                sheet.BlitRect(map, new Rect2I(Vector2I.Zero, size), Vector2I.Zero);
+                sheet.BlitRect(approach, new Rect2I(Vector2I.Zero, size), new Vector2I(0, size.Y));
+                SaveView("map", sheet);
+            }
             Stand(Streets.Stupa + Streets.P(0, 55), 0);
             _pitch = .36f;
             await Capture("boudha");

@@ -11,20 +11,24 @@ public class ShechenPlanTests
     [Fact]
     public void The_map_leads_to_the_street_gate_by_the_north_lane_in_both_directions()
     {
-        var gate = Streets.Stupa + Streets.P(At(0, StreetGate).X, At(0, StreetGate).Y);
+        var turn = At(0, StreetGate);
+        var gate = Streets.Stupa + Streets.P(turn.X, turn.Y);
         var marker = Assert.Single(Streets.Places, p => p.Name == "Shechen Monastery");
         Assert.Equal(gate, marker.Point);
         Assert.Equal(marker, Streets.Places[18]);
-        var lane = Approach.TakeWhile(p => p != At(0, StreetGate))
+        var lane = Approach.TakeWhile(p => p != turn)
             .Select(p => Streets.Stupa + Streets.P(p.X, p.Y)).Append(gate).ToArray();
         Assert.DoesNotContain(Streets.Roads, road => road.Distance(gate) < 1);
         var north = Streets.Stupa + Streets.P(0, -BoudhaPlan.Kora);
-        foreach (var start in new[] { Streets.Car, north, Streets.Places[4].Point })
+        var junction = lane[0].Lerp(Streets.BoudhaRing[4], .5f);
+        foreach (var start in new[] { Streets.Car, north, Streets.Places[4].Point, junction })
         {
             var outward = Streets.Guide(start, gate).Distinct().ToArray();
             Assert.Equal(lane, outward.TakeLast(lane.Length));
             Assert.Equal(lane.Reverse(), Streets.Guide(gate, start).Distinct().Take(lane.Length));
-            if (start == north) Assert.Equal(lane, outward.Skip(1));
+            if (start == north || start == junction) Assert.Equal(lane, outward.Skip(1));
+            if (start == Streets.Car) Assert.DoesNotContain(north, outward);
+            if (start == Streets.Places[4].Point) Assert.Contains(north, outward);
             foreach (var (a, b) in outward.Zip(outward.Skip(1)))
             {
                 var nearest = new Street(a, b, 0).Nearest(Streets.Stupa);
