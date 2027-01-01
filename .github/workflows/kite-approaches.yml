@@ -13,7 +13,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04, windows-2025]
+        os: [ubuntu-24.04]
     defaults:
       run:
         shell: bash
@@ -55,9 +55,12 @@ jobs:
                           float room = Max(0, At.Y - _sky.River.Water - .135f);
                           Rise = Max(-Sqrt(2 * 9 * room), Min(0, Rise + 9 * dt));
                       }''')
+          src = src.replace("        Tick(dt);",'''        if (Seed < 8 && At.Y < 4 && (Doing == Soaring.Patrol || Doing == Soaring.Climb || Doing == Soaring.Stoop) && (Since == 0 || (int)(Since * 60) % 15 == 0))
+                      Console.WriteLine($"TRACE {Seed:F2} {Clock:F2} {Doing} since {Since:F2} at {At} rise={Rise:F2} under={_under:F2} hold={_hold:F2}");
+                  Tick(dt);''')
           file.write_text(src)
           tests = Path('tests/Birds/KiteTests.cs')
-          tests.write_text(tests.read_text().replace('Enumerable.Range(1, 32)', 'Enumerable.Range(1, 96)').replace('on tick {i}', 'on tick {i} after {k.Since} s'))
+          tests.write_text(tests.read_text().replace('Enumerable.Range(1, 32)', 'Enumerable.Range(52, 1)').replace('on tick {i}', 'on tick {i} after {k.Since} s'))
           PY
           git diff
-          dotnet test tests --filter FullyQualifiedName~KiteTests --logger "console;verbosity=normal" --nologo
+          dotnet test tests --filter FullyQualifiedName~Patrols_clear_roofs --logger "console;verbosity=detailed" --nologo
