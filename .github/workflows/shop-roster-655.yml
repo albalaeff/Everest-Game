@@ -1,4 +1,4 @@
-name: Compare walk-in rooms with adjacent lots
+name: Walk every showroom in Kathmandu
 on:
   push:
     branches: [qa/655-roster-visits]
@@ -30,12 +30,6 @@ jobs:
           if ((git rev-parse HEAD) -ne $env:SUBJECT) { throw 'Wrong subject' }
           Write-Host "SHOP SOURCE $env:SUBJECT"
           Copy-Item ../probe/godot/tools/check-shop-visit.gd tools/check-shop-visit.gd
-          $file = 'src/Kathmandu/Valley.Houses.cs'
-          $text = Get-Content $file -Raw
-          $at = '        const float cell = 16;'
-          if (!$text.Contains($at)) { throw 'missing start' }
-          $probe = Get-Content ../probe/.github/kathmandu/Plot655.txt -Raw
-          Set-Content $file $text.Replace($at, $probe + [Environment]::NewLine + $at)
       - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: "10.0.x"
@@ -67,16 +61,16 @@ jobs:
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           dotnet build Everest.csproj -c Debug --nologo -warnaserror
 
-      - name: Check shop back walls and plot boundaries
+      - name: Enter all 60 neighbourhood shops using real input on the actual streets
         timeout-minutes: 47
         run: |
           $env:SHOP_VIEWS = (New-Item -ItemType Directory "$env:RUNNER_TEMP/views").FullName
           & $env:GODOT --headless --path . --fixed-fps 60 --script res://tools/check-shop-visit.gd 2>&1 | Tee-Object -FilePath walk.log
           $lines = Get-Content walk.log
-          if ($LASTEXITCODE -or !($lines -match '^CHECKED 63 plots') -or !($lines -match 'SHOP COVERAGE failures=0') -or ($lines -match '(SCRIPT |SHADER )?ERROR:')) {throw 'Walk or sample failed'}
+          if ($LASTEXITCODE -or ($lines -match 'KTM sample ').Count -ne 60 -or !($lines -match 'SHOP COVERAGE failures=0') -or ($lines -match '(SCRIPT |SHADER )?ERROR:')) {throw 'Walk or sample failed'}
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: plots-655
+          name: showroom-walk
           path: godot/walk.log
           retention-days: 7
