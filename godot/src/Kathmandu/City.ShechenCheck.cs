@@ -173,11 +173,11 @@ public partial class City
                         var start = path[i-1];
                         var end = path[i];
                         var side = start.DirectionTo(end).Cross(Vector3.Up);
-                        if (i is 5 or 6 or 8 or 9 or 13 or 14 or 15 or 17)
+                        if (i is 5 or 6 or 8 or 9 or 11 or 12 or 13 or 14 or 15 or 17)
                         {
                             await Go(start.Lerp(end,.24f));
                             await Photo($"along-{i}",Look(start,end),.12f);
-                            if (i is 9 or 13 or 17)
+                            if (i is 9 or 11 or 12 or 13 or 17)
                             {
                                 await Photo($"left-{i}",Look(Player,start.Lerp(end,.48f)-side*3.2f),.19f);
                                 await Photo($"right-{i}",Look(Player,start.Lerp(end,.48f)+side*3.2f),i == 17 ? .02f : .16f);
@@ -191,10 +191,11 @@ public partial class City
                             }
                         }
                         await Go(end);
-                        if (i>=3) await Photo($"turn-{i}",Look(end,path[i+1]),.08f);
+                        if (i>=3) await Photo($"turn-{i}",Look(end,path[i+1]),i==18 ? .245f : .055f);
                         if (i==17)
                         {
                             await Photo("west",Look(Player,Point(-20.5f,54)),.29f);
+                            await Photo("front",Yaw,.265f);
                             await Photo("back",Look(end,start),.19f);
                         }
                         if (i==18) await Photo("south",Yaw+Mathf.Pi,.26f);
@@ -246,7 +247,7 @@ public partial class City
                     }
                     await Go(path[i], i == path.Length-2 ? mode+"-enter" :
                         i == path.Length-3 ? mode+"-climb" : null);
-                    if (i is 4 or 6 or 11 or 14 || i == path.Length-9 || i == path.Length-8)
+                    if (i is 4 or 6 or 10 or 11 or 14 || i == path.Length-9 || i == path.Length-8)
                         await Photo($"{mode}-lane-{i}",Look(path[i],path[i+1]),.04f);
                     if (i == path.Length-8 && !shoulder)
                         await Photo("first-metal",Look(Player,Point(6.8f,Plan.StreetGate+1.04f)),.2f);

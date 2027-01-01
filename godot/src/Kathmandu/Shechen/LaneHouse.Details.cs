@@ -115,14 +115,77 @@ internal sealed partial class LaneHouse
         }
         if (_kind==Laphing)
         {
-            // Folding diamond grille over the closed central shutter.
+            // Top and bottom runners, end stiles and the folding diamond grille.
+            foreach (int side in new[] {-1,1})
+            {
+                Box(middle,1.375f+side*1.078f,.382f,open,.068f,.058f,Iron,range:2);
+                Box(middle+side*2.565f,1.375f,.382f,.063f,2.165f,.058f,Iron,range:2);
+            }
             for (int j=0;j<5;j++)
-                for (int i=-3;i<=3;i++)
+                for (int i=-9;i<=9;i++)
                     for (int s=-1;s<=1;s+=2)
                     {
                         float x = middle+i*.27f, y = .3f+.43f*j;
-                        Span(new(x-s*.135f,y,.34f),new(x+s*.135f,y+.43f,.34f),.028f,Silver);
+                        Span(new(x-s*.135f,y,.384f),new(x+s*.135f,y+.43f,.384f),.028f,Silver);
                     }
+        }
+    }
+
+    private void LodgeFront()
+    {
+        // Paired red ribs climb the yellow returns either side of the narrow stair bay.
+        for (int s=-1;s<=1;s+=2)
+        {
+            for (int i=-1;i<=1;i++)
+                Box(s*(_w/2+.083f),_height/2,-_d/2+i*.283f,.212f,_height,.125f,Rust);
+            Box(s*(_w/2-.26f),_height/2,.107f,.257f,_height,.23f,Lime);
+            Box(s*1.49f,1.45f,1.01f,.207f,3.02f,.21f,Wood,solid:true);
+            Box(s*1.49f,.134f,1.01f,.328f,.46f,.33f,Grey,Finish.Stone,solid:true);
+            Span(new(s*1.49f,2.27f,1.01f),new(s*1.49f,2.894f,.31f),.09f,Wood);
+        }
+        Box(0,2.94f,.649f,3.76f,.202f,1.386f,Lime,solid:true);
+        Box(0,3.024f,.649f,3.841f,.09f,1.491f,Rust);
+        _roofs.Add(At(0,3.072f,.649f),_axes,3.84f,1.49f);
+        for (int i=-3;i<=3;i++) Box(i*.48f,2.796f,.698f,.113f,.127f,1.374f,Wood,range:2);
+        for (int i=-1;i<=1;i++)
+            Box(i*(_w/2-.32f),_height+1.47f,-.39f,.1f,2.45f,.102f,Iron);
+        Box(0,_height+2.7f,-.39f,_w+.32f,.15f,.152f,Rust);
+        Box(0,_height+2.81f,-_d*.358f,_w+.57f,.118f,_d*.81f,Grey,range:0);
+        for (int i=-1;i<=1;i+=2)
+            Box(i*(_w/2-.32f),_height+1.5f,-_d*.723f,.1f,2.52f,.102f,Iron);
+    }
+
+    private void YardGate()
+    {
+        const float z = 1.29f;
+        // A fixed double leaf with masonry lamp piers on a stepped stone sill.
+        Box(0,.811f,z+.124f,3.25f,1.754f,.158f,Wood);
+        _m.Wall(At(0,1.047f,z+.137f),new(3.82f,2.235f,.344f),_yaw);
+        for (int s=-1;s<=1;s+=2)
+        {
+            float x = s*1.78f;
+            float w = _w/2-1.91f, pier = s*(_w/2-w/2);
+            Box(pier,.77f,z,w,1.82f,.23f,new("e4cdac"),Finish.Stucco,1,true);
+            Box(pier,.19f,z,w+.035f,.64f,.301f,Grey,Finish.Stone);
+            Box(pier,1.716f,z,w+.051f,.1f,.315f,Rust);
+            Box(s*(_w/2-.117f),.77f,.61f,.23f,1.82f,1.23f,Cream,Finish.Stucco,1,true);
+            Box(s*(_w/2-.117f),1.716f,.61f,.296f,.1f,1.21f,Rust);
+            Box(x,1.018f,z+.072f,.43f,2.31f,.5f,Cream,Finish.Brick);
+            Box(x,2.16f,z+.072f,.56f,.14f,.593f,Lime);
+            Box(x,2.408f,z+.072f,.241f,.368f,.243f,new("dec284"));
+            Box(x,2.625f,z+.072f,.361f,.094f,.366f,Iron);
+            for (int i=-1;i<=1;i+=2)
+                Box(x+i*.112f,2.405f,z+.192f,.036f,.37f,.032f,Iron,range:2);
+            Box(s*.79f,.879f,z+.217f,1.476f,1.648f,.046f,Rust);
+            for (int j=0;j<10;j++)
+            {
+                float rail = s*(.084f+j*.155f);
+                Box(rail,1.152f,z+.249f,.036f,1.989f,.046f,Iron,range:2);
+                _m.Ball(At(rail,2.146f,z+.249f),new(.069f,.128f,.068f),Ochre,2);
+            }
+            for (int j=0;j<3;j++)
+                Box(s*.773f,.193f+j*.896f,z+.271f,1.523f,.055f,.049f,Iron,range:2);
+            Box(s*.14f,1.004f,z+.324f,.042f,.34f,.073f,Ochre,range:2);
         }
     }
 

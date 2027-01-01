@@ -3,7 +3,7 @@ using System.Numerics;
 
 namespace Everest.Core.Kathmandu;
 
-internal enum Neighbour { Annex, GuestHouse, Balcony, Loggia, Garden, Clinic, Laphing, Workshop, Grocer, Terrace }
+internal enum Neighbour { Annex, GuestHouse, Balcony, Loggia, Garden, Clinic, Laphing, Workshop, Grocer, Terrace, Lodge, Yard }
 
 /// <summary>Metres east and south of Boudha. Front is the outside of the
 /// masonry. Balconies, reveals, downpipes and shop steps project from here.</summary>
@@ -58,6 +58,9 @@ internal static class ShechenPlots
             Shop(Neighbour.Grocer, 7, .53f, -3.45f, 7.6f, 6.5f),
             Shop(Neighbour.Clinic, 8, .48f, 3.44f, 9.4f, 7),
             Shop(Neighbour.Laphing, 8, .53f, -3.42f, 8.4f, 6.8f),
+            Shop(Neighbour.Loggia, 10, .62f, -3.25f, 7.6f, 5.8f),
+            Shop(Neighbour.Lodge, 10, .43f, 3.24f, 7.1f, 6.65f),
+            Shop(Neighbour.Yard, 11, .57f, -4.35f, 6.1f, 4.3f),
             Shop(Neighbour.Balcony, 12, .21f, 2.85f, 8.5f, 6.7f),
             Shop(Neighbour.Workshop, 12, .56f, -2.72f, 9.2f, 6.9f),
             Shop(Neighbour.Terrace, 13, .39f, -2.92f, 8.4f, 7.4f),

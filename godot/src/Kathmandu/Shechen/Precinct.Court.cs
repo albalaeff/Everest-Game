@@ -15,7 +15,9 @@ internal sealed partial class Precinct
         foreach (int side in new[] {-1,1})
         {
             Box(side*11.75f,Court+5.55f,Passage,18.5f,11.1f,7,_cream,Finish.Stucco,0,true);
-            Box(side*23,5.9f,7,6,12.6f,71,_cream,Finish.Stucco,0,true);
+            // Recess the side returns behind the passage facade. The two
+            // volumes share a metre of width at each end of that facade.
+            Box(side*23,5.9f,6.96f,6,12.6f,70.92f,_cream,Finish.Stucco,0,true);
             Box(side*23,12.3f,7,6.9f,.28f,71.6f,_dark,Finish.Paint,0);
             Cover(side*23,12.4f,7,6.9f,71.6f);
             for (int j = -6; j <= 7; j++)
@@ -48,14 +50,21 @@ internal sealed partial class Precinct
                         if (f == 0 && j < 2) continue;
                         float x = side*(1.56f+2.97f*j), y = Court+2.07f + f*3.43f;
                         float z = Passage+3.5f*face;
-                        Box(x,y,z,1.87f,2.18f,.21f,_dark);
-                        Box(x,y,z+.12f*face,1.63f,1.93f,.07f,StreetMesh.Glass,Finish.Window);
-                        Box(x,y,z+.17f*face,.07f,1.94f,.07f,_red);
-                        Box(x,y+.41f,z+.18f*face,1.68f,.08f,.07f,_red);
-                        Box(x,y-1.12f,z+.1f*face,2.12f,.12f,.41f,_white);
-                        Box(x,y+1.13f,z+.15f*face,2.28f,.15f,.62f,_red);
+                        PassageWindow(x,y,z,face);
                     }
             }
+            for (int f=0;f<3;f++)
+                PassageWindow(side*23.41f, Court+2.07f+f*3.43f,42.42f,1);
+            float pipe = side*20.7f;
+            _m.Drum(W(pipe,6.63f,42.73f),.135f,13.28f,new("776150"));
+            for (int j=0;j<7;j++)
+            {
+                Box(pipe,1.13f+j*1.79f,42.61f,.083f,.078f,.27f,_dark,range:2);
+                _m.Drum(W(pipe,1.13f+j*1.79f,42.73f),.162f,.13f,_dark,2);
+            }
+            // A drip edge beneath the red fascia, with short timber ends.
+            for (int j=0;j<33;j++)
+                Box(side*(.32f+j*.626f),Court+10.95f,42.73f,.132f,.231f,.52f,_red,range:2);
             Box(side*13.4f,.9f,40,15.3f,2.32f,5.04f,_sill,Finish.Stone,1,true);
         }
         Box(0,Court+11.19f,Passage,42,.18f,7.95f,_red,Finish.Paint,0);
@@ -76,6 +85,27 @@ internal sealed partial class Precinct
                 _m.Ball(W(x-h*.35f,Court+1.2f,-.46f),Vector3.One*.105f,StreetMesh.Gold,2);
             }
         }
+    }
+
+    private void PassageWindow(float x, float y, float z, int face)
+    {
+        Box(x,y,z,1.87f,2.18f,.21f,_dark);
+        foreach (int s in new[] {-1,1})
+        {
+            float u = x+.421f*s;
+            Box(u,y-.28f,z+.12f*face,.762f,1.319f,.07f,StreetMesh.Glass,Finish.Window);
+            Box(u,y+.711f,z+.12f*face,.762f,.482f,.07f,StreetMesh.Glass,Finish.Glass);
+            Box(x+.863f*s,y,z+.124f*face,.092f,2,.099f,_red,range:2);
+            Box(x+.692f*s,y+1.011f,z+.218f*face,.136f,.162f,.32f,_dark,range:2);
+            for (int j=0;j<2;j++)
+                Box(x+.787f*s,y-.74f+j*.92f,z+.171f*face,.079f,.153f,.04f,_iron,range:3);
+        }
+        Box(x,y,z+.164f*face,.081f,1.94f,.084f,_red);
+        Box(x,y+.425f,z+.187f*face,1.68f,.092f,.081f,_red);
+        Box(x,y-1.12f,z+.1f*face,2.12f,.12f,.41f,_white);
+        Box(x,y-1.213f,z+.04f*face,1.96f,.092f,.328f,_sill,range:2);
+        Box(x,y+1.137f,z+.15f*face,2.28f,.15f,.62f,_red);
+        Box(x,y+1.226f,z+.16f*face,2.32f,.059f,.65f,_white,range:2);
     }
 
     private void Garden()
@@ -148,7 +178,24 @@ internal sealed partial class Precinct
                 _m.Box(AtWall(at,1.31f,z),new(.4f,2.81f,.43f),_cream,angle,Finish.Stucco);
                 _m.Box(AtWall(at,2.74f,z),new(.54f,.116f,.57f),_sill,angle,Finish.Stone);
                 if (j%2==1)
-                    _m.Plant(AtWall(at,0,side*4.01f),6.6f+.94f*j,2.35f,axis.X);
+                {
+                    float row = side*4.01f;
+                    _m.Box(AtWall(at,.083f,row),new(2.43f,.457f,1.24f),_sill,angle,Finish.Stone,1,true);
+                    _m.Box(AtWall(at,.32f,row),new(2.21f,.046f,1.06f),new("5f4731"),angle,Finish.Soil);
+                    _m.Plant(AtWall(at,.324f,row),6.6f+.94f*j,2.35f,axis.X);
+                    for (int k=-1;k<=1;k+=2)
+                    {
+                        var root = AtWall(at+.671f*k,.525f,row);
+                        _m.Ball(root,new(.84f,.54f,.842f),new("547732"),1,Finish.Leaves);
+                        for (int n=0;n<14;n++)
+                        {
+                            float a = n*2.4f;
+                            var tip = root+axis*new Vector3(.298f*Sin(a),.134f+.089f*Cos(4*a),.302f*Cos(a));
+                            _m.Add(_sprig,tip,new(.24f,.3f,.194f),new(n%2==0?"789340":"497039"),
+                                axis*new Basis(Vector3.Up,a)*new Basis(Vector3.Right,.75f),Finish.Leaves,2);
+                        }
+                    }
+                }
                 _m.Box(AtWall(at,3.074f,z),new(.041f,.57f,.041f),_iron,angle,Finish.Paint,2);
             }
             for (int k=0;k<3;k++)

@@ -11,12 +11,13 @@ public class ShechenPlotTests
     {
         var plots = ShechenPlan.Buildings;
         var path = ShechenPlan.Approach;
-        Assert.Equal(15, plots.Length);
+        Assert.Equal(18, plots.Length);
         for (int i=0;i<plots.Length;i++)
         {
             var (kind, lot) = plots[i];
             foreach (var other in plots.Skip(i+1))
-                Assert.True(Lots.Gap(lot,other.Site) > 1.2f, $"{kind} too close to {other.Kind}");
+                Assert.True(Lots.Gap(lot,other.Site) > 1.2f,
+                    $"{kind} at {lot} to {other.Kind} at {other.Site} gap {Lots.Gap(lot,other.Site):F2}");
             foreach (var (start,end) in path.Zip(path.Skip(1)))
                 for (int k=0;k<=80;k++)
                 {

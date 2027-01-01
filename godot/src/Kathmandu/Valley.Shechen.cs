@@ -191,7 +191,7 @@ internal sealed partial class Valley
             var a = Shechen.Site.World(Approach[i-1]);
             var b = Shechen.Site.World(Approach[i]);
             float length = a.DistanceTo(b);
-            if (length < 14) continue;
+            if (length < 14 && i != 10) continue;
             var d = a.DirectionTo(b);
             var side = d.Cross(Vector3.Up);
             var off = side * (HalfWidth(i) - .58f);

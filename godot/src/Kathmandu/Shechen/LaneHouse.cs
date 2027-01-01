@@ -36,6 +36,8 @@ internal sealed partial class LaneHouse
             Clinic => (3, new Color("d48658"), Finish.Brick, Cream),
             Workshop => (3, new Color("c18569"), Finish.Brick, Wood),
             Laphing => (4, new Color("a36050"), Finish.Brick, Lime),
+            Lodge => (5, new Color("e8bb5e"), Finish.Stucco, Rust),
+            Yard => (2, new Color("b68062"), Finish.Brick, Cream),
             _ => (2, new Color("e4cfac"), Finish.Stucco, Jade)
         };
         _height = floors * Course;
@@ -65,6 +67,8 @@ internal sealed partial class LaneHouse
         }
         Roof();
         Drain(_w/2-.19f);
+        if (kind == Lodge) LodgeFront();
+        if (kind == Yard) YardGate();
     }
 
     private Vector3 At(float x, float y, float z) => _front + _axes * new Vector3(x,y,z);
@@ -97,7 +101,7 @@ internal sealed partial class LaneHouse
         void Part(float a, float b, float c, float w, float h, float d, Color tint,
             Finish material = Finish.Paint, int range = 1) =>
             _m.Box(origin + basis * new Vector3(a,b,c), new(w,h,d), tint, _yaw+yaw, material, range);
-        bool white = _kind is Balcony or Loggia;
+        bool white = _kind is Balcony or Loggia or Lodge;
         Color frame = white ? Lime : Wood;
         Part(0,0,.012f,width+.22f,1.86f,.105f,_kind == GuestHouse ? Ink : _trim);
         Part(0,0,.072f,width+.06f,1.73f,.09f,frame);
@@ -108,6 +112,14 @@ internal sealed partial class LaneHouse
             var pane = ((int)(x*4 + y*7) + k) % 4 == 0 ? new Color("87877c") : StreetMesh.Glass;
             Part(a,-.18f,.117f,span-.067f,1.214f,.043f,pane,Finish.Window);
             Part(a,.657f,.117f,span-.067f,.272f,.043f,StreetMesh.Glass,Finish.Glass,2);
+            if (!barred && ((int)(x*3+y+z*2) & 3)==1 && (k==0 || k==lights-1))
+            {
+                // Drawn back at the outer jamb. Leave the transom clear.
+                float edge = k == 0 ? -1 : 1;
+                for (int i=0;i<3;i++)
+                    Part(a+edge*(span/2-.079f-i*.064f),-.18f,.148f,.071f,1.205f,.012f,
+                        i==1 ? new("a48f76") : new("d1c7b7"),range:2);
+            }
         }
         Part(0,.473f,.147f,width+.056f,.083f,.076f,frame,range: 2);
         Part(0,-.956f,.106f,width+.31f,.12f,.345f,_kind == GuestHouse ? Rust : Lime);
