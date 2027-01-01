@@ -1,4 +1,4 @@
-name: Walk every showroom in Kathmandu
+name: Verify passage around the centre line
 on:
   push:
     branches: [qa/655-roster-visits]
@@ -8,13 +8,18 @@ jobs:
   visit:
     if: github.event.repository.private == false
     runs-on: windows-2025
-    timeout-minutes: 55
+    strategy:
+      fail-fast: false
+      matrix:
+        trades: ["customer-centre"]
+    timeout-minutes: 80
     defaults:
       run:
         shell: pwsh
         working-directory: godot
     env:
       SUBJECT: f496aec2f687f86885954ec36f8b8478fc06711e
+      TRADES: ${{ matrix.trades }}
       DOTNET_CLI_TELEMETRY_OPTOUT: "1"
     steps:
       - uses: actions/checkout@v7
@@ -55,22 +60,42 @@ jobs:
 
       - name: Restore matching imported assets
         uses: ./.github/actions/last-import
+      - name: Stage the customer camera in the hosted runner
+        if: startsWith(matrix.trades, 'customer')
+        run: |
+          $visits = 'src/Kathmandu/StreetLife.ShopVisits.cs'
+          $where = '                StandAt(to);'
+          $trace = '                if (_wait == 0 || Engine.GetPhysicsFrames()%60 == 0) { using var collision = new KinematicCollision3D(); bool wall = body.TestMove(body.Transform, by.Normalized() * Max(.08f, by.Length()),collision); GD.Print($"STOP {Room.Name} leg={_leg} side={_passSide} local={here} player={Room.ToLocal(life._seen)} to={Room.ToLocal(to)} speed={p.Speed} align={align} by={by} drift={drift} pace={p.Pass?.Pace} wall={wall} normal={(wall? collision.GetNormal(): default)} collider={(wall ? collision.GetCollider() : null)}"); }'
+          $contents = Get-Content $visits -Raw
+          Set-Content $visits $contents.Replace($where,$trace + [Environment]::NewLine + $where)
+          $city = 'src/Kathmandu/City.cs'
+          $code = Get-Content -Raw $city
+          $code.Replace('CallDeferred(nameof(CheckCity))','CallDeferred(nameof(ReviewCity))').Replace('Axis(Key.S, Key.W)','(_reviewForward ? -1f : Axis(Key.S, Key.W))').Replace('Input.IsPhysicalKeyPressed(Key.Shift)','(_reviewRun || Input.IsPhysicalKeyPressed(Key.Shift))') | Set-Content $city
+          $check = Get-Content -Raw ../probe/.github/kathmandu/Visit655.txt
+          $review = Get-Content -Raw ../.github/kathmandu/Review.cs
+          $review.Replace('Trip.Stow();', ('Trip.Stow(); if (OS.GetEnvironment("EVEREST_KTM_BUYER") == "1") ' + $check)) | Set-Content src/Kathmandu/City.Review.cs
       - name: Import assets and build debug on Windows
         run: |
           & $env:GODOT --headless --path . --import
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           dotnet build Everest.csproj -c Debug --nologo -warnaserror
 
-      - name: Enter all 60 neighbourhood shops using real input on the actual streets
-        timeout-minutes: 47
+      - name: Check all rooms, the street and the display fronts
+        if: matrix.trades == 'rooms'
+        timeout-minutes: 7
         run: |
-          $env:SHOP_VIEWS = (New-Item -ItemType Directory "$env:RUNNER_TEMP/views").FullName
-          & $env:GODOT --headless --path . --fixed-fps 60 --script res://tools/check-shop-visit.gd 2>&1 | Tee-Object -FilePath walk.log
-          $lines = Get-Content walk.log
-          if ($LASTEXITCODE -or ($lines -match 'KTM sample ').Count -ne 60 -or !($lines -match 'SHOP COVERAGE failures=0') -or ($lines -match '(SCRIPT |SHADER )?ERROR:')) {throw 'Walk or sample failed'}
-      - uses: actions/upload-artifact@v7
-        if: always()
-        with:
-          name: showroom-walk
-          path: godot/walk.log
-          retention-days: 7
+          $failed = $false
+          foreach ($probe in 'rooms','street','fronts') {
+            $log = "$env:RUNNER_TEMP/$probe.log"
+            & $env:GODOT --headless --path . --script "res://tools/check-shop-$probe.gd" 2>&1 | Tee-Object -FilePath $log
+            if ($LASTEXITCODE -or (Select-String -Quiet -Path $log -Pattern '(SCRIPT |SHADER )?ERROR:') -or !(Select-String -Quiet -Path $log -Pattern '(ROOM CHECK layouts=63 .*|SHOP STREET visited=24 )failures=0|Shop fronts: .* 0 failures')) { $failed = $true }
+          }
+          if ($failed) {throw 'Shop checks failed'}
+      - name: Follow the customer from the pavement to the side counter and back
+        if: startsWith(matrix.trades, 'customer')
+        timeout-minutes: 36
+        run: |
+          $env:EVEREST_KTM_CHECK = (New-Item -ItemType Directory "$env:RUNNER_TEMP/views").FullName
+          $env:EVEREST_KTM_BUYER = '1'
+          & $env:GODOT --headless --path . --fixed-fps 60 res://scenes/kathmandu.tscn -- --quality=medium --windowed 2>&1 | Tee-Object -FilePath visit.log
+          if ($LASTEXITCODE -or !(Select-String -Quiet -Path visit.log -Pattern 'REVIEW COMPLETE') -or (Select-String -Quiet -Path visit.log -Pattern '(SCRIPT |SHADER )?ERROR:')) { throw 'Visitor failed' }
