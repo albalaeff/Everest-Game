@@ -33,22 +33,17 @@ func tour():
     for i in 24:
         await physics_frame
     check_storefronts()
-    for i in range(63):
-        var room = current_scene.get_node("ShopRoom%d"%i)
-        await place(room,0.,1.47,0.,-.115,"%02d-%s-%d" % [i,room._trade,room._layout])
-        if room._trade in ["butcher","pharmacy","mobile"]:
-            side = -1. if room._layout == 1 else 1.
-            await place(room,0.,-3.37,-PI*.5*side,-.14,"label-%s-%d" % [room._trade,room._layout])
-        if i == 55:
-            await place(room,.27,-4.13,.51,-.08,"tea-rear")
-            await place(room,.06,4.,0.,.05,"tea-piers")
-        if i == 10:
-            await place(room,0.,-4.13,-.54,-.04,"produce-rear")
-        if i == 3:
-            await place(room,.08,-3.025,.94,-.17,"handloom-racks")
-            await place(room,0.,-4.13,0.,.01,"handloom-back")
-            await place(room,.16,.89,0.,-1.08,"handloom-lip")
-            await visit_shop(room,"handloom")
+    for trade in stops:
+        var sites := 0
+        for room in current_scene.find_children("ShopRoom*", "Node3D", false, false):
+            if room._trade == trade:
+                print("SITE ",trade," layout=",room._layout," width=",2*room.half_width()," ",room.name)
+                sites += 1
+                if not room._anchor and room._layout == (1 if trade == "trek" else 0):
+                    side = -1. if room._layout == 1 else 1.
+                    await visit_shop(room,trade)
+        if sites != 3:
+            fail("Expected all layouts " + trade,feet.position)
     Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
     print("SHOP TOUR failures=",failures)
     quit(1 if failures else 0)
@@ -71,17 +66,6 @@ func shot(room: Node3D, label: String):
         fail("Missing " + label,feet.position)
     print("SHOP VIEW ",label," local=",room.to_local(feet.position)," camera=",room.to_local(root.get_camera_3d().global_position))
     await physics_frame
-
-func place(room: Node3D, x: float, z: float, yaw: float, pitch: float, label: String):
-    var start := room.to_global(Vector3(x,0,z))
-    start.y = floor_at(start)+.026
-    feet.position = start
-    feet.velocity = Vector3.ZERO
-    feet.reset_physics_interpolation()
-    for i in 15:
-        await physics_frame
-    await look(room,yaw,pitch)
-    await shot(room,label)
 
 func visit_shop(room: Node3D, trade: String):
     # Stage on the pavement only. Use the ordinary inputs for the entire visit.
