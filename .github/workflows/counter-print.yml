@@ -1,0 +1,19 @@
+name: Printed signs in Everest
+on:
+  push:
+    branches: [qa/933-press]
+    paths: ['.github/workflows/counter-print.yml', '.github/Press/**']
+permissions:
+  contents: read
+jobs:
+  baseline:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: "10.0.x"
+      - run: dotnet test godot/tests/Everest.Tests.csproj --filter 'FullyQualifiedName~PhysicalLetteringTests|FullyQualifiedName~InstrumentFontTests'
