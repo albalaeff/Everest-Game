@@ -22,7 +22,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: 'f7f4587f84bbdb0618aec59933a85774a274aa40'
+          ref: 'ac250491f72e2d07517f82b36d6d6496dd017966'
           persist-credentials: false
       - uses: actions/setup-dotnet@v6
         with:
@@ -39,51 +39,82 @@ jobs:
           unzip -q "$editor"
           ln -s "$PWD"/Godot_v*_mono_linux_x86_64/Godot_v*_mono_linux.x86_64 godot
           echo "$PWD" >> "$GITHUB_PATH"
-      - name: Inspect the crowd route on the integrated tree
+      - name: Compare both pavement lines against real static collisions at New Road
         run: |
           set -euo pipefail
           git rev-parse HEAD
           godot --headless --path . --import > "$RUNNER_TEMP/import.log"
           python3 - <<'PY'
           from pathlib import Path
-          p=Path('src/Kathmandu/StreetLife.Routines.cs')
-          s=p.read_text()
-          anchor='                Turn(p, dt);'
-          assert s.count(anchor)==1
-          p.write_text(s.replace(anchor,'''                if (p.Person.Id == 434 && _tick % 60 == 0)
-                              GD.Print($"DIAG t={_tick} here={p.Here} body={p.Body.Position} player={viewer} at={p.A} to={p.B} target={p.Target} stuck={p.Stuck}");
-          '''+anchor))
           p=Path('src/Kathmandu/City.CrowdCheck.cs')
           s=p.read_text()
-          anchor='if (space.IntersectShape(query, 1)'
+          anchor='        if (ask.Contains("heads"))'
           assert s.count(anchor)==1
-          p.write_text(s.replace(anchor,'''if (_ticks < 16 && space.IntersectShape(query, 1) is { Count: > 0 } obstacle &&
-                          obstacle[0]["collider"].AsGodotObject() is CollisionObject3D obj &&
-                          obj.ShapeOwnerGetOwner(obj.ShapeFindOwner(obstacle[0]["shape"].AsInt32())) is CollisionShape3D hit)
-                          GD.Print($"DIAG {p.What} touching {hit.GetPath()} {hit.GlobalPosition} {hit.Shape.GetClass()} {hit.Shape.Get("size")}");
-                      '''+anchor))
+          p.write_text(s.replace(anchor,'''        if (ask.Contains("pavement"))
+                  {
+                      bool clear = _life.ProbeLane(GetWorld3D().DirectSpaceState);
+                      Screens.Leave(GetTree(), clear ? 0 : 1);
+                      return;
+                  }
+          '''+anchor))
           PY
-          for mode in shared separate; do
-            if [ "$mode" = separate ]; then
-              python3 - <<'PY'
-          from pathlib import Path
-          p=Path('src/Kathmandu/StreetLife.People.cs')
-          s=p.read_text()
-          a=s.index('        p.Wall = Houses(p);')
-          b=s.index('    // ---- for a check',a)
-          r='        var choices = p.Place == "Shechen Monastery" ? new Random(307 + p.Person.Id) : _whim;\n'
-          p.write_text(s[:a]+r+s[a:b].replace('_whim.', 'choices.')+s[b:])
-          PY
-            fi
-            echo "Comparing $mode"
-            dotnet build Everest.csproj -c Debug --nologo -warnaserror
-            log="$RUNNER_TEMP/crowd-$mode.log"
-            result=0
-            XDG_DATA_HOME="$(mktemp -d)" EVEREST_KTM_HOUR=10 EVEREST_KTM_CROWD=20,cases,talk,road,stupa timeout 410s godot --headless --fixed-fps 60 --path . res://scenes/kathmandu.tscn > "$log" 2>&1 || result=$?
-            grep -E '^(DIAG|KTM CROWD (road|PASS|FAILED)|.*FAIL |(SCRIPT |SHADER )?ERROR:)' "$log" || true
-            echo "mode=$mode exit=$result"
-            if [ "$mode" = separate ]; then
-              test "$result" = 0
-              grep -Fxq 'KTM CROWD PASS' "$log"
-            fi
-          done
+          cat > src/Kathmandu/StreetLife.ProbeLane.cs <<'CS'
+          using System.Linq;
+          using Godot;
+          namespace Everest.Kathmandu;
+          internal sealed partial class StreetLife
+          {
+              internal bool ProbeLane(PhysicsDirectSpaceState3D space)
+              {
+                  var p = _people.Single(w => w.Person.Id == 434);
+                  var original = p.Body.Position;
+                  GD.Print($"PROBE actual actor A={p.A} B={p.B} normal={p.Wall} shown={p.Body.Visible}");
+                  if (p.Body.Visible || p.Wall == Vector3.Zero) return false;
+                  var direction = p.B.DirectionTo(p.A);
+                  var target = p.A.Lerp(p.B,.24f);
+                  using var query = new PhysicsShapeQueryParameters3D {
+                      Shape = ((CollisionShape3D)p.Body.GetChild(0)).Shape, CollisionMask = 1 | 8
+                  };
+                  int old = 0, current = 0;
+                  foreach (var start in new[] { .5f,.56f })
+                  foreach (var legacy in new[] { true, false })
+                  {
+                      p.Body.Position = Ground(p.B + p.Wall * start);
+                      int contacts=0;
+                      float closest=float.MaxValue;
+                      for (int frame=0; frame<350; frame++)
+                      {
+                          var at = p.Body.Position;
+                          var delta = (target-at) with {Y=0};
+                          var left = LeftOf(direction);
+                          var way = legacy ? (direction*2.4f + left*(.28f - (at-p.A).Dot(left))).Normalized() :
+                              Lane(p,delta,delta.Normalized());
+                          p.Body.Position = Ground(at + way * (1.39f/60));
+                          if (at.X > -349 || at.X < -352) continue;
+                          if (System.MathF.Abs(at.X+350.75f)<.012f)
+                              GD.Print($"PROBE legacy={legacy} offset={start} position={at} towardWall={(at-p.A).Dot(p.Wall)}");
+                          query.Transform = new(Basis.Identity,at+Vector3.Up*.91f);
+                          var hits=space.IntersectShape(query,1);
+                          if (hits.Count==0) continue;
+                          contacts++;
+                          if (hits[0]["collider"].AsGodotObject() is CollisionObject3D obj &&
+                              obj.ShapeOwnerGetOwner(obj.ShapeFindOwner(hits[0]["shape"].AsInt32())) is CollisionShape3D hit &&
+                              hit.Shape is BoxShape3D box && System.MathF.Abs(at.X+350.75f)<closest)
+                          {
+                              closest=System.MathF.Abs(at.X+350.75f);
+                              if (closest<.012f || contacts==1)
+                                  GD.Print($"PROBE {at} touched {hit.GetPath()} at {hit.GlobalPosition} size={box.Size}");
+                          }
+                      }
+                      GD.Print($"PROBE legacy={legacy} offset={start} intersecting poses={contacts}");
+                      if (legacy) old+=contacts; else current+=contacts;
+                  }
+                  p.Body.Position=original;
+                  GD.Print($"PROBE prior={old} current={current}");
+                  return old>0 && current==0;
+              }
+          }
+          CS
+          dotnet build Everest.csproj -c Debug --nologo -warnaserror
+          XDG_DATA_HOME="$(mktemp -d)" EVEREST_KTM_HOUR=10 EVEREST_KTM_CROWD=0,pavement timeout 180s godot --headless --fixed-fps 60 --path . res://scenes/kathmandu.tscn 2>&1 | tee "$RUNNER_TEMP/probe.log"
+          grep -E '^PROBE prior=[1-9][0-9]* current=0$' "$RUNNER_TEMP/probe.log"
