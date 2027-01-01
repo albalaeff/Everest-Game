@@ -12,7 +12,7 @@
   </ItemGroup>
   <ItemGroup>
     <!-- Kathmandu's real streets, for its traffic. They are plain numbers in Godot's vectors, which work without the engine. -->
-    <Compile Include="../src/Kathmandu/CityGuide.cs;../src/Kathmandu/Streets.cs;../src/Kathmandu/Streets.Traffic.cs;../src/Kathmandu/Streets.Roadside.cs" Link="Kathmandu/%(Filename)%(Extension)" />
+    <Compile Include="../src/Kathmandu/GuideArt.cs;../src/Kathmandu/CityGuide.cs;../src/Kathmandu/Streets.cs;../src/Kathmandu/Streets.Traffic.cs;../src/Kathmandu/Streets.Roadside.cs" Link="Kathmandu/%(Filename)%(Extension)" />
     <PackageReference Include="GodotSharp" Version="4.8.0" />
   </ItemGroup>
   <ItemGroup>

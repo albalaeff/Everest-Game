@@ -15,19 +15,24 @@ internal sealed class GuideArt
         get
         {
             if (_prints.TryGetValue(number, out var print)) return print;
-            int w = number == -1 ? 550 : 120;
-            string drawing = number == -1 ? Ridge : Cut(number);
             using var image = new Image();
-            var status = image.LoadSvgFromString($"""
-                <svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="100" viewBox="0 0 {w} 100">
-                <g stroke="#303f3d" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="#fff4d4">
-                {drawing}
-                </g></svg>
-                """, 3);
+            var status = image.LoadSvgFromString(Svg(number, false), 3);
             if (status != Error.Ok) throw new InvalidOperationException($"Guide print {number}: {status}");
             image.GenerateMipmaps();
             return _prints[number] = ImageTexture.CreateFromImage(image);
         }
+    }
+
+    internal static string Svg(int number, bool compact)
+    {
+        int w = number == -1 ? 550 : 120;
+        string drawing = number == -1 ? Ridge : Cut(number);
+        return $"""
+            <svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="100" viewBox="0 0 {w} 100">
+            <g stroke="#303f3d" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="#fff4d4">
+            {drawing}
+            </g></svg>
+            """;
     }
 
     // Colour separations. Keep broad, dark contours at the smallest scale.
