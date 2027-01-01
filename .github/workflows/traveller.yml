@@ -26,9 +26,9 @@ jobs:
   traveller:
     if: github.event.repository.private == false && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: windows-2025
-    # The extra 66 follow-camera frames brought the software-rendered
-    # Windows review to 45 minutes including upload on the slower runners.
-    timeout-minutes: 60
+    # Software D3D12 can take four seconds per draw. Allow both continuous
+    # visits, a cold import and the preview encoding and upload.
+    timeout-minutes: 110
     defaults:
       run:
         shell: pwsh
@@ -85,7 +85,9 @@ jobs:
               (Select-String -Quiet -Path bag.log -Pattern '^(SCRIPT )?ERROR:')) { throw 'Luggage check failed' }
 
       - name: Inspect the case, moving hatch and third-person gait on the desktop renderer
-        timeout-minutes: 28
+        # On a slow VM the 28 minute mark fell at follow-19, before the
+        # traversal, landing and two measured stride sequences.
+        timeout-minutes: 60
         run: |
           $env:EVEREST_KTM_CHECK = (New-Item -ItemType Directory "$env:RUNNER_TEMP\bag").FullName
           $env:EVEREST_KTM_BAG = 'frames'
@@ -95,7 +97,7 @@ jobs:
               (Select-String -Quiet -Path frames.log -Pattern '^((SCRIPT|SHADER) )?ERROR:')) { throw 'Luggage review failed' }
 
       - name: Walk, drive, reverse steering and step out
-        timeout-minutes: 16
+        timeout-minutes: 30
         run: |
           $env:EVEREST_KTM_CHECK = (New-Item -ItemType Directory "$env:RUNNER_TEMP\traveller").FullName
           $env:EVEREST_KTM_BODY = '1'

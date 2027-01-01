@@ -10,13 +10,18 @@ internal sealed class Boarding
 {
     /// <summary>Where one stands to take the handle, and in the angle of the open door, from the car's middle.
     /// Out of the door's sweep, and clear of the step along the sill.</summary>
-    internal static readonly Vector3 Beside = new(1.365f, -.67f, .54f), Within = new(1.27f, -.67f, .13f);
+    // Keep the wider upright capsule clear of the sill on a camber.
+    // The longer arm still reaches the handle from this outside mark.
+    internal static readonly Vector3 Beside = new(1.40f, -.67f, .54f), Within = new(1.27f, -.67f, .13f);
     /// <summary>Where one ends up after getting out: an arm from the edge of the door, however far that
     /// swings, so that it goes by in front of the face.
     /// Where a wall stops it short, nearer the back door and clear of the wall too.</summary>
     internal static Vector3 Away(float room)
     {
-        var (sin, cos) = Mathf.SinCos(Mathf.Max(.2f, .635f - 2 * (DriverDoor.Wide - room)));
+        // Keep the same reach to the hinge. When the leaf is stopped by a
+        // wall, land farther aft and leave the standing shoulder room to turn.
+        // At minimum swing keep the upright capsule outside the running board.
+        var (sin, cos) = Mathf.SinCos(Mathf.Max(.26f, .635f - 2.7f * (DriverDoor.Wide - room)));
         return new(DriverDoor.Pin.X + 1.66f * sin, -.67f, DriverDoor.Pin.Z + 1.66f * cos);
     }
     /// <summary>Which way one faces there, from the car's own heading.</summary>
@@ -66,7 +71,7 @@ internal sealed class Boarding
         // The camera is carried by the head. What lies between the two is as it was when this
         // began, and passes into what it will be once the feet or the wheel have the camera again.
         Place(act.Length);
-        var end = act.Entering ? car.GlobalTransform * Traveller.Seated(0, 0).Origin : outside * new Vector3(0, 1.63f, -.16f);
+        var end = act.Entering ? car.GlobalTransform * Traveller.Seated(0, 0).Origin : outside * new Vector3(0, City.StandingEye, -City.EyeForward);
         _eyeTo = Turned(act.Length).Inverse() * (end - body.Head);
         Place(0);
         _eyeFrom = Turned(0).Inverse() * (eye - body.Head);
@@ -85,6 +90,16 @@ internal sealed class Boarding
     // Beside a wall one stands farther from the door, and leans in to push it.
     private float Bend(float t) => Act.Entering ? 0
         : .16f * Mathf.Clamp((DriverDoor.Wide - _room) * 10, 0, 1) * DoorAct.Ease(1.96f, 2.40f, t) * (1 - DoorAct.Ease(2.64f, 3.1f, t));
+
+    // With the feet set farther aft the open door is to the right of
+    // the shoulder. Load the outside leg for the push, then release with
+    // the palm. A fully open or barely open leaf is already within reach.
+    private float PushLean(float t)
+    {
+        if (Act.Entering) return 0;
+        float reach = Mathf.SmoothStep(DriverDoor.Wide, .75f, _room) * Mathf.SmoothStep(DriverDoor.Narrow, .71f, _room);
+        return -.30f * reach * DoorAct.Ease(2.02f, 2.40f, t) * (1 - DoorAct.Ease(2.55f, 2.94f, t));
+    }
 
     private Transform3D Chassis(Transform3D street) => _car.GlobalTransform.AffineInverse() * street;
 
@@ -128,7 +143,7 @@ internal sealed class Boarding
             ? (door.Outer(car, Act.Outer.At(swing)), door.Pull(car, Act.Pull.At(t)))
             : t < 1.5f ? (door.Release(car, Act.Lever.At(t)), door.Pull(car, Act.Pull.At(t)))
             : (default, door.Push(car, Act.Push.At(t)));
-        _body.Board(_car, new(Chassis(stand), sit, Act.Roll.At(t), Act.Pitch.At(t) + Bend(t), left, right, leftIn, rightIn,
+        _body.Board(_car, new(Chassis(stand), sit, Act.Roll.At(t) + PushLean(t), Act.Pitch.At(t) + Bend(t), left, right, leftIn, rightIn,
             hand, next, Act.Left.At(t), Act.Right.At(t)));
     }
 

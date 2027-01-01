@@ -29,7 +29,7 @@ public partial class City
         }
         void Release()
         {
-            foreach (var key in new[] { Key.W, Key.S, Key.D, Key.Shift, Key.Ctrl }) KeyDown(key, false);
+            foreach (var key in new[] { Key.W, Key.S, Key.A, Key.D, Key.Shift, Key.Ctrl }) KeyDown(key, false);
         }
         async Task Picture(string name)
         {
@@ -323,6 +323,11 @@ public partial class City
                     if (!active && i > 14) return false;
                 }
                 await Picture(name + "-land");
+                if (render != null && outside && car != null)
+                {
+                    await Picture(name + "-collect");
+                    await Picture(name + "-resume");
+                }
                 GD.Print($"KTM TRAVERSE {name} body={car?.Name} way={way} size={route.Height:F2}x{route.Width:F2} plant={route.Hand} samples={plants} palm={error * 1000:F2}mm progress={last:F3} landing={end:F3}m speed={landingSpeed:F2} max delta={peak:F3} support draws={draws}");
                 verify(active && last > .86f, name + " completed crossing");
                 if (seatTop is { } seat)
@@ -387,6 +392,12 @@ public partial class City
                 }
                 Release();
                 float reach = takeoff.Z - Player.Z;
+                if (run && render != null)
+                {
+                    await Picture("leap-land");
+                    await Picture("leap-collect");
+                    await Picture("leap-resume");
+                }
                 GD.Print($"KTM TRAVERSE running={run} jump rise={height:F3} travel={reach:F3}");
                 verify(air && !FlightActive && _feet.IsOnFloor() && height > .25f, "jump returns to support");
                 if (run) verify(height > still + .09f && reach > 1.5f, "running jump carries farther and higher");
@@ -538,6 +549,33 @@ public partial class City
             finally { Release(); Clear(); }
         }
 
+        async Task SideLandings()
+        {
+            _stage = Lawn();
+            foreach (bool diagonal in new[] { false, true })
+            {
+                await Stage(Spot(0, 0), 0);
+                KeyDown(diagonal ? Key.A : Key.D);
+                if (diagonal) KeyDown(Key.W);
+                await frames(12);
+                Tap(Key.Space);
+                int air = 0, landed = 0;
+                float span = float.MaxValue;
+                for (int i = 0; i < 66 && landed < 6; i++)
+                {
+                    await frames(1);
+                    if (_airborne) air++;
+                    else if (air > 0 && _feet.IsOnFloor()) landed++;
+                    if (air < 5) continue;
+                    span = Mathf.Min(span, _traveller.Legs[5].X - _traveller.Legs[2].X);
+                    if (landed == 1) await Picture(diagonal ? "diagonal-land" : "side-land");
+                }
+                Release();
+                GD.Print($"KTM TRAVERSE lateral jump diagonal={diagonal} air={air} landed={landed} separation={span:F3}");
+                verify(air > 10 && landed == 6 && span > .035f, "uncrossed legs through takeoff and landing");
+            }
+        }
+
         async Task MovingTraffic()
         {
             _stage = Lawn();
@@ -561,7 +599,7 @@ public partial class City
         {
             if (render != null) viewport.Disable3D = true;
             var failures = new System.Collections.Generic.List<Exception>();
-            foreach (var scenario in new Func<Task>[] { Square, Stairs, LookBackDownstairs, Jumps, Bench, ParkedHoods, Crowded, MovingTraffic })
+            foreach (var scenario in new Func<Task>[] { Square, Stairs, LookBackDownstairs, Jumps, Bench, ParkedHoods, Crowded, MovingTraffic, SideLandings })
             {
                 try { await scenario(); }
                 catch (InvalidOperationException failure)

@@ -29,13 +29,13 @@ internal readonly record struct Gap(float Ahead, float Right, float Left, Passer
 /// what comes out is the wanted velocity, less what somebody stands in the way of.</summary>
 internal sealed partial class Press
 {
-    /// <summary>Anything narrower is no normal passage for the player, who is 54 cm wide: people start to turn their
+    /// <summary>Anything narrower is no normal passage for the player, who is 61 cm wide: people start to turn their
     /// shoulders below about 1.3 of their width between walls (Warren and Whang, 1987) and rather earlier between people
     /// (Hackney and others, 2015).</summary>
-    internal const float Passage = .6f;
+    internal const float Passage = .665f;
     /// <summary>What a body turned right round needs, and what the people on both sides try to make of a gap: enough to get
     /// through turned, not enough to walk through.</summary>
-    internal const float Thin = .325f, Wanted = .46f;
+    internal const float Thin = .355f, Wanted = .49f;
     private const float Most = 1.38f, Skin = .008f;
     // From this speed on the player runs.
     private const float Run = 3.1f;
@@ -205,6 +205,18 @@ internal sealed partial class Press
             }
             if (i < _abreast.Count && _abreast[i].High > from) (from, before) = (_abreast[i].High, _abreast[i].Who);
         }
+        // A person may fill the passage beyond a narrow entrance. Turn for
+        // the jambs, not for the person. A walker already inside a parallel
+        // corridor can reach them and back away without starting a new turn.
+        if (best == null && wallLeft + wallRight < Passage &&
+            MathF.Min(wallLeft, wallRight) > Build.Deep + .03f)
+        {
+            float across = Build.Across(0) + .03f;
+            float here = MathF.Min(ground.Clear(at, left, across, .05f),
+                ground.Clear(at, -left, across, .05f)) + .05f;
+            if (MathF.Abs(Turn) > .1f || here > MathF.Min(wallLeft, wallRight) + .02f)
+                return new Gap(first, -wallRight, wallLeft, null, null, 0);
+        }
         return best;
     }
 
@@ -232,6 +244,8 @@ internal sealed partial class Press
 
     private float Need(in Gap gap)
     {
+        if (gap.OnLeft == null && gap.OnRight == null)
+            return Math.Clamp(Build.Turn(MathF.Min(gap.Left, -gap.Right) - .03f), .5f, Most);
         if (gap.Width < Passage) return Math.Clamp(Build.Turn(gap.Width / 2 - .012f), .5f, Most);
         // Room enough to walk, but not where the shoulder is: a little of a turn, and the rest is stepped round.
         float side = MathF.Min(gap.Left, -gap.Right);
@@ -295,6 +309,12 @@ internal sealed partial class Press
                 pace = MathF.Min(pace, MathF.Max(.7f, MathF.Max(0, far) / (left / 5.2f)) / fast);
             }
             if (_haste > 0) pace = MathF.Min(pace, 1.15f / fast);
+            // A walker stepping into a recess is opening the gap. Keep a
+            // walking cadence through the shoulder turn. The actual person
+            // ahead, body contact and wall sweeps still limit every step.
+            if (_haste <= 0 && Doorway is { } opening &&
+                (opening.OnLeft?.Bay != null || opening.OnRight?.Bay != null))
+                pace = MathF.Max(pace, MathF.Min(1, 1.6f / fast));
             // Nobody walks into somebody's back at full stride either. Whoever runs has less time to think of it.
             float near = MathF.Max(0, Front - Build.Deep - .02f);
             pace = MathF.Min(pace, MathF.Max(0, _led + (fast > Run ? 1.7f + 5.5f * near : .55f + 3.4f * near)) / fast);

@@ -8,8 +8,8 @@ internal sealed class CitySound
 {
     private readonly CityAmbience _ambience;
     private readonly VehicleSound _vehicle;
-    private readonly StreetStride _stride = new();
     private readonly StreetLanding _landing = new();
+    private float _impactLeft;
     private readonly AudioStream _open = CityRecordings.Load("bagOpen"), _close = CityRecordings.Load("bagClose");
     private readonly AudioStreamPlayer _zip = new()
     {
@@ -54,16 +54,25 @@ internal sealed class CitySound
         _traffic.Play();
     }
 
-    // Sample the capsule's horizontal movement at the physics tick, after sliding.
-    // Pushing into a wall, falling or recovering cannot create a burst of steps.
-    internal void Walk(float dt, Vector3 travel, bool supported, Vector3 position,
-        bool inside, float rain, RoadContacts contacts)
+    // Retain the measured descent until the first supported pose is drawn,
+    // even when several physics ticks precede one draw.
+    internal void TrackLanding(float dt, float rise, bool supported, bool reset)
     {
-        float metres = new Vector2(travel.X, travel.Z).Length();
-        bool step = _stride.Advance(metres, dt, supported);
-        bool landing = _landing.Advance(dt, travel.Y, supported);
-        if ((step || landing) && dt > 0 && metres <= dt * 8)
-            contacts.Foot(position, inside, rain, player: true, speed: metres / dt, landing: landing);
+        bool landed = _landing.Advance(reset ? 0 : dt, rise, supported);
+        _impactLeft = reset || !supported ? 0 : landed ? .20f : MathF.Max(0, _impactLeft - dt);
+    }
+
+    // Consume edges once, just after posing. The same point selects the
+    // road material, audio source and splash origin.
+    internal void Walk(Traveller traveller, float speed, bool inside, float rain, RoadContacts contacts)
+    {
+        if (speed > 8) return;
+        for (int i = 0; i < 2; i++)
+        {
+            if ((traveller.Footfalls & (1 << i)) == 0) continue;
+            contacts.Foot(traveller.Footfall(i), inside, rain, player: true, speed: speed, landing: _impactLeft > 0);
+            _impactLeft = 0;
+        }
     }
 
     internal void Update(float dt, ExpeditionCar car, bool cabin, bool inside, Vector3 player,

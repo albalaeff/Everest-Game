@@ -8,8 +8,8 @@ namespace Everest.Core.Kathmandu.Crowds;
 /// bent under it further ahead.</summary>
 internal readonly record struct Build(float Half, float Deep, float Pack = 0, float Head = 0)
 {
-    /// <summary>The player with the arms by the sides: 54 cm from elbow to elbow, 31 from chest to back.</summary>
-    internal static readonly Build Traveller = new(.115f, .155f);
+    /// <summary>The fitted jacket and relaxed arms span 61 cm, chest to back 34 cm.</summary>
+    internal static readonly Build Traveller = new(.135f, .17f);
 
     /// <summary>From the middle to one side of a doorway, with the shoulders turned so far out of its plane.</summary>
     internal float Across(float turned) => Half * MathF.Abs(MathF.Cos(turned)) + Deep;

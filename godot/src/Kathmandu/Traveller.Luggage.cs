@@ -16,7 +16,7 @@ internal sealed partial class Traveller
     }
 
     /// <summary>What the hands and the back do. A free walker goes on looking and turning by themselves; a load holds the body to the gaze.</summary>
-    internal readonly record struct PoseCue(Contact Left, Contact Right, float Squat, float Bend, bool Free = false);
+    internal readonly record struct PoseCue(Contact Left, Contact Right, float Squat, float Bend, bool Free = false, bool Towing = false);
 
     // Hand X runs out of the wrist. The fingers close toward local Y around
     // the bar on local Z. Keep the socket in prop space, independent of gaze.
