@@ -35,6 +35,11 @@ jobs:
           file = Path('src/Core/Kathmandu/Birds/Kite.cs')
           src = file.read_text()
           src = src.replace('if (need > .6f && _left > 0) return;', 'if ((Rise < 0 || need > .6f) && _left > 0) return;')
+          src = src.replace('if (Rise < 0) Rise = Min(0, Rise + 9 * dt);', '''if (Rise < 0)
+                      {
+                          float room = Max(0, At.Y - _sky.River.Water - .135f);
+                          Rise = Max(-Sqrt(2 * 9 * room), Min(0, Rise + 9 * dt));
+                      }''')
           file.write_text(src)
           tests = Path('tests/Birds/KiteTests.cs')
           tests.write_text(tests.read_text().replace('Enumerable.Range(1, 32)', 'Enumerable.Range(1, 96)').replace('on tick {i}', 'on tick {i} after {k.Since} s'))
