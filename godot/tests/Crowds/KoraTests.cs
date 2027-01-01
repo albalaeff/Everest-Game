@@ -114,6 +114,22 @@ public class KoraTests(ITestOutputHelper output)
     }
 
     [Fact]
+    public void AWalkerInTheSquareIsVisibleThroughEachNarrowPassage()
+    {
+        var kora = new Kora(9);
+        Assert.Equal(4, BoudhaHouses.Alleys.Length);
+        foreach (var way in BoudhaHouses.Alleys)
+        {
+            var axis = new Vector2(MathF.Sin(way.Bearing), MathF.Cos(way.Bearing));
+            Vector2 outside = axis * (BoudhaPlan.Backs + 1), inside = axis * BoudhaPlan.Kora;
+            kora.Step(Dt, outside, 480);
+            Assert.True(kora.Seen(inside), $"Looking into the square at {way.Bearing}");
+            kora.Step(Dt, inside, 480);
+            Assert.True(kora.Seen(outside), $"Looking back at {way.Bearing}");
+        }
+    }
+
+    [Fact]
     public void NobodyComesOrGoesBeforeThePlayersEyes()
     {
         // Down the southern lane, where most would come from, and then by the northern one.
