@@ -5,10 +5,10 @@ on:
 permissions:
   contents: read
 jobs:
-  bake:
+  labels:
     if: github.event.repository.private == false
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 8
     steps:
       - uses: actions/checkout@v7
         with:
@@ -16,20 +16,17 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: '3.11'
-      - run: |
-          python -m pip install --only-binary=:all: 'bpy==4.3.0' 'numpy<2' scipy scikit-image ruff
+      - run: python -m pip install pillow==11.3.0 ruff
       - working-directory: godot/tools/goods
         run: |
-          ruff format valley.py parcels.py form.py
-          ruff check valley.py parcels.py form.py
-          python valley.py ValleyGoods.glb
-          sha256sum ValleyGoods.glb
+          ruff format labels.py
+          ruff check labels.py
+          python labels.py shop_parcels.jpg
+          sha256sum shop_parcels.jpg
       - uses: actions/upload-artifact@v7
         with:
-          name: counter-models
+          name: labels
           path: |
-            godot/tools/goods/ValleyGoods.glb
-            godot/tools/goods/valley.py
-            godot/tools/goods/parcels.py
-            godot/tools/goods/form.py
+            godot/tools/goods/shop_parcels.jpg
+            godot/tools/goods/labels.py
           retention-days: 7
