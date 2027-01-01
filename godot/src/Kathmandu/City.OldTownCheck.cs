@@ -46,14 +46,34 @@ public partial class City
             var d = to - Plan();
             _yaw = Mathf.Atan2(-d.X,-d.Z);
         }
-        async Task Walk(Vector3 to, bool passage = false)
+        // In the square a carrier or handcart can cross the route. Try the
+        // smallest clear turn, checking both physics shapes and crowd shoulders.
+        float[] turns = [0, .35f, -.35f, .7f, -.7f, 1.05f, -1.05f];
+        void Steer(Vector3 to)
+        {
+            var at = _feet.GlobalTransform.Translated(Vector3.Up * .1f);
+            var ahead = (to - Plan()).LimitLength(.9f);
+            foreach (float turn in turns)
+            {
+                var step = ahead.Rotated(Vector3.Up, turn);
+                if (_feet.TestMove(at, step)) continue;
+                var next = _passage.You with { At = Crowds.Passage.Plan(Plan() + step) };
+                if (_passage.People.Any(q => next.From(q.Body).Gap < .05f)) continue;
+                _yaw = Mathf.RotateToward(_yaw, Mathf.Atan2(-step.X,-step.Z), 4f/60);
+                return;
+            }
+            Look(to);
+        }
+        async Task Walk(Vector3 to, bool passage = false, bool square = false)
         {
             int budget = (int)(Plan().DistanceTo(to)*29)+145;
             int sequence = 0;
+            Look(to);
             Forward(true);
             while (Plan().DistanceTo(to) > .16f && --budget > 0)
             {
-                Look(to);
+                if (square && Plan().DistanceTo(to) > .75f) Steer(to);
+                else Look(to);
                 Vector3 before = Plan();
                 await Tick();
                 metres += before.DistanceTo(Plan());
@@ -61,7 +81,7 @@ public partial class City
                 if (Engine.GetProcessFrames() == last) continue;
                 last = Engine.GetProcessFrames();
                 lens.Transform = new(Basis.Identity, _camera.GlobalPosition);
-                if (!_camera.Current || _outsideView || _showShoulder || _viewTravel != 0 ||
+                if (!_camera.Current || !_traveller.Visible || _outsideView || _showShoulder || _viewTravel != 0 ||
                     space.IntersectShape(lens, 1).Count != 0)
                     throw new InvalidOperationException($"Old city first-person obstruction at {_camera.Position}");
                 samples++;
@@ -73,6 +93,14 @@ public partial class City
                     else Save($"lintel-{sequence-1:D2}");
                     if (sequence == 10) viewport.Disable3D = true;
                 }
+            }
+            if (budget == 0)
+            {
+                GD.Print($"KTM ARCH stalled={Player} target={to} passing={_passage.Press.Passing}");
+                foreach (var q in _passage.Beside)
+                    GD.Print($"KTM ARCH nearby={q.Here} busy={q.Busy} gap={_passage.You.From(q.Body).Gap:F3}");
+                for (int i = 0; i < _feet.GetSlideCollisionCount(); ++i)
+                    GD.Print($"KTM ARCH contact={Called(_feet.GetSlideCollision(i).GetCollider())}");
             }
             Forward(false);
             for (int i = 0; i < 10; ++i) await Tick();
@@ -234,12 +262,11 @@ public partial class City
             await Court();
             await Walk(Valley.Market(7,0));
             await Frame("walk-asan");
-            await Walk(Ason + P(-2.5f,2.65f));
-            // Round the fish shrine along the open lane, clear of the
-            // customers facing the offerings stall south of the crossing.
-            await Walk(Ason + P(-1.2f,.4f));
-            await Walk(Ason + P(1.6f,.4f));
-            await Walk(Ason + P(1.6f,1.2f));
+            // Pass west and north of the fish shrine instead of crossing the
+            // customers at the offerings stall. Keep the same temple viewpoint.
+            await Walk(Ason + P(-4.45f,-.75f), square: true);
+            await Walk(Ason + P(1.6f,-.75f), square: true);
+            await Walk(Ason + P(1.6f,1.2f), square: true);
             await Face("walk-annapurna",Ason + Asan.Plan.Annapurna,.16f,4);
             await Face("asan-west", P(-703,-154));
             await Face("asan-east", Stupa);

@@ -6,6 +6,8 @@
     project references this one, and its tests run with plain `dotnet test core-tests`.
   -->
   <PropertyGroup>
+    <Copyright>© 2026–2027 Aleksandr Balaev and other Everest contributors. All rights reserved.</Copyright>
+    <RepositoryUrl>https://github.com/albalaeff/Everest-Game</RepositoryUrl>
     <TargetFramework>net10.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>

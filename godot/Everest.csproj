@@ -1,5 +1,7 @@
 <Project Sdk="Godot.NET.Sdk/4.8.0">
   <PropertyGroup>
+    <Copyright>© 2026–2027 Aleksandr Balaev and other Everest contributors. All rights reserved.</Copyright>
+    <RepositoryUrl>https://github.com/albalaeff/Everest-Game</RepositoryUrl>
     <TargetFramework>net10.0</TargetFramework>
     <EnableDynamicLoading>true</EnableDynamicLoading>
     <RootNamespace>Everest</RootNamespace>

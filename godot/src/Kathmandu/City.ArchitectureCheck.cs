@@ -125,7 +125,17 @@ public partial class City
 
         async Task Shot(string name, Vector3 p, float yaw, float pitch, float height = 1.65f)
         {
-            // Keep the player nearby for the normal shop, street and weather updates.
+            // The fixed survey lens sits inside the standing traveller, without
+            // the walking camera's forward offset. Keep the nearby simulation
+            // and restore the model before any player-eye checks.
+            bool away = _traveller.Away;
+            _traveller.Away = true;
+            try { await FixedView(name, p, yaw, pitch, height); }
+            finally { _traveller.Away = away; }
+        }
+
+        async Task FixedView(string name, Vector3 p, float yaw, float pitch, float height)
+        {
             // A fixed lens avoids foot bob and preserves the exact night/outage match.
             _feet.Velocity = Vector3.Zero;
             var ground = p + Vector3.Up * _valley.Grade.Height(p);
@@ -143,6 +153,7 @@ public partial class City
             ulong middle = Time.GetTicksUsec();
             await Draw();
             ulong end = Time.GetTicksUsec();
+            if (!lens.Current || _traveller.Visible) throw new InvalidOperationException($"Obstructed survey lens at {name}");
             long calls = (long)RenderingServer.GetRenderingInfo(Info.TotalDrawCallsInFrame);
             long primitives = (long)RenderingServer.GetRenderingInfo(Info.TotalPrimitivesInFrame);
             using var image = GetViewport().GetTexture().GetImage();
@@ -205,6 +216,7 @@ public partial class City
         // Keep a short continuous frame sequence in addition to the survey.
         // Walk from the landing past the flags with the actual first-person camera.
         _camera.MakeCurrent();
+        if (!_traveller.Visible) throw new InvalidOperationException("Traveller missing from landing walk");
         _yaw = Mathf.Pi/2;
         _pitch = .29f;
         _feet.Velocity = Vector3.Zero;
