@@ -174,16 +174,30 @@ func _threshold(k: Kit) -> void:
     support.collision_layer = 2
     support.collision_mask = 0
     add_child(support)
-    for bevel in [false,true]:
-        var shape := BoxShape3D.new()
-        shape.size = Vector3(1.94,.085,.72) if bevel else Vector3(_half*2-.19,.112,7.955)
-        var slab := CollisionShape3D.new()
-        slab.shape = shape
-        slab.rotation.x = .125 if bevel else 0.
-        slab.position = Vector3(0,-.085,.325) if bevel else Vector3(0,-.056,-3.9625)
-        support.add_child(slab)
-        if bevel:
-            k.box(slab.position, shape.size, "8c7f70","metal",slab.rotation)
+    var floor_box := BoxShape3D.new()
+    floor_box.size = Vector3(_half*2-.19,.112,7.955)
+    var slab := CollisionShape3D.new()
+    slab.shape = floor_box
+    slab.position = Vector3(0,-.056,-3.9625)
+    support.add_child(slab)
+
+    # An inclined box presents a vertical end face at the join. Bury that
+    # edge inside the slab and bring the lip up gently to the metal surface.
+    var lip := Vector3(0,.002,.02)
+    var toe := Vector3(0,-.083,.70)
+    var points := PackedVector3Array()
+    for x in [-.97,.97]:
+        for point in [Vector3(0,-.006,-.16),lip,toe,Vector3(0,-.112,.70),Vector3(0,-.112,-.16)]:
+            points.append(point + Vector3.RIGHT*x)
+    var wedge := ConvexPolygonShape3D.new()
+    wedge.margin = .001
+    wedge.points = points
+    var ramp := CollisionShape3D.new()
+    ramp.shape = wedge
+    support.add_child(ramp)
+    var angle := atan2(lip.y-toe.y,toe.z-lip.z)
+    var centre := (lip+toe)*.5 - Vector3.UP.rotated(Vector3.RIGHT,angle)*.04
+    k.box(centre,Vector3(1.94,.08,lip.distance_to(toe)),"8c7f70","metal",Vector3(angle,0,0))
 
 func _block(p: Vector3, size: Vector3) -> void:
     var collision := CollisionShape3D.new()

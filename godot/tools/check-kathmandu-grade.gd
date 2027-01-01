@@ -664,6 +664,17 @@ func check_storefronts():
         if room._layout not in [0,1,2] or room._layout in seen:
             fail("Duplicate or invalid layout " + trade,room.position)
         seen.append(room._layout)
+        # The old rotated sill exposed its almost vertical end just 27 mm
+        # inside the doorway. Probe the join even when a stride skips it.
+        if not room._anchor:
+            for x in [-.53,.103256,.53]:
+                var previous := 0.
+                for z in [-.05,-.027069,-.026962,-.025,0.,.015,.02,.04]:
+                    var point: Vector3 = room.to_global(Vector3(x,0,z))
+                    var height := floor_at(point)-point.y
+                    if absf(height-previous) > .004 or absf(height) > .005:
+                        fail("Uneven shop sill " + trade,point)
+                    previous = height
         var here: Vector3 = room.to_global(Vector3(0,.965,.35))
         var back: Vector3 = room.to_global(Vector3(0,.965,-4.75))
         for reverse in [false,true]:

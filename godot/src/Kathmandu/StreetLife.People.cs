@@ -470,8 +470,17 @@ internal sealed partial class StreetLife : IThrong, IHosts
     private void Watch(Walker p, float dt)
     {
         var s = p.Shape!;
-        if (p.Heeds && p.Chat <= 0) { (s.Minds, p.Glance) = ((p.Person.Job == Trade.Keeper ? p.Look : _seen) + Vector3.Up * 1.6f, 1); return; }
-        if (_shopping.TryGetValue(p, out var visit) && visit.Browsing) { s.Minds = visit.Focus; return; }
+        if (p.Person.Job == Trade.Keeper && p.Heeds && p.Chat <= 0)
+        {
+            (s.Minds, p.Glance) = (p.Look + Vector3.Up * 1.6f, 1);
+            return;
+        }
+        if (!p.Heeds && p.Chat <= 0 && _shopping.TryGetValue(p, out var visit) && visit.Browsing)
+        {
+            s.Minds = visit.Focus;
+            return;
+        }
+        if (p.Heeds && p.Chat <= 0) { (s.Minds, p.Glance) = (_seen + Vector3.Up * 1.6f, 1); return; }
         if (s.Live is null && p.Chat <= 0) { s.Minds = null; return; }
         if (p.Chat > 0)
         {
