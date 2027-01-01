@@ -1,4 +1,5 @@
 extends RefCounted
+const Kit := preload("res://src/Kathmandu/ShopKit.gd")
 ## Working bays viewed across the public aisle. Feet and goods share the same supports.
 const Stock := preload("res://src/Kathmandu/ShopStock.gd")
 const OAK := "935d3f"
@@ -86,7 +87,7 @@ func _bookshop(f,k,layout: int) -> void:
                         {"turn":-90 if cover else 0,"size":size,"i":slot,"deep":1,
                         "loose_turn":0.,"gap":.002,"lack":.0,"loose":.001})
         f.box(Vector3(x,2.321,.26),Vector3(1.075,.155,.054),"583731","wood")
-        k.label(Vector3(x,2.32,.292),"TREK MAPS" if maps else "NEPAL" if bay == 0 else "FICTION",.078,"ffe2a1")
+        k.label(Vector3(x,2.32,.292),"TREK MAPS" if maps else "NEPAL" if bay == 0 else "FICTION",.078,"ffe2a1",Kit.Lettering.SERIF,.99)
         f.box(Vector3(x,2.388,.332),Vector3(1.01,.016,.043),LIGHTS.books,"light")
 
 func _maps(f,k,x: float,y: float,row: int,layout: int) -> void:
@@ -238,4 +239,4 @@ func _case(k, layout: int) -> void:
             k.box(Vector3(center+corner*1.448,(height+.59)*.5,edge),Vector3(.04,height-.59,.039),trim,"metal")
     k.box(Vector3(center,height-.052,.492),Vector3(2.74,.026,.067),"cfe4ed","light")
     k.box(Vector3(center,1.956,-.192),Vector3(2.66,.47,.057),trim)
-    k.label(Vector3(center,1.96,-.153),"ORDER      /      WEIGH      /      WRAP",.099,"fff4d2")
+    k.label(Vector3(center,1.96,-.153),"ORDER      /      WEIGH      /      WRAP",.099,"fff4d2",Kit.Lettering.PAINT,2.54)

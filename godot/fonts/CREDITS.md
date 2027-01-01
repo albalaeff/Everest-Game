@@ -56,3 +56,36 @@ pictures of made-up brands, book titles, posters and cloth patterns, painted by
 Baloo 2, Rozha One, Mukta, Oswald, Playfair Display, Lobster, Bebas Neue, Abril Fatface, Archivo
 Black, Courier Prime and Poppins (SIL Open Font License 1.1, from the
 [Fontsource](https://fontsource.org) packages). No font file is added to the game.
+
+## Kathmandu wayfinding and interior lettering
+
+The terminal, street and parcel signs, arrivals counters, shop interiors and gate
+plaques use the following unmodified faces from [Google Fonts at d50d12f1](https://github.com/google/fonts/tree/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl).
+Each has its SIL Open Font License 1.1 and copyright notice in the adjacent
+`-OFL.txt` file. The build includes these in the Windows credits.
+
+| Local family | Source file under ofl | Use |
+|---|---|---|
+| ArchivoBlack | archivoblack/ArchivoBlack-Regular.ttf | Raised terminal capitals |
+| Mukta | mukta/Mukta-ExtraBold.ttf | Nepali terminal name, bilingual boards and tickets |
+| Overpass | overpass/Overpass[wght].ttf | Route and terminal directions, weight 730 |
+| Khand | khand/Khand-Bold.ttf | Counter numbers, shop fittings and readouts |
+| YatraOne | yatraone/YatraOne-Regular.ttf | Plaque headings and painted lettering |
+| Laila | laila/Laila-SemiBold.ttf | Gate text, book and craft labels, parcel desk |
+| Kalam | kalam/Kalam-Bold.ttf | Handwritten menus and school boards |
+
+### Sign references
+
+The [terminal photograph](https://english.ratopati.com/story/12449/Flights)
+informed the raised gold lettering on brick. The two lines are stacked to
+fit the game's shorter frontage. The airport approach follows the hierarchy
+of the [Department of Roads drawings, sheets 03-02 to 03-04](https://www.dor.gov.np/home/guideline/force/traffic-sign-manual-2018--volume-2#page=81).
+The locations, paired destinations, arrows and cabinet dimensions follow the
+game's compressed route. The drawings specify Milan and Transport Heavy.
+Mukta and Overpass are open-license adaptations for the game.
+
+[wayfinding.py](../tools/wayfinding.py) shapes both scripts with HarfBuzz and
+writes the original pictograms, borders and letter outlines into
+[wayfinding.svg](../textures/wayfinding.svg). Regenerate with
+`uv run godot/tools/wayfinding.py` from the repository root. Every panel
+has eight pixels of bleed. Keep its crop in sync with Wayfinding.cs.

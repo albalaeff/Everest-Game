@@ -685,8 +685,8 @@ func _lay_out() -> void:
             else:
                 k.box(Vector3(0, 1.62, .045), Vector3(minf(1.9, 2*h - .2), .95, .03), "1f3a30", "plaster")
                 k.box(Vector3(0, 1.13, .07), Vector3(minf(1.94, 2*h - .16), .03, .08), "b98a58", "wood")
-                k.label(Vector3(0, 1.75, .065), "अ आ इ ई उ ऊ", .16, "f1efe8")
-                k.label(Vector3(0, 1.45, .065), "1 + 2 = 3    A  B  C", .11, "f1efe8")
+                k.label(Vector3(0, 1.75, .065), "अ आ इ ई उ ऊ", .16, "f1efe8", Kit.Lettering.CHALK, minf(1.8, 2*h - .3))
+                k.label(Vector3(0, 1.45, .065), "1 + 2 = 3    A  B  C", .11, "f1efe8", Kit.Lettering.CHALK, minf(1.8, 2*h - .3))
             for e in [-1, 1]:
                 _wall(e, .1)
                 _posters([22, 18, 4, 13] if trade == 132 else [22, 16, 9], -.62, .62)

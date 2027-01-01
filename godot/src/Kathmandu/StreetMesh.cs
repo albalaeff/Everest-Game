@@ -15,6 +15,7 @@ internal sealed class StreetMesh
     private readonly Node3D _root;
     private readonly ShaderMaterial _surface;
     internal ShaderMaterial Surface => _surface;
+    internal Wayfinding Lettering { get; }
     internal Texture2D Grain { get; }
     internal Texture2D Signs { get; } = GD.Load<Texture2D>("res://textures/kt_signs.svg");
     /// <summary>Nothing is placed while this is set.</summary>
@@ -40,6 +41,7 @@ internal sealed class StreetMesh
     {
         _root = root;
         _range = range;
+        Lettering = new(root);
         _surface = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/kathmandu.gdshader") };
         _surface.SetShaderParameter("facade_range", (float)range);
         _surface.SetShaderParameter("grain", Grain = Noise());
@@ -154,25 +156,6 @@ internal sealed class StreetMesh
     // Print directly on the case. Its two sides share a slot but read in opposite directions.
     internal void Board(Vector3 centre, float yaw, Vector3 size, Color rim, int slot, bool projecting = false) =>
         Add(_box, centre, size, rim, new Basis(Vector3.Up, yaw), Finish.Lettering, 1, slot + (projecting ? 40 : 0));
-
-    public void Sign(Vector3 position, float angle, string text, float height, Color color, float distance = 48)
-    {
-        _root.AddChild(new Label3D
-        {
-            Text = text,
-            Position = position + Vector3.Up * Offset,
-            Rotation = Vector3.Up * angle,
-            FontSize = 56,
-            Font = GD.Load<Font>(text[0] >= '\u0900' && text[0] <= '\u097f' ?
-                "res://fonts/NotoSansDevanagari.ttf" : "res://fonts/Inter.ttf"),
-            PixelSize = height / 50,
-            Modulate = color,
-            OutlineSize = 0,
-            Shaded = false,
-            VisibilityRangeEnd = distance,
-            DoubleSided = false
-        });
-    }
 
     /// <summary>Every box of the streets and landmarks, for the seam check.</summary>
     internal void Trace(Houses.Seams seams)

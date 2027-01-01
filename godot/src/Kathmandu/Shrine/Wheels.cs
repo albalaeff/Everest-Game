@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using Everest.Core.Kathmandu;
-using Everest.Interface;
 using Godot;
 using static System.MathF;
 
@@ -36,29 +35,28 @@ internal sealed partial class Precinct
 
         // Facing in from the square, Nepali is on the left and English on the right.
         const float post = (BoudhaPlan.Gate + BoudhaPlan.Half - 3 * BoudhaPlan.Bay) / 2;
-        Plaque(-post, "ne", "NotoSansDevanagari", "बौद्धनाथ\nमहाचैत्य",
+        Plaque(-post, "ne", "बौद्धनाथ\nमहाचैत्य",
             "यो नेपालको\nसबैभन्दा ठूलो स्तूप हो।", "श्रद्धालुहरू माने घुमाउँदै\nस्तूपलाई दाहिने पारेर\nपरिक्रमा गर्छन्।");
-        Plaque(post, "en", "Inter", "Boudhanath\nStupa",
+        Plaque(post, "en", "Boudhanath\nStupa",
             "This is Nepal’s\nlargest stupa.", "Pilgrims circle it\nclockwise, turning\nthe prayer wheels.");
     }
 
-    private void Plaque(float x, string language, string family, string title, string fact, string walk)
+    private void Plaque(float x, string language, string title, string fact, string walk)
     {
         // side_gate in tools/boudha/build.py leaves a 74 × 100 cm painted face at z = .195.
-        // Give the letters 2 mm clearance. Only these copies of the fonts need mipmaps.
+        // Keep the gold display lettering separate from the smaller Laila text.
         var board = Side(BoudhaPlan.North) * At(x, 1.42f, .197f);
-        var font = (FontFile)GD.Load<FontFile>($"res://fonts/{family}.ttf").Duplicate();
-        font.GenerateMipmaps = true;
-        var body = GameTheme.Face(font, 540, 0);
+        var titleFace = GD.Load<Font>("res://fonts/YatraOne.ttf");
+        var body = GD.Load<Font>("res://fonts/Laila.ttf");
         var ivory = new Color("fff1ce");
-        Paint(title, GameTheme.Face(font, 720, 0), new("ffd16e"), .30f, .25f);
+        Paint(title, titleFace, new("ffd16e"), .30f, .25f);
         Paint(fact, body, ivory, .015f, .18f);
         Paint(walk, body, ivory, -.27f, .27f);
 
         // Fit whole shaped lines, keeping the vowel marks and conjuncts with their letters.
         void Paint(string text, Font face, Color ink, float height, float span)
         {
-            const int size = 64;
+            const int size = 96;
             var bounds = face.GetMultilineStringSize(text, fontSize: size);
             _root.AddChild(new Label3D
             {
