@@ -21,9 +21,9 @@ internal sealed class CitySound
         VolumeDb = -15, MaxDb = -12, MaxDistance = 36, UnitSize = 6
     };
 
-    internal CitySound(Node root)
+    internal CitySound(Node root, Shrine.Precinct precinct)
     {
-        _ambience = new CityAmbience(root);
+        _ambience = new CityAmbience(root, precinct);
         _vehicle = new VehicleSound(root);
         root.AddChild(_traffic);
         root.AddChild(_zip);

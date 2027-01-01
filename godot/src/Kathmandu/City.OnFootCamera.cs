@@ -121,6 +121,23 @@ public partial class City
         return (focus, offset, aim * ((1 - blend) * (1 - invite)));
     }
 
+    // In the gallery keep the boom above the near shoulder. The horizontal
+    // reach eases back out beyond the doorway and over the open roof.
+    private float Gallery()
+    {
+        var p = _valley.Boudhanath.InGuru(_visualFeet);
+        if (Mathf.Abs(p.X) > 9 || p.Z < -8 || p.Z > 2.6f) return 0;
+        float behind = 1 - Mathf.SmoothStep(.1f, 2.5f, p.Z);
+        float stair = Mathf.SmoothStep(2.4f, 4.25f, p.X);
+        float inside = 1 - Mathf.SmoothStep(9.7f, 10.39f, p.Y);
+        float rear = 1 - Mathf.SmoothStep(-4.72f, -3.10f, p.Z);
+        float parapet = Mathf.SmoothStep(-2.1f, -.9f, p.Z) *
+            (1 - Mathf.SmoothStep(1.7f, 2.55f, Mathf.Abs(p.X)));
+        // The lamp court is just four metres deep. A full outdoor orbit
+        // would cross the opposite wall or catch the wheel when turning.
+        return behind * Mathf.Max(.56f, Mathf.Max(Mathf.Max(inside, parapet), Mathf.Max(stair, rear)));
+    }
+
     private void OnFootCamera(float dt)
     {
         // Cover all four near-plane corners, including a wide desktop viewport at the largest lens.
@@ -156,20 +173,29 @@ public partial class City
         }
 
         var (focus, offset, aim) = FollowArm();
+        float gallery = Gallery();
+        if (gallery > 0)
+        {
+            var axes = new Basis(Vector3.Up, _armYaw);
+            var near = axes * new Vector3(.46f, .86f - .35f * _armPitch, 1.34f);
+            var gaze = axes * new Vector3(0, Mathf.Clamp(.92f * _armPitch - .26f, -1.42f, 1.35f), -1);
+            offset = offset.Lerp(near, gallery);
+            aim = aim.Lerp(near + gaze * 1.34f, gallery);
+        }
         float length = offset.Length();
         float room = LensRoom(focus, offset, _lens);
         // When only the outside shoulder catches an alley wall, slide the arm
         // inward before shortening it. Test the blended arc too: trim and
         // awning heights can differ between the two clear endpoints.
         float tuck = 0;
-        if (room < length - .08f && !Loading && !AtDoor && !GreetingRudi)
+        if (gallery == 0 && room < length - .08f && !Loading && !AtDoor && !GreetingRudi)
         {
             var inner = FollowArm(1);
             float gain = LensRoom(inner.Focus, inner.Offset, _lens) - room;
             tuck = Mathf.SmoothStep(.08f, .55f, gain);
         }
         _shoulderTuck = Mathf.Lerp(_shoulderTuck, tuck, 1 - Mathf.Exp(-(tuck > _shoulderTuck ? 18 : 6) * dt));
-        if (_shoulderTuck > .001f)
+        if (gallery == 0 && _shoulderTuck > .001f)
         {
             (focus, offset, aim) = FollowArm(_shoulderTuck);
             length = offset.Length();
@@ -190,9 +216,10 @@ public partial class City
         }
         _followDistance = _followDistance == 0 ? room :
             Mathf.Min(room, Mathf.Lerp(_followDistance, target, 1 - Mathf.Exp(-(target < _followDistance ? 14 : 10) * dt)));
-        _tightPass = room < (_tightPass ? 1.13f : .72f);
+        bool compact = gallery > .45f;
+        _tightPass = !compact && room < (_tightPass ? 1.13f : .72f);
         _viewTravel = Mathf.MoveToward(_viewTravel, _outsideView && !_tightPass ? 1 : 0, dt * 4);
-        float outside = Mathf.SmoothStep(0, 1, _viewTravel) * Mathf.SmoothStep(.52f, 1.27f, _followDistance);
+        float outside = Mathf.SmoothStep(0, 1, _viewTravel) * (compact ? 1 : Mathf.SmoothStep(.52f, 1.27f, _followDistance));
         if (outside <= 0)
         {
             // A momentary obstruction can force the lens all the way to the
@@ -215,6 +242,32 @@ public partial class City
                 end = focus + low.LimitLength(LensRoom(focus, low, _lens));
             }
         }
+        if (compact && _followDistance < 1.1f)
+        {
+            // Use vertical room when backing into the return. Sweep the complete
+            // alternative, including the headroom under the door lintel.
+            var high = end - focus + Vector3.Up * (.63f * (1 - Mathf.SmoothStep(.24f, 1.1f, _followDistance)));
+            var lifted = high.LimitLength(LensRoom(focus, high, _lens));
+            if (lifted.LengthSquared() > (end - focus).LengthSquared()) end = focus + lifted;
+        }
+        if (compact && _showShoulder && outside >= 1)
+        {
+            // Round the end of a post or jamb instead of snapping the camera
+            // through it when the straight boom catches the corner. Recheck
+            // the sightline from the shoulder before accepting the shorter arc.
+            var previous = _camera.GlobalPosition;
+            var step = end - previous;
+            float travel = dt * 11;
+            if (step.LengthSquared() > travel * travel && step.LengthSquared() < 25)
+            {
+                var arc = previous + step.LimitLength(travel);
+                var arm = arc - focus;
+                var safe = arm.LimitLength(LensRoom(focus, arm, _lens));
+                if (safe.LengthSquared() >= .48f * .48f &&
+                    safe.Dot(offset) > 0 && previous.DistanceSquaredTo(focus + safe) < step.LengthSquared())
+                    end = focus + safe;
+            }
+        }
         var direction = (aim - offset).Normalized();
         var facing = Basis.LookingAt(direction, Vector3.Up);
         var view = eye.InterpolateWith(new Transform3D(facing, end), outside);
@@ -227,10 +280,10 @@ public partial class City
             var shift = view.Origin - pivot;
             view.Origin = pivot + shift.LimitLength(LensRoom(pivot, shift, _lens));
         }
-        bool external = view.Origin.DistanceSquaredTo(_visualFeet + Vector3.Up * StandingEye) > .50f * .50f && outside > .19f;
+        bool external = outside > .19f && (compact || view.Origin.DistanceSquaredTo(_visualFeet + Vector3.Up * StandingEye) > .50f * .50f);
         float action = Mathf.Max(_cameraSwing, GreetingRudi ? _rudiInvite : 0);
         float followFov = Mathf.Lerp(64 + 2 * _sprintFrame, 71, Mathf.SmoothStep(0, 1, action));
-        SetOnFootView(view, Mathf.Lerp(eyeFov, followFov, outside), external);
+        SetOnFootView(view, Mathf.Lerp(eyeFov, Mathf.Lerp(followFov, 71, gallery), outside), external);
     }
 
     private void SetOnFootView(Transform3D view, float fov, bool external)

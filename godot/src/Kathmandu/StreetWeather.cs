@@ -39,6 +39,7 @@ internal sealed partial class StreetWeather
         _roof = valley.Roofs;
         _pools = new PuddleField(valley.Sky.ReliefNoise);
         _centre = valley.Boudhanath.Centre;
+        valley.Boudhanath.Shelter(_roof);
         _roof.Build(root, _centre);
         var ground = root.GetNode<StaticBody3D>("CityGround");
         // The wet ground receives the capture but never renders into itself.
@@ -52,6 +53,9 @@ internal sealed partial class StreetWeather
                 stone.CastShadow != GeometryInstance3D.ShadowCastingSetting.ShadowsOnly &&
                 stone.Mesh.GetAabb().Size.LengthSquared() > 9)
                 stone.Layers |= Monument;
+        foreach (var node in shrine.GetNode<Node3D>("GuruLhakhang").GetChildren())
+            if (node is MultiMeshInstance3D front && (front.Name.ToString().StartsWith("Structure") ||
+                front.Name.ToString().StartsWith("FacadePanel"))) front.Layers |= Monument;
         _pavement = (ShaderMaterial)ground.GetChild<MeshInstance3D>(0).MaterialOverride;
         _pavement.SetShaderParameter("pool_noise", valley.Sky.NoiseTexture);
         // Fixed GPU seeds. Instances wrap in world space and are shaded in one draw.

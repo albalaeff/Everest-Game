@@ -9,11 +9,12 @@ namespace Everest.Kathmandu;
 /// follows a line on the city's own street plan.</summary>
 internal sealed class CityAmbience
 {
-    private readonly AudioStreamPlayer _interior, _rain;
+    private readonly AudioStreamPlayer _interior, _rain, _roofWind;
+    private readonly Shrine.Precinct _precinct;
     private readonly RainSound _rainSound;
     private readonly AudioStreamPlayer3D _pickup, _street, _market, _river;
 
-    internal CityAmbience(Node root)
+    internal CityAmbience(Node root, Shrine.Precinct precinct)
     {
         AudioStreamPlayer Surround(string name, string clip)
         {
@@ -40,6 +41,13 @@ internal sealed class CityAmbience
             return voice;
         }
 
+        _precinct = precinct;
+        _roofWind = new AudioStreamPlayer
+        {
+            Name = "RoofWind", Stream = GD.Load<AudioStreamOggVorbis>("res://sounds/temple/wind.ogg"), VolumeDb = -80
+        };
+        root.AddChild(_roofWind);
+        _roofWind.Play();
         _interior = Surround("InteriorAmbience", "interior");
         _rain = Surround("RainAmbience", "rain");
         _rainSound = new RainSound(root, _rain);
@@ -51,7 +59,7 @@ internal sealed class CityAmbience
 
     internal void Pause(bool paused)
     {
-        _interior.StreamPaused = _rain.StreamPaused = _pickup.StreamPaused = _street.StreamPaused =
+        _roofWind.StreamPaused = _interior.StreamPaused = _rain.StreamPaused = _pickup.StreamPaused = _street.StreamPaused =
             _market.StreamPaused = _river.StreamPaused = paused;
         _rainSound.Pause(paused);
     }
@@ -121,6 +129,11 @@ internal sealed class CityAmbience
             if (voice.StreamPaused != (gain <= .0001f)) voice.StreamPaused = gain <= .0001f;
         }
 
+        var here = _precinct.InGuru(player);
+        float openRoof = Shrine.Precinct.InHouse(here) ? Mathf.SmoothStep(GuruPlan.RoofY - .3f, GuruPlan.RoofY, here.Y)
+            * (1 - StreetWeather.CoverAt(player + Vector3.Up)) : 0;
+        float wind = new Vector2(day.WindX, day.WindZ).Length();
+        Bed(_roofWind, openRoof * (.028f + .06f * Mathf.SmoothStep(0, 9, wind)));
         Bed(_interior, .10f * hall);
         Bed(_rain, .13f * rain);
         Place(_pickup, rank with { Y = .7f }, .10f * pickup * activity);

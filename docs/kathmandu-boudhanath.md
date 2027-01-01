@@ -130,6 +130,8 @@ python build.py ../../boudha/Court.glb        # niches, shrines, bells, tables, 
 
 **The ways out.** Besides the four lanes there are four narrow alleys between the houses (`Alleyway.cs`): one is hung with cables and a hotel's sign, one goes under a room built across it, one through a brick gateway, one under bougainvillea.
 
+**Guru Lhakhang.** Enter through the arcade beneath the deer and wheel. The stairs to the right of the room lead to the balcony and upper prayer space. Climb the next flight and turn left through the opening onto the lamp court. Walk along the parapet for clear and partially occluded views. The [floor sheets and sightline comparison](guru-lhakhang.md) distinguish measured game geometry from the parts inferred between photographs and video.
+
 **The house of the great wheel** belongs to the northern monastery. Its ground floor is one painted room, open to the square: walk in and round the wheel, which is taller than a man, turns by itself and rings a bell once a turn. Three figures with lamps before them sit on a shelf behind it.
 
 **The shops** are the city's own ([what they sell](kathmandu-goods.md)). Round the stupa they also spread outside: thangkas, shawls, masks, beads, paper lamps and menus by the doors, and thirteen tables in the square with what the shop behind them sells, statues, singing bowls, beads or masks. They keep to the busy stretches; between them are benches, or nothing. [The boards](kathmandu-boudha-boards.md) carry invented names, in words looked up one by one.
@@ -235,7 +237,7 @@ The numbers in brackets are the pictures above.
 | Mantra (9, 14) | In relief, Ranjana on some wheels and Tibetan on others | The same two scripts |
 | Flags (6, 11, 20) | Lines from the spire to the wall in blue, white, red, green, yellow | 28 lines, that order throughout |
 | Evening (13, 22) | Gilt lit from below, lamps in the wall's holes and on racks | The same |
-| Square (17, 21) | Grey slabs by the wall, narrow brick beyond, houses of two to four floors with shops and roof cafés, monasteries, pigeons | The same: 34 houses in the order of the real ones, each with its own colours, windows and roof. The two monasteries are typical ones, not portraits of Tamang Gompa and its neighbours |
+| Square (17, 21) | Grey slabs by the wall, narrow brick beyond, houses of two to four floors with shops and roof cafés, monasteries, pigeons | The same: 34 houses in the order of the real ones, each with its own colours, windows and roof. Guru Lhakhang has a reconstructed walkable interior and roof. The other monastery retains the shared exterior model |
 
 ## What is simplified
 
@@ -255,7 +257,7 @@ For the time it would take, or for respect:
 - The wall is a regular polygon with 141 niches; the real one is uneven and has 147.
 - One figure of Amitabha sits in all the dome's niches, only painted and worn differently: the real 108 differ, and guessing at them would be wrong.
 - The niches beside the way in hold figures of the Buddha only. Some of the real ones hold Chenrezig and Guru Rinpoche, whom nobody has modelled yet.
-- The monasteries' insides are not modelled. The great wheel's room is a plain one with painted bands, without the murals of the real one.
+- The [Guru Lhakhang floor sheets](guru-lhakhang.md) explain the reconstructed parts of its interior. The other gompa remains closed. The great wheel room has painted bands and lacks the full murals.
 - The houses are drawn from photographs of 2018 and set on an even ring, where a few of the narrowest had no room. One can't go into them, nor up to the roof cafés.
 - No ceremony is staged.
 
