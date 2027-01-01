@@ -72,7 +72,7 @@ internal sealed partial class Precinct
             Name = "ExposedStone", Mesh = new BoxMesh { Size = new(10.24f, .018f, 4.08f), Material = _roofStone },
             Position = new(-.92f, -.005f, -2.04f), VisibilityRangeEnd = 90
         });
-        Wall(new(0, RoofY + .445f, -.12f), new(16.4f, .89f, .34f), "75302f", new(16.42f, .89f, .34f));
+        Wall(new(0, RoofY + .445f, -.12f), new(16.4f, .89f, .34f), "75302f", new(16.39f, .89f, .34f));
         _j.Box(new(0, RoofY + .882f, -.12f), new(16.43f, .086f, .41f), "514033", Stone);
         foreach (int s in new[] { -1, 1 })
         {
@@ -223,8 +223,8 @@ internal sealed partial class Precinct
                 _j.Box(new(x, RoofY + 1.036f, -.119f), new(.797f, .027f, .516f), i % 3 == 0 ? "9b886d" : "908064", Stone);
                 _j.Box(new(x, RoofY + 1.012f, -.378f), new(.793f, .03f, .018f), "8c7458", Stone);
             }
-            _j.Box(new(s * 5.95f, RoofY + .105f, -.308f), new(3.96f, .21f, .061f), "702925");
-            _j.Box(new(s * 1.795f, RoofY + .92f, -.435f), new(.078f, .257f, .035f), "594032", Stone);
+            _j.Box(new(s * 5.95f, RoofY + .102f, -.308f), new(3.96f, .216f, .061f), "702925");
+            _j.Box(new(s * 1.795f, RoofY + .92f, -.439f), new(.078f, .257f, .035f), "594032", Stone);
         }
         _j.Box(new(0, RoofY + .082f, -.301f), new(7.96f, .164f, .043f), "612627");
         _j.Box(new(0, RoofY + .807f, -.365f), new(3.68f, .067f, .138f), "512818", Timber);

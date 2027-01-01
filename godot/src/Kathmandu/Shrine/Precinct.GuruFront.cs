@@ -39,7 +39,7 @@ internal sealed partial class Precinct
         Wall(new(0, Balcony - .46f, -.05f), new(10.76f, .56f, .52f), Oxblood);
         Wall(new(0, RoofY - .43f, -.05f), new(7.36f, .46f, .5f), Oxblood);
         // The balcony parapet is solid. Only its seven circular medallions project.
-        Wall(new(0, Balcony + .49f, -.11f), new(8.4f, .98f, .28f), "7f3335", new(8.38f, .98f, .30f));
+        Wall(new(0, Balcony + .49f, -.11f), new(8.4f, .98f, .28f), "7f3335", new(8.38f, .98f, .29f));
         _j.Box(new(0, Balcony + 1, -.11f), new(8.58f, .09f, .40f), Umber, Timber);
         Cornice(0, Balcony - .48f, .12f, 10.96f, .62f);
         Cornice(0, RoofY - .28f, .12f, 16.54f, .56f);

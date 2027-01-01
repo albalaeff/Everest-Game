@@ -64,7 +64,7 @@ internal sealed partial class Precinct
         {
             PaintedCeiling();
             for (int i = 0; i < 4; i++)
-                _j.Box(new(0, .009f + .001f * i, -4.23f), new(2.35f - .125f * i, .003f, 2.35f - .125f * i),
+                _j.Box(new(0, .009f + .0015f * i, -4.23f), new(2.35f - .125f * i, .003f, 2.35f - .125f * i),
                     i % 2 == 0 ? Umber : "dd9c6e", Stone, new Basis(Vector3.Up, PI / 4));
         }
         foreach (int s in new[] { -1, 1 })
@@ -97,7 +97,7 @@ internal sealed partial class Precinct
         foreach (int s in new[] { -1, 1 })
         {
             float x = s * 4.118f;
-            _j.Box(new(x, .503f, -4.902f), new(.035f, 1, 5.226f), "60212b", Timber);
+            _j.Box(new(x, .503f, -4.902f), new(.035f, 1, 5.24f), "60212b", Timber);
             foreach (float h in new[] { .118f, .885f, 1.01f, 3.824f, 4.32f, 4.425f })
             {
                 _j.Box(new(s * 4.076f, h, -4.914f), new(.072f, .082f, 5.204f), h < 1 ? Umber : "902822", Timber);

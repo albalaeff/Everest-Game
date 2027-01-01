@@ -53,7 +53,9 @@ internal sealed partial class Precinct
         ShellWall(new(7.04f, (low + RoofY) / 2, -7.69f), new(1.28f, RoofY - low, .22f), "b9553e");
         foreach (int s in new[] { -1, 1 })
         {
-            ShellWall(new(s * 8.1f, 5.31f, -3.79f), new(.20f, 10.22f, 7.58f), Saffron);
+            // The plaster returns 12 mm past the plinth at the front corners.
+            Hit(new(s * 8.1f, 5.31f, -3.79f), new(.20f, 10.22f, 7.58f));
+            ShellBlock(new(s * 8.1f, 5.31f, -3.784f), new(.20f, 10.22f, 7.592f), Saffron);
             ShellWall(new(s * Divider, 5.28f, -4.81f), new(.2f, 9.88f, 5.54f), "af5740");
         }
         // The neighbouring great wheel is already a separate, working room.
