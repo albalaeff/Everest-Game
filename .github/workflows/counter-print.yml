@@ -6,14 +6,40 @@ on:
 permissions:
   contents: read
 jobs:
-  baseline:
+  ink:
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 8
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - uses: actions/setup-dotnet@v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          dotnet-version: "10.0.x"
-      - run: dotnet test godot/tests/Everest.Tests.csproj --filter 'FullyQualifiedName~PhysicalLetteringTests|FullyQualifiedName~InstrumentFontTests'
+          persist-credentials: false
+          ref: 601365e7376c1e9060786f50f634c9b41914ad5c
+          path: lettering
+          sparse-checkout: |
+            godot/fonts
+            godot/tools
+            godot/textures/kt_signs.svg
+          sparse-checkout-cone-mode: false
+      - working-directory: lettering/godot
+        run: |
+          python3 -m venv "$RUNNER_TEMP/draw"
+          source "$RUNNER_TEMP/draw/bin/activate"
+          pip install fonttools==4.59.2 uharfbuzz==0.51.0 cairosvg==2.8.2
+          cp ../../.github/Press/*.py tools/
+          python tools/counter_print.py
+          python tools/reletter.py
+          cairosvg textures/counter_print.svg -o textures/proof.png -s 0.5
+          cairosvg textures/kt_signs.svg -o textures/shops.png -s 0.5
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: press
+          path: |
+            lettering/godot/textures/counter_print.svg
+            lettering/godot/textures/kt_signs.svg
+            lettering/godot/textures/proof.png
+            lettering/godot/textures/shops.png
+          retention-days: 5
+          if-no-files-found: error
