@@ -243,8 +243,8 @@ public partial class City
                 }
                 void ClickRow(int row)
                 {
-                    var screen = viewport.GetVisibleRect().Size;
-                    var scale = Math.Min(screen.X / 1100, screen.Y / 720);
+                    var testScreen = viewport.GetVisibleRect().Size;
+                    var scale = Math.Min(testScreen.X / 1100, testScreen.Y / 720);
                     using var click = new InputEventMouseButton { Position = new Vector2(170, 192 + (row - .5f) * 414 / 19) * scale,
                         ButtonIndex = MouseButton.Left, Pressed = true };
                     viewport.PushInput(click, true);
@@ -266,6 +266,7 @@ public partial class City
                 Tap(Key.Up);
                 Verify(Panel == Page.Map && Selection == 18, "up selects row 19");
                 await Capture("selected");
+                Verify(Selection == 18, $"row after redraw {Selection+1}");
                 Engine.TimeScale = 1.0 / 6;
                 Tap(Key.Enter);
                 Verify(Panel == Page.Play && Target == 18 && Route[^1] == pin911, "enter applies Shechen from Boudha");
@@ -281,12 +282,22 @@ public partial class City
                 Verify(RouteAccent == 0, "settled on segment");
                 Tap(Key.M);
                 await Capture("reopen");
+                void Hover(float y)
+                {
+                    using var mouse = new InputEventMouseMotion { Position = new Vector2(180,y), Relative = new Vector2(0,12) };
+                    viewport.PushInput(mouse, true);
+                }
+                Hover(215);
+                Hover(267);
+                Verify(Selection == 3, $"moving mouse can select Durbar (row {Selection+1})");
                 ClickRow(1);
                 Verify(Panel == Page.Play && Target == 0, "click first toggles target");
                 await SizeAt(960,720);
                 Tap(Key.M);
                 Tap(Key.Up);
                 await Capture("narrow");
+                Tap(Key.Down);
+                Verify(Selection == 0, "keyboard moves to first destination before mouse click");
                 ClickRow(19);
                 Verify(Panel == Page.Play && Target == 18 && Route[^1] == pin911, "click last at 4:3");
                 Stand(Shechen.Site.Point(0,-13),0);
@@ -299,6 +310,8 @@ public partial class City
                 await Frames(21);
                 Tap(Key.M);
                 await Capture("wide");
+                Tap(Key.Down);
+                Verify(Selection == 0, "wide keyboard moves to first before mouse click");
                 ClickRow(19);
                 Verify(Panel == Page.Play && Target == 18 && Route[^1] == pin911, "click last at 21:9");
                 await SizeAt(1280,720);
