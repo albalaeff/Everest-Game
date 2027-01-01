@@ -14,6 +14,11 @@ public partial class City
     private void InviteRudi()
     {
         if (EndRudiGreeting() || Driving || AtDoor || Loading) return;
+        if (Shechen.Site.Inside(Player) > 0)
+        {
+            Say("Rudi is waiting on the veranda.");
+            return;
+        }
         if (_pets != null || _low > 0 || _onFur > 0 || _turning || _onWheels > 0)
         {
             Say("Free your hands first.");

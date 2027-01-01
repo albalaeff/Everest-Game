@@ -17,6 +17,7 @@ internal sealed class ValleySky
     private readonly ShaderMaterial _mist = new() { Shader = GD.Load<Shader>("res://shaders/valley_sky_mist.gdshader") };
     private readonly Heavens _heavens;
     private readonly Godot.Environment _air;
+    internal float Exposure => _air.TonemapExposure;
     private readonly DirectionalLight3D _sun;
     private readonly MeshInstance3D _peaks, _pool;
     private static readonly DateOnly Winter = new(2026, 1, 3);

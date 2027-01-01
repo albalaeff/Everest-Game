@@ -47,7 +47,7 @@ public partial class City
         (_yaw, _pitch) = (Atan2(-first.X, -first.Z), -.06f);
         for (int i = 0; i < settle; i++)
         {
-            _feet.Position = path[0] with { Y = _valley.Grade.Height(path[0]) + .05f };
+            _feet.Position = path[0] with { Y = _valley.Grade.WalkHeight(path[0]) + .05f };
             await ToSignal(GetTree(), SceneTree.SignalName.PhysicsFrame);
         }
         _camera.MakeCurrent();
@@ -120,6 +120,9 @@ public partial class City
         }
         return name switch
         {
+            "shechen" => [Stupa + P(0, -BoudhaPlan.Kora), .. ShechenPlan.Approach.Select(Shechen.Site.World),
+                Shechen.Site.Point(0, 23), Shechen.Site.Point(0, 11), Shechen.Site.Point(0, 3),
+                Shechen.Site.Point(0, -2), Shechen.Site.Point(0, -13.8f)],
             "round" => [.. Enumerable.Range(0, 361).Select(i => At(-i * BoudhaPlan.Houses / 360f, BoudhaPlan.Kora))],
             "tables" => [.. Enumerable.Range(0, 21).Select(i => At(43.7f - i * .25f, BoudhaSquare.TableOut - 1.2f))],
             "wheel" => [At(room, BoudhaPlan.Kora, -beside), At(room, behind - 1.2f, -beside), At(room, behind, -1), At(room, behind, 1), At(room, behind - 1.2f, beside), At(room, BoudhaPlan.Kora, beside)],
@@ -143,13 +146,29 @@ public partial class City
         for (int lane = 0; lane < 4; lane++)
             for (float r = BoudhaPlan.KoraOut; r < BoudhaPlan.LaneEnd; r += step)
                 foreach (float aside in new[] { -1.2f, 0, 1.2f }) lines.Add(($"in lane {lane}", new Vector3(aside, 0, r).Rotated(Vector3.Up, lane * PI / 2)));
+        void ClearWalk(Vector3[] path)
+        {
+            for (int i = 1; i < path.Length; i++)
+            {
+                var from = path[i-1];
+                var to = path[i];
+                for (float t = 0; t < from.DistanceTo(to); t += step)
+                    lines.Add(("on the walk to Shechen", from.MoveToward(to,t) - Stupa));
+            }
+        }
+        ClearWalk(KnownWay("shechen"));
+        ClearWalk([Shechen.Site.Point(0,-13.8f), Shechen.Site.Point(9.5f,-13.85f), Shechen.Site.Point(9.5f,-3),
+            Shechen.Site.Point(0,-2), Shechen.Site.Point(-4.83f,-3.85f)]);
         using var shape = new CapsuleShape3D { Radius = .25f, Height = 1.6f };
+        using var wide = new CapsuleShape3D { Radius = .34f, Height = 1.90f };
         using var query = new PhysicsShapeQueryParameters3D { Shape = shape, CollisionMask = 1 | 4 };
         var found = new Dictionary<(string, string), (int Count, Vector3 First)>();
         foreach (var (line, p) in lines)
         {
             var at = Stupa + p;
-            query.Transform = new(Basis.Identity, at with { Y = _valley.Grade.Height(at) + 1.05f });
+            bool compound = line == "on the walk to Shechen";
+            if (compound && query.Shape != wide) query.Shape = wide;
+            query.Transform = new(Basis.Identity, at with { Y = _valley.Grade.WalkHeight(at) + 1.05f });
             foreach (var hit in GetWorld3D().DirectSpaceState.IntersectShape(query, 4))
             {
                 var key = (line, Called(hit["collider"].AsGodotObject()));

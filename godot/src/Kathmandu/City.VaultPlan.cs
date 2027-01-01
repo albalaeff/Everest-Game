@@ -61,6 +61,7 @@ public partial class City
     private bool TryVault(Vector3 direction, float speed, out VaultPlan plan)
     {
         plan = default;
+        if (Shechen.Site.Protected(_feet.GlobalPosition)) return false;
         if (speed < 1.2f || _passage.Press.Passing is not PassingMode.Free || direction.LengthSquared() < .9f) return false;
         var start = _feet.GlobalPosition;
         var space = GetWorld3D().DirectSpaceState;
