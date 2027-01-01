@@ -139,7 +139,7 @@ func _repair(f, k, x: float) -> void:
     _task_light(f, top + Vector3(.38, 0, -.265))
     _electronics(k, top)
     f.box(p + Vector3(0, 1.451, -.396), Vector3(1.061, 1.245, .084), INK, "metal")
-    f.box(p + Vector3(0, 1.991, -.308), Vector3(1.073, .2, .113), "355975", "metal")
+    f.box(p + Vector3(0, 1.991, -.308), Vector3(1.073, .2, .113), "1f415d", "paint")
     f.label(p + Vector3(0, 1.991, -.249), "मोबाइल मर्मत", .098, IVORY)
     for row in 3:
         var shelf := p + Vector3(-.147, 1.135 + row * .233, -.262)
@@ -236,7 +236,7 @@ func _phones(f, k, x: float, layout: int) -> void:
                 f.box(ledge + Vector3((col - 2) * .25, .147, 0), Vector3(.029, .267, .321), "345d79")
                 if col < 4 and (row + col) % 4 != 1:
                     _stock.put(k, "phone_box", ledge + Vector3((col - 1.5) * .25, .016, .065), 0, col)
-        f.box(Vector3(x, 2.156, -.035), Vector3(1.062, .16, .371), "365978", "metal")
+        f.box(Vector3(x, 2.156, -.035), Vector3(1.062, .16, .371), "1f415d", "paint")
         f.label(Vector3(x, 2.156, .153), "PICKUP", .084, IVORY)
 
 
@@ -269,7 +269,7 @@ func _dispensary(f, k, x: float, layout: int) -> void:
     _drawers(f, p, 1.054, 4, .2, green)
     f.box(p + Vector3.UP * .875, Vector3(1.079, .05, .783), green, "tile")
     f.box(p + Vector3(0, 1.538, -.348), Vector3(1.054, 1.276, .081), IVORY, "tile")
-    f.box(p + Vector3(0, 1.877, -.28), Vector3(.951, .248, .092), green, "metal")
+    f.box(p + Vector3(0, 1.877, -.28), Vector3(.951, .248, .092), "135047", "paint")
     f.label(p + Vector3(0, 1.877, -.231), "औषधि पसल", .107, IVORY)
     var pad := p + Vector3(0, .9, .131)
     k.box(pad + Vector3.UP * .011, Vector3(.485, .022, .285), IVORY, "paper")
@@ -296,7 +296,7 @@ func _dispensary(f, k, x: float, layout: int) -> void:
             f.box(p + Vector3(0, .862, .529), Vector3(1.087, .076, .345), OAK, "wood")
             for n in 6:
                 f.box(p + Vector3(0, 1.623 + .092 * n, .345), Vector3(.946, .06, .073), green, "metal")
-            f.box(p + Vector3(0, 1.516, .346), Vector3(1.084, .134, .106), green, "metal")
+            f.box(p + Vector3(0, 1.516, .346), Vector3(1.084, .134, .106), "135047", "paint")
             f.label(p + Vector3(0, 1.516, .403), "COLLECTION", .071, IVORY)
         2:
             # A return beside the stool screens the consultation from the queue.

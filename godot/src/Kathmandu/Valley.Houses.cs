@@ -94,7 +94,7 @@ internal sealed partial class Valley
     }
 
     // A plot on one of the newer roads: a villa in its garden, one house, or two narrow ones wall to wall.
-    private void Newer(Vector3 p, float w, float depth, float angle, CityArchitecture plan, int first, float road)
+    private void Newer(Vector3 p, float w, float depth, float angle, CityArchitecture plan, int first, float road, float setback = 0)
     {
         var random = new Random(plan.Detail + 71);
         var turn = new Basis(Vector3.Up, angle);
@@ -112,7 +112,7 @@ internal sealed partial class Valley
         int share = area switch { District.Boudha or District.Residential => 60, District.NewRoad or District.Pashupati => 45, District.Baneshwor or District.Lazimpat => 30, _ => 35 };
         int n = w > 9.2f && random.Next(100) < share ? 2 : 1;
         float cut = n == 1 ? 0 : (.44f + .12f * random.NextSingle()) * w;
-        Footing(p, w, depth, angle);
+        Footing(p + turn.Z * (setback / 2), w, depth - setback, angle);
         for (int i = 0; i < n; i++)
         {
             float wide = n == 1 ? w : (i == 0 ? cut : w - cut), x = n == 1 ? 0 : i == 0 ? (cut - w) / 2 : cut / 2;
@@ -120,7 +120,7 @@ internal sealed partial class Valley
             float back = random.Next(3) == 0 ? .5f + .5f * random.Next(3) : 0, deep = depth - back - random.Next(3) * .9f;
             var house = i == 0 && n == 1 ? plan : CityArchitecture.Plan(area, Mathf.RoundToInt(p.X * 3 + i * 131), Mathf.RoundToInt(p.Z * 3 - i * 57), wide);
             if (house.Style == Facade.Villa) house = house with { Style = Facade.Plaster, Top = Roof.Garden };
-            var kit = new HouseKit(_parts, _m, house, p + turn * new Vector3(x, 0, depth / 2 - back), wide, deep, angle, true);
+            var kit = new HouseKit(_parts, _m, house, p + turn * new Vector3(x, 0, depth / 2 - back), wide, deep - setback, angle, true);
             kit.Signs = ShopsUnder(kit, area, road, i == 0 ? first : -1, random);
             Lay(kit);
             _built.Add(house);

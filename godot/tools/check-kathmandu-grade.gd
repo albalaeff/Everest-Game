@@ -664,9 +664,20 @@ func check_storefronts():
         if room._layout not in [0,1,2] or room._layout in seen:
             fail("Duplicate or invalid layout " + trade,room.position)
         seen.append(room._layout)
-        # The old rotated sill exposed its almost vertical end just 27 mm
-        # inside the doorway. Probe the join even when a stride skips it.
         if not room._anchor:
+            # Checking just the central aisle missed a neighbouring house
+            # cutting through the left-hand stock and the shopkeeper's sign.
+            var interior := BoxShape3D.new()
+            interior.size = Vector3(room.half_width()*2-.58,2.26,7.41)
+            var volume := PhysicsShapeQueryParameters3D.new()
+            volume.shape = interior
+            volume.collision_mask = 1
+            volume.transform = room.global_transform * Transform3D(Basis.IDENTITY,Vector3(0,1.43,-4.))
+            volume.exclude = [room._solid.get_rid()]
+            if not space.intersect_shape(volume,1).is_empty():
+                fail("External obstruction inside " + trade,room.position)
+            # The old rotated sill exposed its almost vertical end just 27 mm
+            # inside the doorway. Probe the join even when a stride skips it.
             for x in [-.53,.103256,.53]:
                 var previous := 0.
                 for z in [-.05,-.027069,-.026962,-.025,0.,.015,.02,.04]:

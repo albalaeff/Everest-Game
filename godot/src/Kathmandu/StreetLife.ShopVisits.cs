@@ -146,7 +146,10 @@ internal sealed partial class StreetLife
                     // browsing on our side must not pin us to the same half.
                     if (_passSide == 0 || player.X * _passSide > .16f)
                         _passSide = Abs(player.X) > .08f ? -Sign(player.X) : here.X < 0 ? -1 : 1;
-                    float side = _passSide * (here.Z < -1.7f ? .69f : .49f);
+                    // The island edge is .855 m from centre (.755 m at the
+                    // window). Leave room for the .24 m capsule and the turn
+                    // around the corner, even after the player is behind us.
+                    float side = _passSide * (here.Z < -1.7f ? .55f : .46f);
                     float ahead = Abs(here.X - side) < .13f ? .45f : .04f;
                     to = Room.ToGlobal(new Vector3(side, 0, here.Z + ahead));
                 }

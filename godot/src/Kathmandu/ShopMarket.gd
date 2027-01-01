@@ -415,6 +415,6 @@ func _weigh(f,k,x: float,layout: int) -> void:
     else:
         for j in 3:
             stock.put(k,"poly_bag",Vector3(x+.106+.155*j,.922,.331),0,j+layout)
-    f.box(Vector3(x,1.782,-.234),Vector3(1.056,.317,.226),"305255","metal")
+    f.box(Vector3(x,1.782,-.234),Vector3(1.056,.317,.226),"26494b","paint")
     k.label(Vector3(x,1.786,-.117),"WEIGH  &  WRAP",.079,"f2e9d7")
     k.box(Vector3(x,1.599,-.153),Vector3(.958,.049,.063),LIGHTS.butcher,"light")
