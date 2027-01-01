@@ -69,6 +69,11 @@ public sealed class Kite : Winged
             float turn = 9.81f * Tan(Bank) / Max(4, Pace);
             _under = _sky.Under(At);
             for (float t = .7f; t < 3.2f; t += .8f) _under = Max(_under, _sky.Under(At + Way(Yaw + turn * t * .5f) * (Pace * t)));
+            // A patrol can reverse its bank over an open street or the river.
+            // Look around as well as ahead: 22 m gives nearly three seconds to
+            // climb at patrol speed, with less than a house width between rays.
+            if (Doing == Soaring.Patrol)
+                for (int i = 0; i < 12; i++) _under = Max(_under, _sky.Under(At + Way(Yaw + i * PI / 6) * 22));
             // Rising from a street or the river it stays over that until it is above the roofs around.
             if (Doing is Soaring.Climb or Soaring.Leave)
                 for (int i = 0; i < 8; i++) _under = Max(_under, _sky.Under(At + Way(i * PI / 4) * 28));
