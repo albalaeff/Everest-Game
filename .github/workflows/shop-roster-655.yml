@@ -14,7 +14,7 @@ jobs:
         shell: pwsh
         working-directory: godot
     env:
-      SUBJECT: baca35abdfc43be9080b3a67023c612f409fc7b7
+      SUBJECT: 47350b9671286e800d8ddb8fbba27643190db0e2
       DOTNET_CLI_TELEMETRY_OPTOUT: "1"
     steps:
       - uses: actions/checkout@v7
