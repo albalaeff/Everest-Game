@@ -18,23 +18,30 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-          fetch-depth: 2
+          ref: be2236825c726df670a76b93da1de0b641401390
       - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: "10.0.x"
-      - name: Vary initial headings and perch options in the isolated test
+      - name: Check both banks after holding a roof through the turn
         run: |
           set -euo pipefail
-          git rev-parse HEAD^1
+          git rev-parse HEAD
           python3 - <<'PY'
           from pathlib import Path
-          p = Path('tests/Birds/KiteTests.cs')
-          text = p.read_text()
-          old = "[Fact]\n    public void Patrols_clear_roofs_at_the_edge_of_the_river()"
-          assert text.count(old) == 1
-          text = text.replace(old, "[Theory]\n" + "".join(f"    [InlineData({i})]\n" for i in range(1,33)) + "    public void Patrols_clear_roofs_at_the_edge_of_the_river(int seed)")
-          assert text.count("Bagmati, Riverfront, 11") == 1
-          text = text.replace("Bagmati, Riverfront, 11", "Bagmati, Riverfront, seed")
-          p.write_text(text)
+          file = Path('src/Core/Kathmandu/Birds/Kite.cs')
+          src = file.read_text()
+          src = src.replace('private float _beats,', 'private float _roof, _hold;\n    private float _beats,')
+          first = src.index('            if (Doing == Soaring.Patrol)\n')
+          last = src.index('            // Rising from a street', first)
+          src = src[:first] + '''            if (Doing == Soaring.Patrol)
+                      {
+                          for (int i = 0; i < 16; i++) _under = Max(_under, _sky.Under(At + Way(Yaw + i * PI / 8) * 32));
+                          if (Since <= .25f || Since >= _hold || _under >= _roof)
+                              (_roof, _hold) = (_under, Since + 4.5f);
+                          _under = _roof;
+                      }
+          ''' + src[last:]
+          file.write_text(src)
           PY
-          dotnet test tests --filter FullyQualifiedName~Patrols_clear_roofs_at_the_edge_of_the_river --logger "console;verbosity=normal" --nologo
+          git diff
+          dotnet test tests --filter FullyQualifiedName~KiteTests --logger "console;verbosity=normal" --nologo
