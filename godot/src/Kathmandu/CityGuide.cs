@@ -25,18 +25,18 @@ internal sealed class CityGuide(float width)
         4 => new("Boudha Stupa", "Boudhanath", "South lane to the pilgrim path", 48,-57,111),
         5 => new("Ratna Park", "Garden", "A grove beside the old town", 68,1,94),
         6 => new("Airport", "Tribhuvan Airport", "Pickup outside the arrivals hall", 37,-61,78),
-        7 => new("Indra Chowk", "Cloth market", "Follow the bend past the stalls", -65,-22,103),
+        7 => new("Indra Chowk", "Cloth market", "Follow the bend past the stalls", -71,-38,103),
         8 => new("New Road", "Shopping street", "Arcades east of the square", -26,57,84),
         9 => new("Dharahara", "Sundhara", "Look west for the white tower", 29,70,87),
         10 => new("Singha Durbar", "Government palace", "View the columns from the gate", 26,63,112),
         11 => new("Lazimpat", "Garden quarter", "Twin pavilions behind the trees", 12,-58,86),
         12 => new("Baluwatar", "Residential quarter", "White terraces with blue trim", 9,-58,91),
         13 => new("Swayambhu", "Swayambhunath", "Climb the east stair on foot", -16,-65,104),
-        14 => new("Pashupatinath", "West bank", "Golden roofs beside the river", -66,-57,111),
+        14 => new("Pashupatinath", "West bank", "Golden roofs beside the river", -67,-26,111),
         15 => new("Patan", "Krishna Mandir", "Stone spires above the square", 0,41,79),
         16 => new("Baneshwor", "Commercial district", "Glass towers at the junction", -34,61,96),
         17 => new("Bhaktapur", "Bhaktapur outskirts", "Low houses past Baneshwor", 34,55,94),
-        18 => new("Shechen", "Shechen Monastery", "Walk the north lane to the gate", -66,-13,80),
+        18 => new("Shechen Monastery", "North of Boudha", "Follow the lane on foot to the gate", -94,2,156),
         _ => throw new ArgumentOutOfRangeException(nameof(i))
     };
 

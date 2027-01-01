@@ -41,7 +41,7 @@ public partial class CityHud : Node2D
         var panel = Game.Panel;
         int before = Game.Selection;
         Game.Handle(input);
-        if (Game.Panel == Page.Map && panel != Page.Map) _openingPointer = true;
+        if (Game.Panel == Page.Map && panel != Page.Map) _guidePointer = GetViewport().GetMousePosition();
         if (panel == Page.Map && (Game.Panel == Page.Map && before != Game.Selection ||
             input is InputEventKey { Pressed: true, Keycode: Key.Enter or Key.KpEnter or Key.E })) _accent = 1;
         if (Game.Panel == Page.Play || _scale <= 0) return;

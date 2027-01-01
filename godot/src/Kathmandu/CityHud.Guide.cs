@@ -14,15 +14,19 @@ public partial class CityHud
     private static readonly Rect2 Accept = new(22, 611, 256, 47);
     private float _accent;
     private Vector2 _pageOffset;
-    private bool _openingPointer;
+    private Vector2 _guidePointer;
 
     private void GuideInput(InputEventMouse input)
     {
-        // Releasing the captured pointer can emit a synthetic motion at
-        // screen centre. Opening M must keep the active route selected.
-        if (input is InputEventMouseMotion motion && _openingPointer &&
-            (motion.Relative.IsZeroApprox() || motion.Position.DistanceSquaredTo(GetViewportRect().Size / 2) < 4)) return;
-        _openingPointer = false;
+        // The restored pointer may sit over a picture. Even its first motion
+        // can be off-centre when a window extends beyond the desktop.
+        if (input is InputEventMouseMotion motion)
+        {
+            var previous = _guidePointer;
+            _guidePointer = motion.Position;
+            if (motion.Relative.IsZeroApprox() || previous.IsEqualApprox(motion.Position)) return;
+        }
+        else if (input is not InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left }) return;
         var p = input.Position / _scale - _pageOffset;
         int place = new CityGuide(_width).Pick(p);
         if (p.X is >= 21 and < 279 && p.Y is >= 429 and < 591)
@@ -105,7 +109,9 @@ public partial class CityHud
         Text($"DESTINATION     {n+1:00}   /   {Places.Length}",24,271,13,Saffron,true);
         string length = Metres(CityGuide.Length(path));
         GuideText(length,new(275-_font.GetStringSize(length,fontSize:17).X,272),17,Cream);
-        Text(entry.Title,22,309,31,Cream,true);
+        int size = 31;
+        while (_display.GetStringSize(entry.Title,fontSize:size).X > 253) --size;
+        Text(entry.Title,22,309,size,Cream,true);
         GuideText(entry.Detail,new(24,337),17,Saffron);
         Text(entry.Hint,24,362,15,Cream);
         Rect(23,384,254,1,new("67837a"));
@@ -117,7 +123,7 @@ public partial class CityHud
             float y = 429 + 54*k++;
             if (i == n) Rect(21,y,257,52,new("2b5350"));
             Illustration(i,new(48,y+25),47);
-            Text(CityGuide.Entry(i).Title,80,y+32,17,Cream,true);
+            Text(i == 18 ? "Shechen" : CityGuide.Entry(i).Title,80,y+32,17,Cream,true);
             string distance = Metres(Flat(Game.Player).DistanceTo(Flat(Places[i].Point)));
             Text(distance,270-_font.GetStringSize(distance,fontSize:14).X,y+32,14,new("d4e7db"));
         }
@@ -149,7 +155,7 @@ public partial class CityHud
         Locator(new(x+4,y),0,11);
         int close = CityGuide.Nearby(Game.Player)[0];
         var d = Flat(Game.Player) - Flat(Places[close].Point);
-        string location = CityGuide.Entry(close).Title;
+        string location = close == 18 ? "Shechen" : CityGuide.Entry(close).Title;
         string[] directions = ["E", "SE", "S", "SW", "W", "NW", "N", "NE"];
         string bearing = directions[(Mathf.RoundToInt(d.Angle()*4/Mathf.Pi)+8)%8];
         string where = d.Length() < 10 ? location : $"{Metres(d.Length())} {bearing} of {location}";
@@ -178,7 +184,7 @@ public partial class CityHud
         _pageOffset = new(0,(viewport.Y/_scale-720)/2);
         DrawSetTransform(_pageOffset*_scale,0,Vector2.One*_scale);
         Rect(300,0,_width-300,720,Paper);
-        DrawTextureRect(_woodcuts[-1],new Rect2(303,23,Math.Min(548,(_width-300)*.6f),102),false);
+        DrawTextureRect(_woodcuts[-1],new Rect2(322,23,Math.Min(510,(_width-300)*.55f),87),false);
         var plate = _ground!.Plate;
         DrawTextureRect(plate,new Rect2(map.At(Vector3.Zero) - GuideGround.Origin*map.Scale, plate.GetSize()*map.Scale),false);
         DrawRect(new(312,11,_width-324,697),new("b58d5b"),false,1);
@@ -198,7 +204,7 @@ public partial class CityHud
             var c = r.GetCenter();
             bool active = i == Game.Selection;
             if (active) DrawCircle(c-new Vector2(0,10),32,new("f6bf53"),true,-1,true);
-            Illustration(i,c-new Vector2(0,11), i is 4 or 3 or 13 or 14 or 15 ? 70 : 61);
+            Illustration(i,c-new Vector2(0,11), i is 4 or 3 or 13 or 14 or 15 or 18 ? 70 : 61);
             if (active) Rect(r.Position.X,c.Y+15,r.Size.X,23,RouteInk);
             GuideText(CityGuide.Entry(i).Title,c+new Vector2(0,32),14,active ? Cream : Ink,true,!active);
         }
