@@ -13,7 +13,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04, windows-2025]
+        os: [ubuntu-24.04]
     defaults:
       run:
         shell: bash
@@ -40,12 +40,12 @@ jobs:
                           float room = Max(0, At.Y - _sky.River.Water - .135f);
                           Rise = Max(-Sqrt(2 * 9 * room), Min(0, Rise + 9 * dt));
                       }''')
-          first = src.index('            // A patrol can reverse')
-          last = src.index('            // Rising from a street', first)
-          src = src[:first] + src[last:]
           file.write_text(src)
           tests = Path('tests/Birds/KiteTests.cs')
-          tests.write_text(tests.read_text().replace('Enumerable.Range(1, 32)', 'Enumerable.Range(1, 96)').replace('on tick {i}', 'on tick {i} after {k.Since} s'))
+          tests.write_text(tests.read_text().replace('far = Math.Max(far, Vector3.Distance(k.At, new(477, 40, 0)));', '''var reach = Vector3.Distance(k.At, new(477, 40, 0));
+                          if (reach > 275 && reach > far && (int)reach > (int)far)
+                              Console.WriteLine($"RANGE {k.Doing} {k.Since} s {k.At}, {k.Going} on {k.Seed}");
+                          far = Math.Max(far, reach);'''))
           PY
           git diff
-          dotnet test tests --filter FullyQualifiedName~KiteTests --logger "console;verbosity=normal" --nologo
+          dotnet test tests --filter FullyQualifiedName~They_live_a_day_over_the_city --logger "console;verbosity=detailed" --nologo
