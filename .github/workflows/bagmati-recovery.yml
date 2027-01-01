@@ -1,0 +1,94 @@
+name: Check the Bagmati dive and pull-up in the Shechen candidate
+on:
+  push:
+    branches: [qa/911-bagmati-recovery]
+    paths: [".github/workflows/bagmati-recovery.yml"]
+permissions:
+  contents: read
+jobs:
+  patrol:
+    if: github.event.repository.private == false
+    runs-on: windows-2025
+    timeout-minutes: 42
+    defaults:
+      run:
+        shell: pwsh
+        working-directory: godot
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+      DOTNET_NOLOGO: "1"
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          ref: 7b701c1839b7a7f1dbc7bfcd1a0cee3e98307683
+      - name: Verify the reviewed bird revision
+        run: |
+          if ((git rev-parse HEAD) -ne '7b701c1839b7a7f1dbc7bfcd1a0cee3e98307683') { throw 'Source revision changed' }
+          git rev-parse HEAD
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Verify and install Godot for Windows
+        run: |
+          $release = '4.8-stable'
+          $url = "https://github.com/godotengine/godot/releases/download/$release"
+          $archive = "Godot_v${release}_mono_win64.zip"
+          $zip = Join-Path $env:RUNNER_TEMP $archive
+          $sums = Join-Path $env:RUNNER_TEMP SHA512-SUMS.txt
+          Invoke-WebRequest "$url/SHA512-SUMS.txt" -OutFile $sums -MaximumRetryCount 3
+          Invoke-WebRequest "$url/$archive" -OutFile $zip -MaximumRetryCount 3
+          $hash = (Get-FileHash $zip -Algorithm SHA512).Hash
+          $pattern = '^' + $hash + '\s+\*?' + [regex]::Escape($archive) + '$'
+          if (!(Select-String -Quiet -Path $sums -Pattern $pattern)) { throw 'Editor checksum mismatch' }
+          $dir = Join-Path $env:RUNNER_TEMP editor
+          Expand-Archive -Path $zip -DestinationPath $dir
+          $editors = @(Get-ChildItem $dir -Recurse -Filter '*_console.exe')
+          if ($editors.Count -ne 1) { throw 'Expected one Godot console executable' }
+          "GODOT=$($editors[0].FullName)" >> $env:GITHUB_ENV
+          git rev-parse HEAD
+
+      - name: Find the last import
+        uses: ./.github/actions/last-import
+
+      - name: Import assets and build debug on Windows
+        run: |
+          & $env:GODOT --headless --path . --import
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          dotnet build Everest.csproj -c Debug --nologo -warnaserror
+      - name: Follow the pull-up at 60 Hz from three metres above the Bagmati
+        timeout-minutes: 23
+        env:
+          EVEREST_KTM_HOUR: "9"
+          EVEREST_KTM_SHOTS: "recovery:%Skim:110,1.15,4.2:34:3:120,1"
+        run: |
+          $env:EVEREST_KTM_BAZAAR=(New-Item -ItemType Directory "$env:RUNNER_TEMP\flight").FullName
+          $log = Join-Path $env:RUNNER_TEMP kite.log
+          & $env:GODOT --path . --display-driver windows --rendering-method mobile --rendering-driver d3d12 --audio-driver Dummy --resolution 960x540 --fixed-fps 60 res://scenes/kathmandu.tscn -- --quality=medium --windowed 2>&1 | Tee-Object -FilePath $log
+          if ($LASTEXITCODE -or (Get-Process 'Godot_v*' -ErrorAction SilentlyContinue)) { throw 'Review or shutdown failed' }
+          $lines = Get-Content $log
+          if ($lines -cnotcontains 'BAZAAR done' -or ($lines -match '^((SCRIPT|SHADER) )?ERROR:')) { throw 'Review failed' }
+          $frames = @(Get-ChildItem "$env:EVEREST_KTM_BAZAAR\recovery\*.jpg")
+          $trace = @($lines | Where-Object { $_ -match '^RIVER ' })
+          $trace | Set-Content "$env:EVEREST_KTM_BAZAAR\trace.txt"
+          if ($frames.Count -ne 120 -or $trace.Count -ne 120) { throw 'Incomplete 60 Hz capture' }
+          if (!($trace -match ' Stoop ') -or !($trace -match ' Climb ')) { throw 'Did not capture the pull-up' }
+          $previous = $null
+          foreach ($line in $trace) {
+            $sample = $line -split ' '
+            $tick = [long]$sample[2]
+            if ($null -ne $previous -and $tick -ne $previous + 1) { throw "Skipped tick at $line" }
+            if ([double]$sample[6] -lt 0.134) { throw "Below the skimming limit at $line" }
+            if ($sample[3] -eq 'Patrol' -and [double]$sample[8] -lt 0) { throw "Diving into patrol at $line" }
+            $previous = $tick
+          }
+          Get-FileHash $frames.FullName -Algorithm SHA256 | ForEach-Object { "$($_.Hash)  $(Split-Path $_.Path -Leaf)" } | Set-Content "$env:EVEREST_KTM_BAZAAR\sha256.txt"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: bagmati-recovery
+          path: ${{ runner.temp }}/flight/
+          retention-days: 2
+          if-no-files-found: error
