@@ -96,7 +96,7 @@ public class BoudhaOrnamentTests
     [Theory]
     [InlineData(-1)]
     [InlineData(1)]
-    public void Close_deer_have_cupped_ears_and_folded_forelegs_on_the_plate(int side)
+    public void Close_deer_have_raised_ears_and_folded_forelegs_on_the_plate(int side)
     {
         var deer = Read("Dharma_0", "gilt").Select(p => p with { X = side * p.X - 1.041f })
             .Where(p => Math.Abs(p.X) < .44f && p.Y > .25f).ToArray();
@@ -105,7 +105,7 @@ public class BoudhaOrnamentTests
             var ear = deer.Where(p => p.X is > -.19f and < -.12f && p.Z * face > .09f);
             Assert.Contains(ear, p => p.Y > .989f);
             Assert.Contains(ear, p => p.Y is > .90f and < .945f);
-            Assert.Contains(deer, p => p.X is > -.26f and < -.19f && p.Y is > .254f and < .27f && p.Z * face > .094f);
+            Assert.Contains(deer, p => p.X is > -.26f and < -.19f && p.Y is > .263f and < .275f && p.Z * face > .10f);
         }
     }
 }

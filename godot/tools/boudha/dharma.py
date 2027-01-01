@@ -28,7 +28,22 @@ def round_over(profile, bevel):
     return [*out, profile[-1]]
 
 
-def chase(m, path, radii, colour=GOLD, sides=10):
+def relief(m, p, width, sides):
+    """Close both exposed ends of a relief stroke with a rounded cap."""
+    offsets = np.array([0.5, 0.866, 1.0])
+
+    def cap(tip, neighbour):
+        axis = p[tip] - p[neighbour]
+        step = axis * width[tip] / np.linalg.norm(axis)
+        return p[tip] + offsets[:, None] * step
+
+    points = np.vstack((cap(0, 1)[::-1], p, cap(-1, -2)))
+    taper = np.sqrt(1 - offsets**2)
+    radii = np.r_[taper[::-1] * width[0], width, taper * width[-1]]
+    m.tube("gilt", points, radii, sides, GOLD, (0, 0.28))
+
+
+def chase(m, path, radii, sides=10):
     """Follow the tool's curve instead of joining its marks with straight tubes."""
     q = np.column_stack((path, radii))
     t = np.arange(len(q))
@@ -36,12 +51,12 @@ def chase(m, path, radii, colour=GOLD, sides=10):
     samples = np.linspace(0, t[-1], 3 * t[-1] + 1)
     p = CubicSpline(t, q[:, :3])(samples)
     width = PchipInterpolator(t, q[:, 3])(samples)
-    m.tube("gilt", p, width, sides, colour, (0, 0.28))
+    relief(m, p, width, sides)
 
 
 def foot(m, d, centre):
     """Bell-shaped foot for the stem, oval lotus seats for the pair."""
-    n = (96 if centre else 120, 28, 10)[d]
+    n = (80 if centre else 120, 28, 10)[d]
     if centre:
         profile = [
             (0.235, 0.052),
@@ -86,10 +101,10 @@ def foot(m, d, centre):
 
     # Raised, individually scalloped lotus leaves. Follow the taper of the casting.
     count = 14 if centre else 20
-    t = np.linspace(0, 1, 13)[:, None]
+    t = np.linspace(0, 1, 11)[:, None]
     y = 0.096 + (0.192 if centre else 0.117) * t
     r = np.interp(y, *np.array(profile[:-1]).T[::-1])
-    u = np.linspace(-1, 1, 13)[None]
+    u = np.linspace(-1, 1, 11)[None]
     belly = np.sin(t * np.pi) ** 0.56
     flutes = (1 - u**2) ** 0.8 * (1 - 0.36 * np.exp(-((u / 0.17) ** 2)))
     for i in range(count):
@@ -144,7 +159,7 @@ def wheel(m, d):
             spoke = [(0, y, 0.051) for y in (0.126, 0.17, 0.222, 0.286, 0.315)]
             widths = [0.019, 0.034, 0.016, 0.033, 0.018]
             if d:
-                face.tube("gilt", spoke, widths, 5, GOLD)
+                relief(face, np.array(spoke), widths, 5)
             else:
                 chase(face, spoke, widths, sides=16)
                 for side in (-1, 1):
@@ -181,14 +196,14 @@ def wheel(m, d):
                     "gilt",
                     [(0, 0.422, z) for z in (0.029, 0.044, 0.049, 0.058, 0.069, 0.076, 0.078)],
                     [0.038, 0.039, 0.034, 0.032, 0.024, 0.014, 0],
-                    20,
+                    16,
                     GOLD,
                 )
-                t = np.linspace(0, 1, 40)
+                t = np.linspace(0, 1, 36)
                 angle = t * 2.62 * np.pi - 0.63
                 r = 0.077 - t * 0.046
                 path = np.stack([np.sin(angle) * r, 0.422 + np.cos(angle) * r, 0.041 + 0 * t], -1)
-                face.tube("gilt", path, 0.006 + 0.011 * np.sin(t * np.pi), 10, GOLD)
+                relief(face, path, 0.006 + 0.011 * np.sin(t * np.pi), 9)
                 chase(
                     face,
                     [
@@ -208,7 +223,7 @@ def wheel(m, d):
         for i in range(3):
             angle = TAU * i / 3 + 2.25 * t
             path = np.stack([r * np.cos(angle), r * np.sin(angle), z], -1)
-            face.tube("gilt", path, 0.003 + 0.006 * np.sin(t * np.pi), 10, GOLD)
+            relief(face, path, 0.003 + 0.006 * np.sin(t * np.pi), 10)
     for turn in (0, np.pi):
         m.put(face, (0, HUB, 0), turn)
 
@@ -250,7 +265,14 @@ def ears(m, d):
     )
     colour = GOLD - (1 - np.array(CUT)) * bowl[..., None]
     for side in (-1, 1):
-        m.grid("gilt", p * (1, 1, side), (0.44, 0.875) + p[..., :2] * 0.02, colour, SATIN, flip=side < 0)
+        m.grid(
+            "gilt",
+            p * (1, 1, side),
+            (0.44, 0.875) + p[..., :2] * 0.02,
+            colour,
+            SATIN,
+            flip=side < 0,
+        )
 
 
 def deer(d):
@@ -331,6 +353,7 @@ def deer(d):
 
 def portrait(m, field):
     """Set the eyes and fine chasing directly into the surface on both faces."""
+
     def surface(x, y):
         # The face is symmetric about Z. Find the near cheek for each point
         # on a drawn line, including where the muzzle narrows towards the nose.
@@ -356,7 +379,9 @@ def portrait(m, field):
     colour = ink + (CUT - ink) * (1 - dome[..., None]) ** 3
 
     for side in (-1, 1):
-        m.grid("gilt", eye * (1, 1, side), (0.44, 0.875) + eye[..., :2] * 0.02, colour, flip=side < 0)
+        m.grid(
+            "gilt", eye * (1, 1, side), (0.44, 0.875) + eye[..., :2] * 0.02, colour, flip=side < 0
+        )
 
         def linework(x, y, radius, tint, side=side):
             # Set the tips below the gilding so the groove dies into the metal.
