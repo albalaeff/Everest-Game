@@ -1,0 +1,122 @@
+name: Lettering and instrument glass 933
+on:
+  push:
+    branches: ["qa/933-press"]
+permissions:
+  contents: read
+jobs:
+  views:
+    runs-on: windows-2025
+    timeout-minutes: 44
+    defaults:
+      run:
+        shell: pwsh
+        working-directory: scene/godot
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 601365e7376c1e9060786f50f634c9b41914ad5c
+          path: scene
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 548723676e0ffc7385166858d28d2cfc287a2d8a
+          path: shop
+          persist-credentials: false
+          sparse-checkout: |
+            godot/src/Kathmandu
+            godot/tools
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Connect the camera tour to the selected revision
+        working-directory: .
+        run: |
+          git -C scene rev-parse HEAD
+          git -C shop rev-parse HEAD
+          foreach ($file in "ShopInteriors.cs","Frontage.cs","ShopShutter.gd","Valley.cs","Valley.Houses.cs") {
+            Copy-Item "shop/godot/src/Kathmandu/$file" "scene/godot/src/Kathmandu/$file"
+          }
+          Copy-Item .github/Candidate/godot/* scene/godot/ -Recurse -Force
+          Copy-Item .github/Press/*.py scene/godot/tools
+          Copy-Item godot/tests/*LetteringTests.cs scene/godot/tests
+          Copy-Item godot/tests/InstrumentFontTests.cs scene/godot/tests
+          Copy-Item shop/godot/tools/check-shop-rooms.gd scene/godot/tools
+          python -m pip install --disable-pip-version-check fonttools==4.59.2 uharfbuzz==0.51.0 ruff
+          python -X utf8 scene/godot/tools/counter_print.py
+          if ($LASTEXITCODE) { throw "Print error" }
+          python -X utf8 scene/godot/tools/reletter.py
+          if ($LASTEXITCODE) { throw "Relettering error" }
+          ruff check --fix --select I scene/godot/tools/counter_print.py
+          ruff format scene/godot/tools/counter_print.py
+          ruff check scene/godot/tools/counter_print.py
+          if ($LASTEXITCODE) { throw "Lint" }
+          Copy-Item .github/SignViews.cs scene/godot/src/Kathmandu/City.SignViews.cs
+          $city = 'scene/godot/src/Kathmandu/City.cs'
+          (Get-Content $city -Raw).Replace('CallDeferred(nameof(CheckCity))','CallDeferred(nameof(CheckSigns))') | Set-Content $city
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Verify and install Godot for Windows
+        run: |
+          $release = '4.8-stable'
+          $url = "https://github.com/godotengine/godot/releases/download/$release"
+          $archive = "Godot_v${release}_mono_win64.zip"
+          $zip = Join-Path $env:RUNNER_TEMP $archive
+          $sums = Join-Path $env:RUNNER_TEMP SHA512-SUMS.txt
+          Invoke-WebRequest "$url/SHA512-SUMS.txt" -OutFile $sums -MaximumRetryCount 3
+          Invoke-WebRequest "$url/$archive" -OutFile $zip -MaximumRetryCount 3
+          $hash = (Get-FileHash $zip -Algorithm SHA512).Hash
+          $pattern = '^' + $hash + '\s+\*?' + [regex]::Escape($archive) + '$'
+          if (!(Select-String -Quiet -Path $sums -Pattern $pattern)) { throw 'Editor checksum mismatch' }
+          $dir = Join-Path $env:RUNNER_TEMP editor
+          Expand-Archive -Path $zip -DestinationPath $dir
+          $editors = @(Get-ChildItem $dir -Recurse -Filter '*_console.exe')
+          if ($editors.Count -ne 1) { throw 'Expected one Godot console executable' }
+          "GODOT=$($editors[0].FullName)" >> $env:GITHUB_ENV
+          git rev-parse HEAD
+
+      - name: Import assets and build debug on Windows
+        run: |
+          & $env:GODOT --headless --path . --import
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          dotnet build Everest.csproj -c Debug --nologo -warnaserror
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          dotnet test tests/Everest.Tests.csproj --filter "FullyQualifiedName~PhysicalLetteringTests|FullyQualifiedName~InstrumentFontTests|FullyQualifiedName~ShopSignTests|FullyQualifiedName~WayfindingTests"
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Check physical shop layouts
+        timeout-minutes: 6
+        run: |
+          & $env:GODOT --headless --path . --script res://tools/check-shop-rooms.gd 2>&1 | Tee-Object -FilePath rooms.log
+          if ($LASTEXITCODE -or !(Select-String -Quiet -Path rooms.log -Pattern "ROOM CHECK layouts=63 .* failures=0")) { throw 'Rooms' }
+      - name: Preserve sources for review
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: printed
+          path: |
+            scene/godot/textures/kt_signs.svg
+            scene/godot/textures/counter_print.svg
+            scene/godot/tools/counter_print.py
+          retention-days: 5
+
+      - name: Check signs in the city
+        if: ${{ !cancelled() && env.GODOT != '' }}
+        timeout-minutes: 23
+        run: |
+          $env:EVEREST_KTM_CHECK = (New-Item -ItemType Directory "$env:RUNNER_TEMP\signs").FullName
+          $log = Join-Path $env:RUNNER_TEMP views.log
+          & $env:GODOT --path . --display-driver windows --rendering-method mobile --rendering-driver d3d12 --audio-driver Dummy --resolution 1440x810 --fixed-fps 10 res://scenes/kathmandu.tscn -- --quality=medium --windowed 2>&1 | Tee-Object -FilePath $log
+          $lines = Get-Content $log
+          if ($LASTEXITCODE -or $lines -cnotcontains 'SIGN CHECK COMPLETE' -or ($lines -match '^SIGN VIEW ').Count -lt 18 -or ($lines -match '^((SCRIPT|SHADER) )?ERROR:')) { throw 'Incomplete visit' }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: street-prints
+          path: ${{ runner.temp }}/signs/*.png
+          retention-days: 5
+          if-no-files-found: error
