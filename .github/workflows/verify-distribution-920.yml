@@ -1,0 +1,230 @@
+name: Everest distribution audit
+on:
+  push:
+    branches: [qa/920-export-67c06844]
+
+permissions:
+  contents: read
+  actions: read
+  attestations: read
+
+jobs:
+  inspect:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    env:
+      EXPECTED: 67c0684481f92c93c1425acfb861708a827cf7b1
+      BUILD_RUN: "53202958975"
+      GH_REPO: albalaeff/Everest-Game
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 67c0684481f92c93c1425acfb861708a827cf7b1
+          persist-credentials: false
+
+      - name: Check the actual GitHub source archives against the notice
+        shell: bash
+        run: |
+          test "$(git rev-parse HEAD)" = "$EXPECTED"
+          echo "Checking revision $EXPECTED"
+          mkdir -p "$RUNNER_TEMP/proof"
+          cp LICENSE.md "$RUNNER_TEMP/proof/"
+          cd "$RUNNER_TEMP"
+          for type in zip tar.gz; do
+            curl --fail --location --silent --show-error --retry 3 "https://codeload.github.com/$GH_REPO/$type/$EXPECTED" -o "github.$type"
+          done
+          FILE="Everest-Game-$EXPECTED/LICENSE.md"
+          unzip -Z1 github.zip
+          tar -tzf github.tar.gz
+          test "$(unzip -Z1 github.zip | grep -v '/$')" = "$FILE"
+          test "$(tar -tzf github.tar.gz | grep -v '/$')" = "$FILE"
+          unzip -p github.zip "$FILE" | cmp proof/LICENSE.md -
+          tar -xOzf github.tar.gz "$FILE" | cmp proof/LICENSE.md -
+
+      - name: Inspect this pull request's exported artifact
+        working-directory: ${{ runner.temp }}
+        shell: bash
+        run: |
+          test "$(gh api "repos/$GH_REPO/actions/runs/$BUILD_RUN" --jq .head_sha)" = "$EXPECTED"
+          gh run download "$BUILD_RUN" -n everest-godot-windows -D win
+
+      - name: Check every source hash, notice and both managed assemblies
+        shell: bash
+        run: |
+          win="$RUNNER_TEMP/win"
+          out="$RUNNER_TEMP/proof"
+          cmp LICENSE.md "$win/LICENSE.md"
+          grep -Fx "https://github.com/$GH_REPO/commit/$EXPECTED" "$win/build.txt"
+          test -s "$win/Everest.exe"
+          test -s "$win/Everest.pck"
+          for dll in Everest.dll Everest.Core.dll; do
+            file="$win/data_Everest_windows_x86_64/$dll"
+            grep -aFq "Aleksandr Balaev and other Everest contributors. All rights reserved." "$file"
+            echo "Found copyright in $dll"
+          done
+          git ls-files -z | xargs -0 -r sha256sum -- > "$RUNNER_TEMP/reconstructed"
+          cmp "$RUNNER_TEMP/reconstructed" "$win/Credits/Everest-source.sha256"
+          wc -l "$RUNNER_TEMP/reconstructed"
+          git ls-files -z -- 'godot/**/LICENSE.md' 'godot/**/CREDITS.md' 'godot/animals/Apache-2.0.txt' |
+            while IFS= read -r -d '' file; do
+              cmp "$file" "$win/Credits/${file#godot/}"
+              echo "Found $file"
+            done
+          test "$(git rev-parse HEAD:godot/animals/Apache-2.0.txt)" = "7a4a3ea2424c09fbe48d455aed1eaa94d9124835"
+          cp "$win/build.txt" "$win/Credits/Everest-source.sha256" "$out/"
+          echo "https://github.com/$GH_REPO/actions/runs/$BUILD_RUN" > "$out/Build-run.txt"
+          echo "https://github.com/$GH_REPO/actions/runs/$GITHUB_RUN_ID" > "$out/Audit-run.txt"
+          echo "Source and notice checks passed for $EXPECTED"
+
+      - name: Build and test the offline file checker
+        env:
+          GH_TOKEN: ""
+        timeout-minutes: 4
+        shell: bash
+        run: |
+          python3 - <<'PYTHON'
+          from pathlib import Path
+          import base64,hashlib,os,datetime
+          out=Path(os.environ["RUNNER_TEMP"])/"proof"
+          inventory=(out/"Everest-source.sha256").read_bytes()
+          target=os.environ["EXPECTED"]
+          zip_file=out/"Windows.sha256"
+          digest=zip_file.read_text().split()[0] if zip_file.exists() else "0"*64
+          data={"LIST": base64.b64encode(inventory).decode(), "SHA": target, "SHORT":target[:8], "LINK":"https://github.com/albalaeff/Everest-Game", "ZIP":digest, "COUNT":f"{len(inventory.splitlines()):,}".replace(",", " "), "DATE":datetime.datetime.now(datetime.timezone.utc).strftime("%d.%m.%Y"), "HASH":hashlib.sha256(inventory).hexdigest()}
+          page=r'''<!doctype html>
+          <html lang="ru">
+          <meta charset="utf-8">
+          <meta name="viewport" content="width=device-width, initial-scale=1">
+          <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+          <title>Everest · Проверка файлов</title>
+          <style>
+          *{box-sizing:border-box}body{margin:0;background:#f4f6f5;color:#132e3a;font:16px/1.5 "Segoe UI",Arial,sans-serif}
+          main{margin:0 auto;max-width:980px;padding:32px 30px 56px}a{color:#006858;text-underline-offset:3px}
+          nav,.row,footer{display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap}
+          nav{border-bottom:1px solid #cad5d4;padding-bottom:18px}nav b{letter-spacing:3px;font-size:16px;display:flex;gap:9px;align-items:center}
+          nav span{font:13px Consolas,monospace;color:#435766}.title{margin:40px 0 25px}
+          h1,h2,p{margin:0}h1{font-weight:650;letter-spacing:-.04em;font-size:clamp(32px,5vw,48px);line-height:1.12;margin-bottom:14px}
+          p{color:#405966}h2{font-size:20px;line-height:1.3;margin:0 0 6px}
+          #drop{background:#fff;border:2px dashed #8ba7a8;padding:32px 24px;border-radius:16px;text-align:center}
+          #drop.over{background:#d9f1e7;border-color:#00725e}#drop p{font-size:14px;margin:0 0 20px}
+          button{font:inherit;background:#006858;font-weight:600;color:white;border:0;border-radius:8px;padding:11px 19px;cursor:pointer}button:hover{background:#004d42}
+          :focus-visible{outline:3px solid #b25b0e;outline-offset:4px}
+          #clear{font-size:14px;padding:5px 0;background:none;color:#006858}#state{font-size:14px;margin:14px 0}
+          article{background:white;border-radius:10px;border:1px solid #d7e1df;border-left:5px solid #839899;padding:16px 20px;margin:0 0 10px;overflow-wrap:anywhere}
+          article.yes{border-left-color:#007662}article.yes strong{color:#006858}article.error{border-left-color:#bc5114}
+          article strong{font-size:14px}code{font:13px/1.55 Consolas,monospace;display:block;overflow-wrap:anywhere;color:#425e68;margin:8px 0}
+          article a{display:block;font-size:14px;overflow-wrap:anywhere;margin-top:4px}
+          details{border-top:1px solid #cad5d4;padding:17px 0}summary{cursor:pointer;font-weight:600}details p{font-size:15px;margin-top:12px;max-width:810px}details code{background:white;padding:12px;border-radius:6px}
+          footer{border-top:1px solid #cad5d4;padding-top:18px;font-size:13px;color:#526772}
+          @media(max-width:560px){main{padding:20px 16px}.title{margin:26px 0 22px}#drop{padding:23px 12px}nav span{font-size:12px}}
+          </style>
+          <main>
+          <nav><b><svg aria-hidden="true" width="46" height="28" viewBox="0 0 46 28"><path fill="#006858" d="M0 27 12 9l5 6L27 0l19 27Z"/><path fill="#f4f6f5" d="m18 19 9-15 8 13-8-6-3 6-2-2Z"/></svg>EVEREST</b><span>__DATE__ &nbsp; / &nbsp; __SHORT__</span></nav>
+          <div class="title"><h1>Проверка файлов Everest</h1><p>В этой версии __COUNT__ файлов проекта и один архив игры для Windows. Имя файла может отличаться. Проверка работает без интернета.</p></div>
+          <section id="drop">
+          <h2>Перетащите файлы сюда</h2>
+          <p>Браузер вычислит SHA-256 на вашем устройстве. Файлы никуда не отправляются.</p>
+          <input id="pick" type="file" multiple hidden>
+          <button id="open" disabled>Выбрать файлы</button>
+          </section>
+          <div class="row"><p id="state" role="status" aria-live="polite">Проверяю список файлов…</p><button id="clear" hidden>Очистить</button></div>
+          <div id="result"></div>
+          <details open><summary>Как понимать результат</summary>
+          <p><b>Есть совпадение.</b> Содержимое совпало с конкретной версией файла. Откройте ссылку на оригинал и проверьте его лицензию. У сторонних материалов могут быть свои условия. Само совпадение не доказывает нарушение.</p>
+          <p><b>Совпадений нет.</b> Даже одно изменение, включая смену переносов строк, меняет SHA-256. Проверка не находит отредактированные копии, фрагменты и другие версии игры.</p>
+          </details>
+          <details><summary>Как проверить происхождение данных</summary>
+          <p>Снимок привязан к <a href="__LINK__/commit/__SHA__" target="_blank" rel="noreferrer">коммиту __SHORT__</a>. Подтверждение GitHub относится к архиву Windows и списку исходных файлов, а не к этой странице. Для независимой проверки откройте PowerShell в папке с распакованными материалами и выполните команду с установленным <a href="https://cli.github.com/" target="_blank" rel="noreferrer">GitHub CLI</a>.</p>
+          <code>gh attestation verify .\Everest-source.sha256 --bundle .\attestation.jsonl --repo albalaeff/Everest-Game --signer-workflow albalaeff/Everest-Game/.github/workflows/godot.yml --source-ref refs/heads/main --source-digest __SHA__ --deny-self-hosted-runners</code>
+          <p>SHA-256 архива Everest-Windows.zip этой сборки</p><code>__ZIP__</code>
+          <p>Сохраните ссылку на предполагаемую копию, дату обнаружения, исходный файл и историю его создания. Перед подачей жалобы проверьте права каждого автора и исключения из закона. <a href="https://docs.github.com/en/site-policy/content-removal-policies/guide-to-submitting-a-dmca-takedown-notice" target="_blank" rel="noreferrer">Порядок обращения в GitHub</a>.</p>
+          </details>
+          <footer><span>© 2026–2027 Aleksandr Balaev и другие авторы Everest</span><a href="__LINK__/blob/__SHA__/LICENSE.md" target="_blank" rel="noreferrer">Условия использования</a></footer>
+          </main>
+          <script>
+          "use strict";
+          const get=id=>document.getElementById(id), state=get("state"), openFile=get("open"), pick=get("pick"), drop=get("drop"), result=get("result"), clear=get("clear");
+          const list=Uint8Array.from(atob("__LIST__"),c=>c.charCodeAt(0)), hashes=new Map();
+          let ready=false,busy=false;
+          async function hash(data){return Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",data)),x=>x.toString(16).padStart(2,"0")).join("")}
+          function el(tag,text,parent){const child=document.createElement(tag);child.textContent=text;parent.append(child);return child}
+          async function setup(){
+           if(!globalThis.crypto?.subtle)throw Error("Нужен современный браузер. Откройте страницу в Edge или Chrome.");
+           if(await hash(list)!=="__HASH__")throw Error("Список файлов повреждён.");
+           for(const row of new TextDecoder().decode(list).trimEnd().split("\n")){
+             const digest=row.slice(0,64), path=row.slice(66);
+             if(!/^[0-9a-f]{64}$/.test(digest)||!path||row.slice(64,66)!=="  ")throw Error("Не удалось прочитать список.");
+             if(!hashes.has(digest))hashes.set(digest,[]);
+             hashes.get(digest).push(path);
+           }
+           ready=true;openFile.disabled=false;state.textContent="Готово к проверке";
+          }
+          async function check(files){
+           if(!ready||busy||files.length===0)return;
+           busy=true;openFile.disabled=true;clear.hidden=true;result.replaceChildren();
+           let count=0,matches=0,errors=0;
+           for(const f of files){
+             state.textContent="Проверяю файл "+(++count)+" из "+files.length;
+             const item=el("article","",result),row=el("div","",item);row.className="row";el("b",f.name,row);
+             try{
+               if(f.size>1024**3)throw Error("Файл больше 1 ГБ. Используйте Get-FileHash в PowerShell.");
+               const digest=await hash(await f.arrayBuffer()),paths=hashes.get(digest),zip=digest==="__ZIP__";
+               if(zip||paths){matches++;item.className="yes"}
+               el("strong",zip?"Официальный ZIP этой сборки":paths?"Есть совпадение":"Совпадений нет",row);
+               el("code",digest,item);
+               for(const path of paths||[]){
+                 const link=el("a",path,item);link.href="__LINK__/blob/__SHA__/"+path.split("/").map(encodeURIComponent).join("/");link.target="_blank";link.rel="noreferrer";
+               }
+             }catch(err){errors++;item.className="error";el("strong","Не удалось проверить",row);el("p",err.message,item)}
+           }
+           busy=false;openFile.disabled=false;clear.hidden=false;
+           state.textContent="Обработано "+count+" · Совпадений "+matches+(errors?" · Ошибок "+errors:"");
+          }
+          openFile.onclick=()=>pick.click();
+          pick.onchange=()=>{const files=Array.from(pick.files);pick.value="";check(files)};
+          clear.onclick=()=>{result.replaceChildren();state.textContent="Готово к проверке";clear.hidden=true;openFile.focus()};
+          for(const name of ["dragover","drop"])window.addEventListener(name,event=>event.preventDefault());
+          drop.ondragover=()=>drop.classList.add("over");
+          drop.ondragleave=()=>drop.classList.remove("over");
+          drop.ondrop=event=>{drop.classList.remove("over");check(Array.from(event.dataTransfer.files))};
+          setup().catch(err=>state.textContent=err.message);
+          </script></html>'''
+          for k,v in data.items():
+              page=page.replace("__"+k+"__",v)
+          (out/"Everest-check.html").write_text(page,encoding="utf-8")
+          PYTHON
+          npm ci --ignore-scripts --no-fund --no-audit
+          node --input-type=module <<'JS'
+          import { chromium } from "playwright";
+          import { pathToFileURL } from "node:url";
+          import { readFileSync } from "node:fs";
+          import { strict as assert } from "node:assert";
+          const browser=await chromium.launch({channel:"chrome",headless:true});
+          try{
+            const page=await browser.newPage();
+            const errors=[];
+            page.on("pageerror",err=>errors.push(err.message));
+            await page.context().setOffline(true);
+            await page.goto(pathToFileURL(process.env.RUNNER_TEMP+"/proof/Everest-check.html").href);
+            await page.waitForFunction(()=>!document.querySelector("#open").disabled,null,{timeout:6000});
+            await page.locator("#pick").setInputFiles([
+              {name:"другое имя.txt",mimeType:"text/plain",buffer:readFileSync("LICENSE.md")},
+              {name:"изменённый.txt",mimeType:"text/plain",buffer:Buffer.from("changed-not-in-project-920")},
+            ]);
+            await page.locator("#clear").waitFor({state:"visible",timeout:5000});
+            assert.equal(await page.locator("article.yes a").first().textContent(),"LICENSE.md");
+            assert.equal(await page.locator("article.yes a").first().getAttribute("href"),"https://github.com/albalaeff/Everest-Game/blob/"+process.env.EXPECTED+"/LICENSE.md");
+            assert.equal(await page.locator("article").last().locator("strong").textContent(),"Совпадений нет");
+            await page.locator("#clear").click();
+            assert.equal(await page.locator("article").count(),0);
+            for(const width of [390,1440]){
+              await page.setViewportSize({width,height:900});
+              await page.locator("details").last().evaluate(d=>d.open=true);
+              assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+            }
+            assert.deepEqual(errors,[]);
+            console.log("Offline browser passed: renamed match, correct revision, unknown file, clear, narrow and wide layout");
+          }finally{await browser.close()}
+          JS
+
