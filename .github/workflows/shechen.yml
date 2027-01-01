@@ -1,9 +1,9 @@
-name: Shechen courtyard and prayer hall
+name: Shechen street and gate studies
 
 on:
   workflow_dispatch:
   push:
-    branches: [feature/899-shechen]
+    branches: [test/902-shechen-views]
     paths:
       - "godot/**"
       - ".github/workflows/shechen.yml"
@@ -12,10 +12,22 @@ permissions:
   contents: read
 
 concurrency:
-  group: shechen-review-${{ github.ref }}
+  group: shechen-approach-902-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
+  plots:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: "10.0.x"
+      - run: dotnet test godot/tests --nologo --filter FullyQualifiedName~Shechen
+
   shechen:
     if: github.event.repository.private == false
     runs-on: windows-2025
@@ -62,37 +74,24 @@ jobs:
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           dotnet build Everest.csproj -c Debug --nologo -warnaserror
 
-      - name: Walk to the monastery and back with both cameras
+      - name: Walk through the shop row, bend and gate
         timeout-minutes: 55
         run: |
           $env:EVEREST_KTM_CHECK = (New-Item -ItemType Directory "$env:RUNNER_TEMP\shechen").FullName
           $env:EVEREST_KTM_SHECHEN = '1'
           $log = Join-Path $env:RUNNER_TEMP shechen.log
-          & $env:GODOT --path . --display-driver windows --rendering-method mobile --rendering-driver d3d12 --audio-driver Dummy --windowed --resolution 960x540 --fixed-fps 10 res://scenes/kathmandu.tscn -- --quality=medium 2>&1 |
+          $env:EVEREST_KTM_STREET_STUDY = '1'
+          & $env:GODOT --path . --display-driver windows --rendering-method mobile --rendering-driver d3d12 --audio-driver Dummy --windowed --resolution 1280x720 --fixed-fps 10 res://scenes/kathmandu.tscn -- --quality=medium 2>&1 |
             Tee-Object -FilePath $log
           $code = $LASTEXITCODE
           $lines = Get-Content $log
           $lines -cmatch '^KTM ARCH ' | Set-Content "$env:EVEREST_KTM_CHECK\samples.txt"
           if ($code -or $lines -cnotcontains 'KTM ARCH SHECHEN COMPLETE' -or ($lines -match '^((SHADER|SCRIPT) )?ERROR:')) { throw "Shechen review failed with exit $code" }
           if (Get-Process -Name 'Godot_v*' -ErrorAction SilentlyContinue) { throw 'Godot is still running' }
-          foreach ($mode in 'third','first') {
-            if (!($lines -cmatch "^KTM ARCH Shechen complete $mode lensHits=0 ")) { throw "Missing walk $mode" }
-            foreach ($view in 'garden','court','passage','hall','altar','mural','side','court-back') {
-              if (!(Test-Path "$env:EVEREST_KTM_CHECK\shechen-$mode-$view.png")) { throw "Missing $mode $view" }
-            }
+          if (!($lines -cmatch '^KTM ARCH STUDY lensHits=0 ')) { throw 'No walk' }
+          foreach ($view in 'turn-16','gate','bend','right-17','west','south','eco') {
+            if (!(Test-Path "$env:EVEREST_KTM_CHECK\shechen-$view.png")) { throw "Missing $view" }
           }
-
-          foreach ($phase in 'third-climb','third-enter','third-leave','first-climb','first-enter','first-leave','first-descend') {
-            $phaseLog = @($lines -cmatch "^KTM ARCH crossing=$phase ")
-            if ($phaseLog.Count -lt 4) { throw "Missing transition $phase" }
-            $samples = @($phaseLog | ForEach-Object {
-              if ($_ -match 'draw_ms=([\d.]+)') { [double]$Matches[1] }
-            } | Sort-Object)
-            if ($samples.Count -ne $phaseLog.Count) { throw "Missing interval $phase" }
-            $median = $samples[[math]::Floor($samples.Count/2)]
-            "$phase on the software renderer, $($samples.Count) intervals, median $median ms, max $($samples[-1]) ms" >> $env:GITHUB_STEP_SUMMARY
-          }
-
       - uses: actions/upload-artifact@v7
         if: always()
         with:
