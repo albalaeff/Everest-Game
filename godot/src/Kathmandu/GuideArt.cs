@@ -62,10 +62,10 @@ internal sealed class GuideArt
     // One continuous outline mirrored about x = 60. Rotate the whole aircraft,
     // including its cockpit, so the rounded nose always follows the fuselage.
     private static string Airliner =>
-        Shape("M60 6C65 6 68 14 68 21V34L105 57V66L68 55L66 76L79 86V92L60 87L41 92V86L54 76L52 55L15 66V57L52 34V21C52 14 55 6 60 6Z", Ocean) +
-        Path("M60 9Q65 12 65 24V49L63 75H57L55 49V24Q55 12 60 9Z", Snow, 0) +
+        Shape("M60 6C65 6 68 14 68 21V29L104 44V51L68 44L65 79L73 87V94L60 90L47 94V87L55 79L52 44L16 51V44L52 29V21C52 14 55 6 60 6Z", Ocean) +
+        Path("M60 9Q65 12 65 24V43L62 77H58L55 43V24Q55 12 60 9Z", Snow, 0) +
         Path("M55 21Q60 17 65 21V25Q60 22 55 25Z", Ink, 0) +
-        Path("M18 58L26 53V61L18 63ZM102 58L94 53V61L102 63ZM57 76H63L60 86Z", Gold, 0);
+        Path("M18 45L26 42V51L18 49ZM102 45L94 42V51L102 49ZM57 79H63L60 89Z", Gold, 0);
 
     private static string Terminal =>
         Path("M15 88L19 42H30L34 88Z", Paper, 3) +
@@ -127,7 +127,9 @@ internal sealed class GuideArt
         5 => Shape("M48 77Q11 77 15 49Q16 32 32 29C38 0 83 0 88 30Q109 37 105 58Q102 75 70 77L72 89H48Z", "43835b") +
             Path("M23 51Q25 35 39 35Q46 7 71 17Q63 32 52 34Q48 50 23 51Z", "b2cf68", 0) +
             Line("M60 88V36M60 60L39 46M60 68L82 48M32 90H88", Ink, 7),
-        6 => Group("translate(6 -4) rotate(35 60 50)", Airliner),
+        // The road arrives from the west. Leave space inside the print for
+        // the pickup locator without moving the site, hit box or route.
+        6 => Group("translate(77 49) rotate(35) scale(.9) translate(-60 -50)", Airliner),
         // Brocade panels hanging beneath the cloth market canopy.
         7 => Shape("M24 18H96L110 42L101 49V87L84 81L73 88L60 80L47 88L36 81L19 87V49L10 42Z", Brick) +
             Path("M21 44H48V84L35 77L21 84Z", Clay, 3) + Path("M72 44H99V84L85 77L72 84Z", Ocean, 3) +
