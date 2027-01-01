@@ -9,7 +9,7 @@ public sealed partial class Produce : RefCounted
     private static ShaderMaterial? _skin;
 
     /// <summary>One piece, by its place in <see cref="Good"/>'s list, at one of three levels of detail.</summary>
-    public static ArrayMesh Piece(int good, int level, int variant) => Wares.Mesh((Good)good, level, variant);
+    public static ArrayMesh Piece(int good, int level, int variant) => Wares.Mesh((Good)good, level, variant, closeProduce: level == 0);
 
     public static ShaderMaterial Skin()
     {

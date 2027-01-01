@@ -58,6 +58,21 @@ public class ClimbDebriefTests
         Assert.Equal("2", Value(said, "Times the rope caught you"));
     }
 
+    [Theory]
+    [InlineData("en", false, "You fell without a rope to catch you.")]
+    [InlineData("ru", true, "Ты сорвался без страховки.")]
+    public void AnUnropedFallWarnsEvenWithoutRecordedExposure(string language, bool ropeAlsoCaught, string words)
+    {
+        Fall[] falls = ropeAlsoCaught ? [Held(2), Unheld(1, 3)] : [Unheld(1, 3)];
+        var locale = Language.Of(language)!;
+        var said = new ClimbDebrief(Words.In(locale), 6).Of(Facts(Page(unclipped: 30), falls: falls));
+
+        Assert.Equal("verdict.lucky", said.Verdict.Key);
+        Assert.Equal(Tone.Warn, said.Verdict.Tone);
+        Assert.Contains(words, said.Verdict.Text);
+        Assert.Equal("1", Assert.Single(said.Lines, line => line.Key == "unroped-falls").Value);
+    }
+
     [Fact]
     public void ItTellsAClimberUnclippedWhereASlipWasAFallThatTheyWereLucky()
     {
@@ -129,6 +144,25 @@ public class ClimbDebriefTests
         Assert.Equal(badge, screens.Say($"debrief.{said.Verdict.Key}"));
     }
 
+    [Theory]
+    [InlineData("en", false, "died.fall", "You fell 4 m,")]
+    [InlineData("ru", true, "died.fall-crampon", "4 м на расстегнувшейся кошке")]
+    public void ItReportsTheFinalFatalUnclippedLandingAfterALongerEarlierFall(
+        string language, bool looseCrampon, string verdict, string words)
+    {
+        var earlier = new Fall(1, 31.3, 5, Impact: 5, Held: false, Broke: true, TwoOn: true);
+        var latest = new Fall(3, 4.4, 22, Impact: 22, Held: false, LooseCrampon: looseCrampon);
+        var debrief = new ClimbDebrief(Words.In(Language.Of(language)!), 6);
+        var facts = Facts(Page(arrived: null, died: 5 * Hour), falls: [earlier, latest]) with { LethalLanding = 22 };
+
+        var said = debrief.Of(facts);
+
+        Assert.True(said.Dead);
+        Assert.Equal(verdict, said.Verdict.Key);
+        Assert.Equal(Tone.Bad, said.Verdict.Tone);
+        Assert.Contains(words, said.Verdict.Text);
+    }
+
     [Fact]
     public void ItDoesNotAttributeADeathToAnOlderClippedImpact()
     {
@@ -140,6 +174,87 @@ public class ClimbDebriefTests
 
         Assert.Equal("died.fall", said.Verdict.Key);
         Assert.Contains("You fell 4 m,", said.Verdict.Text);
+    }
+
+    [Theory]
+    [InlineData("en", false, "You died during the climb. The log does not confirm the cause.", "Cause unconfirmed")]
+    [InlineData("ru", true, "Ты погиб во время восхождения. Журнал не подтверждает причину.", "Причина не подтверждена")]
+    public void ItDoesNotInventAnUnropedFallWhenTheDeathHasNoRecordedCause(
+        string language, bool earlierClipped, string words, string badge)
+    {
+        Fall[] falls = earlierClipped ? [Held(7) with { Impact = 5 }] : [];
+        var locale = Language.Of(language)!;
+        var debrief = new ClimbDebrief(Words.In(locale), 6);
+        var facts = Facts(Page(arrived: null, died: 5 * Hour), falls: falls) with { LethalLanding = 22 };
+
+        var said = debrief.Of(facts);
+
+        Assert.True(said.Dead);
+        Assert.Equal("died.unknown", said.Verdict.Key);
+        Assert.Equal(Tone.Bad, said.Verdict.Tone);
+        Assert.Equal(words, said.Verdict.Text);
+
+        var screens = TextFile.Parse(Repository.Text("content/screens.json")).In(locale);
+        Assert.Equal(badge, screens.Say($"debrief.{said.Verdict.Key}"));
+    }
+
+    [Theory]
+    [InlineData("en", "You died during the climb. The log does not confirm the cause.", "Cause unconfirmed")]
+    [InlineData("ru", "Ты погиб во время восхождения. Журнал не подтверждает причину.", "Причина не подтверждена")]
+    public void ItDoesNotBlameAHistoricalUnropedFallAfterALaterSurvivedClippedLanding(
+        string language, string words, string badge)
+    {
+        var earlier = Unheld(12, 9);
+        var later = Held(7) with { Impact = 5 };
+        var locale = Language.Of(language)!;
+        var debrief = new ClimbDebrief(Words.In(locale), 6);
+        var facts = Facts(Page(arrived: null, died: 5 * Hour), falls: [earlier, later]) with { LethalLanding = 22 };
+
+        var said = debrief.Of(facts);
+
+        Assert.True(said.Dead);
+        Assert.Equal("died.unknown", said.Verdict.Key);
+        Assert.Equal(Tone.Bad, said.Verdict.Tone);
+        Assert.Equal(words, said.Verdict.Text);
+
+        var screens = TextFile.Parse(Repository.Text("content/screens.json")).In(locale);
+        Assert.Equal(badge, screens.Say($"debrief.{said.Verdict.Key}"));
+        Assert.Equal("1", Assert.Single(said.Lines, line => line.Key == "unroped-falls").Value);
+    }
+
+    [Theory]
+    [InlineData("en", "You died during the climb. The log does not confirm the cause.", "Cause unconfirmed")]
+    [InlineData("ru", "Ты погиб во время восхождения. Журнал не подтверждает причину.", "Причина не подтверждена")]
+    public void ItDoesNotBlameARecordedZeroImpactFallForADeath(string language, string words, string badge)
+    {
+        var fall = Unheld(21, 0) with { Broke = true, TwoOn = true };
+        var locale = Language.Of(language)!;
+        var debrief = new ClimbDebrief(Words.In(locale), 6);
+        var facts = Facts(Page(arrived: null, died: 5 * Hour), falls: [fall]) with { LethalLanding = 22 };
+
+        var said = debrief.Of(facts);
+
+        Assert.True(said.Dead);
+        Assert.Equal("died.unknown", said.Verdict.Key);
+        Assert.Equal(Tone.Bad, said.Verdict.Tone);
+        Assert.Equal(words, said.Verdict.Text);
+        var screens = TextFile.Parse(Repository.Text("content/screens.json")).In(locale);
+        Assert.Equal(badge, screens.Say($"debrief.{said.Verdict.Key}"));
+        Assert.Equal("1", Assert.Single(said.Lines, line => line.Key == "unroped-falls").Value);
+    }
+
+    [Fact]
+    public void ItDoesNotUseTheDropOfAZeroImpactFallForTheFallbackDeathVerdict()
+    {
+        var earlier = Unheld(4.4, 6);
+        var later = Unheld(21, 0);
+        var facts = Facts(Page(arrived: null, died: 5 * Hour), falls: [earlier, later]) with { LethalLanding = 22 };
+
+        var said = English.Of(facts);
+
+        Assert.Equal("died.fall", said.Verdict.Key);
+        Assert.Contains("You fell 4 m,", said.Verdict.Text);
+        Assert.Equal("2", Value(said, "Falls with no rope to hold you"));
     }
 
     [Fact]
@@ -276,6 +391,69 @@ public class ClimbDebriefTests
         Assert.Contains("a sprained ankle", said.Verdict.Text);
         Assert.Contains("2 m", said.Verdict.Text);
         Assert.Equal("a sprained ankle", Value(said, "Injuries"));
+    }
+
+    [Theory]
+    [InlineData("en", true, "You were carried down with a broken leg. The climb ends here.")]
+    [InlineData("ru", true, "Тебя снесли вниз. Травмы за это восхождение: перелом ноги. Восхождение закончилось.")]
+    [InlineData("en", false, "Injuries from this climb: a broken leg.")]
+    [InlineData("ru", false, "Травмы за это восхождение: перелом ноги.")]
+    public void ItReportsTheRecordedInjuriesWhenThereWasNoUnropedFall(string language, bool evacuated, string words)
+    {
+        var debrief = new ClimbDebrief(Words.In(Language.Of(language)!), 6);
+        var page = evacuated ? Page(arrived: null, evacuated: 5 * Hour) : Page();
+        Fall[] falls = evacuated ? [Held(7) with { Impact = 13 }] : [];
+        var said = debrief.Of(Facts(page, falls: falls, injuries: [Leg]));
+
+        Assert.Equal(evacuated ? "verdict.evacuated" : "verdict.hurt", said.Verdict.Key);
+        Assert.Equal(evacuated ? Tone.Bad : Tone.Warn, said.Verdict.Tone);
+        Assert.Equal(words, said.Verdict.Text);
+    }
+
+    [Theory]
+    [InlineData("en", false, "Injuries from this climb: a sprained ankle.")]
+    [InlineData("ru", true, "Тебя снесли вниз. Травмы за это восхождение: перелом ноги. Восхождение закончилось.")]
+    public void ItDoesNotBlameARecordedZeroImpactFallForAnInjury(string language, bool evacuated, string words)
+    {
+        var debrief = new ClimbDebrief(Words.In(Language.Of(language)!), 6);
+        var page = evacuated ? Page(arrived: null, evacuated: 5 * Hour) : Page();
+        var injury = evacuated ? Leg : Leg with { Kind = InjuryKind.Sprain, Tourniquet = false };
+        var said = debrief.Of(Facts(page, falls: [Unheld(1, 0), Held(4) with { Impact = 13 }], injuries: [injury]));
+
+        Assert.Equal(evacuated ? "verdict.evacuated" : "verdict.hurt", said.Verdict.Key);
+        Assert.Equal(words, said.Verdict.Text);
+        Assert.Equal("1", Assert.Single(said.Lines, line => line.Key == "unroped-falls").Value);
+    }
+
+    [Fact]
+    public void ItKeepsTheDropOfTheUnropedLandingWithAnImpact()
+    {
+        var injury = Leg with { Kind = InjuryKind.Sprain, Tourniquet = false };
+        var said = English.Of(Facts(falls: [Unheld(7, 0), Unheld(2, 6)], injuries: [injury]));
+
+        Assert.Contains("a fall of 2 m", said.Verdict.Text);
+        Assert.Equal("2", Value(said, "Falls with no rope to hold you"));
+    }
+
+    [Theory]
+    [InlineData("en", "Injuries from this climb: a broken leg.", "Hurt")]
+    [InlineData("ru", "Травмы за это восхождение: перелом ноги.", "Травма")]
+    public void ItReportsTheRecordedArrivalEvenWithAPreviousFallAndFracture(
+        string language, string words, string badge)
+    {
+        var locale = Language.Of(language)!;
+        var debrief = new ClimbDebrief(Words.In(locale), 6);
+        var facts = Facts(Page(arrived: 9 * Hour), falls: [Unheld(4.2, 9)], injuries: [Leg]);
+
+        var said = debrief.Of(facts);
+
+        Assert.False(said.Dead);
+        Assert.Equal("verdict.hurt", said.Verdict.Key);
+        Assert.Equal(Tone.Warn, said.Verdict.Tone);
+        Assert.Equal(words, said.Verdict.Text);
+
+        var screens = TextFile.Parse(Repository.Text("content/screens.json")).In(locale);
+        Assert.Equal(badge, screens.Say($"debrief.{said.Verdict.Key}"));
     }
 
     [Fact]

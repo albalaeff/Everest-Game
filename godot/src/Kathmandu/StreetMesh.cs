@@ -44,6 +44,8 @@ internal sealed class StreetMesh
         _surface.SetShaderParameter("facade_range", (float)range);
         _surface.SetShaderParameter("grain", Grain = Noise());
         _surface.SetShaderParameter("signs", Signs);
+        _surface.SetShaderParameter("fabric_scan", GD.Load<TextureLayered>("res://climbers/cloth/cloth.jpg"));
+        _surface.SetShaderParameter("stone_cut", GD.Load<Texture2D>("res://textures/rock_albedo.jpg"));
         _surface.SetShaderParameter("joinery", GD.Load<Texture2D>("res://textures/kt_joinery.svg"));
         _surface.SetShaderParameter("brick", GD.Load<Texture2D>("res://textures/kt_brick.jpg"));
         _surface.SetShaderParameter("asphalt", GD.Load<Texture2D>("res://textures/kt_asphalt.jpg"));
@@ -187,6 +189,12 @@ internal sealed class StreetMesh
         }
     }
 
+    // Godot measures the end range from the batch centre, not its closest
+    // window, sign or bollard. Protect the near edge without pushing every
+    // high-quality cell further away. Zero is the permanent skyline.
+    internal static float EndRange(MultiMesh batch, float end, float minimum) =>
+        end == 0 ? 0 : Math.Max(end, minimum + batch.GetAabb().Size.Length() * .5f);
+
     public void Flush()
     {
         foreach (var ((_, _, mesh, range), pieces) in _blocks)
@@ -205,11 +213,12 @@ internal sealed class StreetMesh
                 batch.SetInstanceColor(i, pieces[i].Item2);
                 batch.SetInstanceCustomData(i, new Color(pieces[i].Sill, pieces[i].Print, 0));
             }
+            float end = range switch { 0 => 0, 1 => _range, 2 => _range * .52f, _ => _range * .33f };
             _root.AddChild(new MultiMeshInstance3D
             {
                 Multimesh = batch,
                 MaterialOverride = _surface,
-                VisibilityRangeEnd = range switch { 0 => 0, 1 => _range, 2 => _range * .52f, _ => _range * .33f },
+                VisibilityRangeEnd = EndRange(batch, end, range switch { 1 => 110, 2 => 64, _ => 36 }),
                 CastShadow = range > 1 ? GeometryInstance3D.ShadowCastingSetting.Off : GeometryInstance3D.ShadowCastingSetting.On
             });
         }

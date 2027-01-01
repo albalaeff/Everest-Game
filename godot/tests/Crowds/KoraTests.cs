@@ -103,6 +103,17 @@ public class KoraTests(ITestOutputHelper output)
     }
 
     [Fact]
+    public void ALongViewAlongTheLaneProtectsArrivalsButTheStupaStillHidesTheOtherSide()
+    {
+        var kora = new Kora(9);
+        kora.Step(Dt, new(1, 225), 480);
+        Assert.True(kora.Seen(new(1, 86)));
+        Assert.True(kora.Seen(new(1, 54)));
+        kora.Step(Dt, new(1, 135), 480);
+        Assert.False(kora.Seen(new(1, -54)));
+    }
+
+    [Fact]
     public void NobodyComesOrGoesBeforeThePlayersEyes()
     {
         // Down the southern lane, where most would come from, and then by the northern one.

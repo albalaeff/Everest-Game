@@ -130,6 +130,7 @@ internal sealed partial class Crowd
             };
             var soul = Add(look, spot.At, spot.Yaw);
             (soul.Keeper, soul.There, soul.Own, soul.Goal, soul.Spot, soul.Bagged) = (true, true, spot.Does, i, spot, false);
+            if (spot.Does != Clip.Rest) soul.Seller = new VendorManner(spot.At.X, spot.At.Z, spot.Trade);
             // Some have just sold out of the top of the heap.
             if (spot.Does is Clip.Tend or Clip.TendLow && _random.Next(2) == 0) spot.Kit!.Wares[0].Gone = spot.Kit.Wares[1].Gone = true;
             Play(soul, spot.Does is Clip.Fry or Clip.Polish or Clip.Thread ? spot.Does : Pause(spot.Does), true);
@@ -187,7 +188,10 @@ internal sealed partial class Crowd
     {
         ulong start = Time.GetTicksUsec();
         var from = eye.GlobalPosition;
-        if (from.DistanceSquaredTo(Ason) > 210 * 210)
+        // The longest lane reaches 87 m from the centre. Start path preparation
+        // before even that end of the market can enter the distant crowd.
+        float awake = Troupe.Reach + 104 + (_awake ? 20 : 0);
+        if (from.DistanceSquaredTo(Ason) > awake * awake)
         {
             if (_awake) Sleep();
             return;
@@ -294,7 +298,7 @@ internal sealed partial class Crowd
             if (!s.Keeper) { _walkers++; if (!s.Away) _afoot++; continue; }
             // Sellers shut up shop, or open it, while nobody is looking.
             bool home = _busy < .1f;
-            if (home != s.Away && s.At.DistanceSquaredTo(_player) > 34 * 34) s.Away = home;
+            if (home != s.Away && !_troupe.Watched(s.At)) s.Away = home;
         }
         foreach (var list in _near.Values) { list.Clear(); _spare.Push(list); }
         _near.Clear();
@@ -370,7 +374,7 @@ internal sealed partial class Crowd
             if ((s.Gone -= dt) > 0) return;
             if (_afoot >= _walkers * _busy) { s.Gone = 2 + _random.NextSingle() * 4; return; }
             var gate = Ason + Ways.Gates[_random.Next(6)];
-            if (gate.DistanceSquaredTo(_player) < 24 * 24 || !_ways!.Free(gate, .3f)) { s.Gone = 1; return; }
+            if (_troupe.Watched(gate) || !_ways!.Free(gate, .3f)) { s.Gone = 1; return; }
             _afoot++;
             (s.Away, s.At, s.Aim, s.Stops, s.Goal) = (false, gate with { Y = Ground(gate) }, gate, 0, -1);
             s.Laden = s.Look.Load != Prop.Always;
@@ -422,7 +426,7 @@ internal sealed partial class Crowd
         }
         if (s.Goal >= _gates && left < 2.6f)
         {
-            if (_player.DistanceSquaredTo(s.At) > 20 * 20) (s.Away, s.Gone) = (true, 1 + _random.NextSingle() * 5);
+            if (!_troupe.Watched(s.At)) (s.Away, s.Gone) = (true, 1 + _random.NextSingle() * 5);
             else { s.Stops = 0; Choose(s); }
             return;
         }
@@ -612,16 +616,16 @@ internal sealed partial class Crowd
 
     private void Animate(Soul s, float dt)
     {
-        var (_, count) = s.Look.Rows[s.Clip];
         s.Blend = Min(1, s.Blend + dt * 2.6f);
         if (s.Keeper) Heed(s, dt);
+        var (_, count) = s.Look.Rows[s.Clip];
         if (Acting.Gait(s.Clip)) { s.Stride(dt); return; }
         if (s.Clip == Clip.Pedal) { s.Frame = (s.Frame + (s.Ride?.Speed ?? 0) * dt * .42f * count) % count; return; }
         // On the way over from another clip whole frames are shown, which jerks whatever moves by then: he settles first.
         if (s.Blend < 1 && Acting.Once(s.Clip)) return;
         int before = (int)s.Frame;
         // Steps on the spot keep time with the turn.
-        s.Frame += dt * Acting.Rate * (s.Clip == Clip.Shuffle ? 1.15f : .93f + .14f * (s.Seed % 1));
+        s.Frame += dt * Acting.Rate * (s.Clip == Clip.Shuffle ? 1.15f : ConversationBeat.Pace(s));
         if (s.Frame < count)
         {
             Cues(s, before, (int)s.Frame);

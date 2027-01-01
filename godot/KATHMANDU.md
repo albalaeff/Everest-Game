@@ -6,6 +6,14 @@ Open **Everest.exe**. Choose **Kathmandu** for arrivals or **Everest** for the m
 
 The optional **Kathmandu Medium** shortcut opens the city with the Medium preset. The normal executable retains Everest’s graphics preferences. The command line equivalent is `Everest.exe -- --kathmandu --quality=medium`.
 
+## Moving on foot
+
+Use **WASD** to jog relative to the camera. Hold **Ctrl** to walk or **Shift** to sprint. Tap **A** or **D** for a side step. Hold a forward diagonal to turn into the run. Backpedalling and shuffling have a shorter stride, and a hard change of direction at speed starts with a braking step.
+
+Press **C** to blend between shoulder and eye level. The shoulder camera eases back at a sprint and moves in beside walls, then returns as the passage opens. Look down in first person to inspect your footing.
+
+After stowing the case, press **Space** to jump. Approach a low barrier or broad ledge head-on and press **Space** within one step to cross or climb onto it. For a parked car, run across the front of the bonnet from the side. A crossing needs clear space above and beyond it. People, moving traffic and the expedition vehicle are never handholds.
+
 ## First visit
 
 1. Walk to lane 03. Press **E** near the desk, then **Enter** or **E** to present your passport. The officer examines it, scans it and hands it back. Press **Esc** during the exchange to cancel. Once your clearance is saved, walk through the gap on the left and head outside. If saving fails, the lane stays closed and you can try again at the desk.
@@ -116,6 +124,8 @@ The people of the streets, of Asan and of the Boudhanath Stupa wear 106 outfits 
 
 Look through the windows and walk straight in. At the three expedition stores, **E** still opens the sale list. A saved purchase updates the register. In the other open shops, walk to the middle of the counter and press **E** to slide out a sample tray. Press **E** again or step back to return it. Samples are for inspection only. They never affect the expedition budget or pack.
 
+Look for Bhaktapur Pottery, Nepal Paper, Didi Khaja Ghar, Mountain Tea and Shrestha Stores. In their walk-in rooms, the prompt names the item on the tray. Each trade has three samples across its locations. Try the spouted karuwa, the stitched lokta journal or the plate of yomari.
+
 The old-city shopfronts use the same local materials and light as the rest of the street. The fan, counter, door chime and nearby keeper react to visits. The neighbourhood showrooms have trading hours. Shutters stay open for visitors inside. Local lights and fans follow the city’s power cuts, and a wet visit can leave tracks on the tiles. The three expedition counters remain available.
 
 ### Vehicles around arrivals
@@ -156,7 +166,7 @@ The model follows the [terraces and floodplains of Kathmandu](https://www.unipo.
 
 From the godot directory, use Godot 4.8 .NET and the .NET 10 SDK. Run `dotnet build Everest.csproj`, `godot --headless --import`, `dotnet test tests` and `dotnet test core-tests`. Run the project normally for the location menu or with `-- --kathmandu --quality=medium` to go straight to arrivals.
 
-The standalone tests `godot --headless --path . --script tools/check-shop-rooms.gd` and `godot --headless --path . --script tools/check-shop-street.gd` exercise all 48 trade and layout combinations and a synthetic street of 24 shops respectively. `tools/check-shop-fronts.gd`, run the same way, sets out the small shops under the houses, 80 trades in six looks each. The street check reports visibility and stock counts. It does not measure rendered frame rate. See [the production guide](../docs/kathmandu-shops.md) for the art and playtest targets and [the goods' notes](../docs/kathmandu-goods.md) for how what the shops sell is modelled, printed and set out.
+The standalone tests `godot --headless --path . --script tools/check-shop-rooms.gd` and `godot --headless --path . --script tools/check-shop-street.gd` exercise all 63 trade and layout combinations and a synthetic street of 24 shops respectively. `tools/check-shop-fronts.gd`, run the same way, sets out the small shops under the houses, 80 trades in six looks each. The street check reports visibility and stock counts. It does not measure rendered frame rate. See [the production guide](../docs/kathmandu-shops.md) for the art and playtest targets and [the goods' notes](../docs/kathmandu-goods.md) for how what the shops sell is modelled, printed and set out.
 
 The hosted Linux grade check uses a fresh save directory. From godot/ after import and build, run `XDG_DATA_HOME="$(mktemp -d)" timeout 200s godot --headless --path . --script tools/check-kathmandu-grade.gd -- --quality=medium`. It checks the pavement mesh, clearance under the surface, kerbs, walking, parking and a drive in each direction on the airport grade.
 

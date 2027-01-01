@@ -16,7 +16,7 @@ internal sealed partial class Traveller
     internal Press? Among;
     /// <summary>Those near enough to touch.</summary>
     internal IReadOnlyList<Passer> Beside = [];
-    private readonly Footing _shoes = new();
+    private readonly Footing _shoes = new(player: true);
     private readonly List<Body> _toes = [];
     private readonly int _chest, _neck;
     private float _hips, _crouch, _sink;
@@ -91,15 +91,15 @@ internal sealed partial class Traveller
             Hold(limb, new Contact(world * (wrist + palm * Socket), world.Basis * palm, Mathf.Min(.985f, weight), curl));
             _elbowTo = null;
         }
-        float bob = .008f * Mathf.Sin(2 * _phase), tuck = Mathf.SmoothStep(.4f, 1, press.Tuck(side)) * (1 - .8f * press.Brace * (side == press.Arm ? 1 : 0)) * .94f;
+        float bob = .008f * Mathf.Sin(2 * _posePhase), tuck = Mathf.SmoothStep(.4f, 1, press.Tuck(side)) * (1 - .8f * press.Brace * (side == press.Arm ? 1 : 0)) * .94f;
         // Where the walk goes, seen from the chest.
         var way = new Vector3(side * Mathf.Sin(Mathf.Abs(press.Turn)), 0, -Mathf.Cos(press.Turn));
-        Vector3 ahead = At(side * .225f, .985f + bob, .02f) + chest * way * .17f, belly = At(side * Mathf.Lerp(.14f, .035f, sideways), 1.045f + bob, -.15f);
+        Vector3 ahead = At(side * .243f, 1.035f + bob, .02f) + chest * way * .19f, belly = At(side * Mathf.Lerp(.15f, .035f, sideways), 1.10f + bob, -.177f);
         To(belly.Lerp(ahead, leads), new Vector3(-side * .9f, .1f, -.12f).Lerp(way * .75f + Vector3.Down * .45f, leads),
             new Vector3(0, -.1f, 1).Lerp(new Vector3(0, -.55f, 0) + Vector3.Up.Cross(way) * side * .8f, leads), new(side * .035f, -.27f, .03f), tuck, Mathf.Lerp(.35f, .5f, leads));
         if (press.Brace < .01f || side != press.Arm) return;
         // A forearm goes between, or the arm folds behind the shoulder that pushes.
-        Vector3 before = At(side * .05f, 1.25f, -.255f), behind = At(side * .04f, 1.2f, -.16f);
+        Vector3 before = At(side * .05f, 1.31f, -.275f), behind = At(side * .04f, 1.26f, -.18f);
         To(before.Lerp(behind, sideways), new Vector3(-side * .75f, .4f, -.3f).Lerp(new(-side * .8f, .45f, -.1f), sideways),
             new Vector3(0, -.25f, -1).Lerp(new(0, 0, 1), sideways), new Vector3(side * .07f, -.26f, -.04f), press.Brace * .94f, .4f + .3f * sideways);
     }
@@ -152,7 +152,7 @@ internal sealed partial class Traveller
             return world.Basis.Transposed() * by;
         }
         Transform3D upper = Pose(limb.Arm), lower = Pose(limb.Elbow), hand = Pose(limb.Wrist);
-        Vector3 elbow = limb.Elbowed.Go(Out(lower.Origin, .045f), dt), wrist = limb.Handed.Go(Out(hand * new Vector3(.05f, 0, 0), .04f), dt);
+        Vector3 elbow = limb.Elbowed.Go(Out(lower.Origin, .055f), dt), wrist = limb.Handed.Go(Out(hand * new Vector3(.05f, 0, 0), .04f), dt);
         if (elbow == default && wrist == default) return;
         // A straight arm that is pushed gives at the elbow, backwards and out.
         float push = Mathf.Min(1, (elbow.Length() + wrist.Length()) / .06f);
@@ -175,22 +175,34 @@ internal sealed partial class Traveller
     private N2 Mark(Vector3 v) => new(-v.X, -v.Z);
 
     /// <summary>Where the shoes really are, given where the walk has them.</summary>
-    private void Shoes(float dt, CharacterBody3D feet, ReadOnlySpan<Transform3D> ankles, float weight)
+    private void Shoes(float dt, ReadOnlySpan<Transform3D> ankles, float weight)
     {
         float yaw = _heading + _hips + Mathf.Pi;
-        var here = new N2(feet.Position.X, feet.Position.Z);
-        var velocity = dt > 0 ? (here - _plan) / dt : default;
-        if (velocity.Length() > 9) { _shoes.Reset(); velocity = default; }
+        // Place marks in the rendered rig's frame. Use the last accepted physics
+        // velocity even when several draws share a tick, so a sprint cannot be
+        // mistaken for a teleport on alternate draws.
+        var here = new N2(_root.Position.X, _root.Position.Z);
+        var velocity = new N2(_velocity.X, _velocity.Z);
+        if ((here - _plan).Length() > Mathf.Max(.4f, 9 * dt))
+        {
+            _shoes.Reset();
+            velocity = default;
+            _sampled = false;
+        }
         _plan = here;
         Footing.Shoe Shoe(int i, Transform3D ankle)
         {
             var toe = ankle.Basis.Y;
-            float cycle = Mathf.Abs(Mathf.Wrap(_phase / Mathf.Tau + (_sides[i].Side > 0 ? .5f : 0), 0f, 1f) - .5f);
-            return new(Mark(ankle * Ball), Mathf.Atan2(-toe.X, -toe.Z), weight < .5f || cycle < Mathf.Lerp(.27f, .15f, _run));
+            float cycle = Mathf.Abs(Phase(_sides[i].Side));
+            return new(Mark(ankle * Ball), Mathf.Atan2(-toe.X, -toe.Z), weight < .5f || cycle < SupportHalf, _arcs[i].Active);
         }
         _toes.Clear();
         foreach (var q in Beside) if (q.Feet is { } theirs) foreach (var foot in theirs.Feet) _toes.Add(foot.Sole);
-        _shoes.Step(dt, here, yaw, velocity, weight, Shoe(0, ankles[0]), Shoe(1, ankles[1]), CollectionsMarshal.AsSpan(_toes));
+        // Hold both soles until the selected lead foot can take off.
+        // Letting the idle shuffle choose here can lift the support instead.
+        bool start = _firstSwing != 0 && _restTime == 0;
+        _shoes.Step(dt, here, yaw, velocity, start ? 1 : weight, Shoe(0, ankles[0]), Shoe(1, ankles[1]),
+            CollectionsMarshal.AsSpan(_toes), _trackYaw * _walkRoll);
     }
 
     // The ball of the foot from the ankle, along the bones.
@@ -206,7 +218,7 @@ internal sealed partial class Traveller
     }
 
     // The hips come down as far as the longer leg needs, before a knee would snap straight.
-    private void Settle(float dt, ReadOnlySpan<Transform3D> ankles)
+    private void Settle(float dt, Span<Transform3D> ankles, bool loose)
     {
         float need = 0;
         for (int i = 0; i < 2; i++)
@@ -214,7 +226,17 @@ internal sealed partial class Traveller
             var limb = _sides[i];
             Vector3 hip = Pose(limb.Hip).Origin, knee = Pose(limb.Knee).Origin, to = ankles[i].Origin - hip;
             float leg = hip.DistanceTo(knee) + knee.DistanceTo(Pose(limb.Foot).Origin) - .006f, flat = Mathf.Min(leg - .05f, new Vector2(to.X, to.Z).Length());
-            need = Mathf.Max(need, -to.Y - Mathf.Sqrt(leg * leg - flat * flat));
+            float sink = -to.Y - Mathf.Sqrt(leg * leg - flat * flat);
+            // A swinging foot cannot pull the entire body down in flight.
+            // Fold the shin to stay within reach until the plant takes load.
+            if (loose && !limb.Loaded && _walkRoll > .5f)
+            {
+                sink = Mathf.Min(sink, .035f);
+                float drop = Mathf.Max(0, Mathf.Max(_sink - dt * .3f, sink));
+                var from = hip + Vector3.Down * drop;
+                ankles[i].Origin = from + (ankles[i].Origin - from).LimitLength(leg - .006f);
+            }
+            need = Mathf.Max(need, sink);
         }
         _sink = Mathf.Min(.14f, Mathf.Max(need, _sink - dt * .3f));
         _model.Position += Vector3.Down * _sink;

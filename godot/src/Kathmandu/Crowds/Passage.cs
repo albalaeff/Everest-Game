@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Everest.Core.Kathmandu;
 using Everest.Core.Kathmandu.Crowds;
 using Godot;
 using static System.MathF;
@@ -20,7 +21,8 @@ internal sealed class Passage : IGround
 {
     private const uint Walls = 1 | 4 | 8, Wheels = 8;
     // What the capsule keeps clear beyond the body, and how far off people are looked for.
-    private const float Spare = .026f, Within = Press.Outlook + .3f;
+    private const float Spare = .021f, Within = Press.Outlook + .3f;
+    internal static float Radius => Build.Traveller.Across(0) + Spare;
 
     internal readonly Press Press = new();
     internal readonly List<IThrong> Throngs = [];
@@ -58,17 +60,26 @@ internal sealed class Passage : IGround
     }
 
     /// <summary>One tick on foot, the way the keys say, with the eyes so far ahead of the spine. Returns how far it went on the plan.</summary>
-    internal Vector3 Walk(float dt, float yaw, Vector3 wish, float eyes = .16f)
+    internal Vector3 Walk(float dt, float yaw, Vector3 wish, float eyes = .16f, float? vertical = null)
     {
         Press.Eyes = eyes;
-        var velocity = _feet.Velocity.MoveToward(wish, dt * 22);
+        bool steep = !vertical.HasValue && _feet.IsOnFloor() && _feet.GetFloorNormal().Y is > .68f and < .985f;
+        var velocity = vertical.HasValue ? Plan(wish) : GroundStride.Steer(Plan(_feet.Velocity), Plan(wish), dt);
         Look();
-        var allowed = Press.Step(dt, Plan(_feet.Position), yaw + PI, Plan(wish), Plan(velocity), _near, this);
+        var allowed = Press.Step(dt, Plan(_feet.Position), yaw + PI, Plan(wish), velocity, _near, this);
         allowed = Behind(Before(allowed, dt));
         Fit();
         var last = _feet.Position;
-        _feet.Velocity = new(allowed.X, -2, allowed.Y);
+        // Pushing down at 2 m/s projects almost a metre per second downhill
+        // on the east stair. Let floor snap hold the capsule against this ramp.
+        _feet.Velocity = new(allowed.X, vertical ?? (steep ? -.025f : -2), allowed.Y);
+        float snap = _feet.FloorSnapLength;
+        bool constant = _feet.FloorConstantSpeed;
+        if (steep) _feet.FloorConstantSpeed = true;
+        if (vertical.HasValue) _feet.FloorSnapLength = 0;
         _feet.MoveAndSlide();
+        if (steep) _feet.FloorConstantSpeed = constant;
+        if (vertical.HasValue) _feet.FloorSnapLength = snap;
         // What the walls have turned aside must not end in somebody.
         if (Press.Kept(Plan(last), Plan(_feet.Position), _near) is var kept && kept != Plan(_feet.Position))
         {
@@ -89,6 +100,8 @@ internal sealed class Passage : IGround
         if (_near.Count > 0) Press.Step(dt, there is null ? new(1e5f, 0) : Plan(_feet.Position), (there ?? 0) + PI, default, default, _near, this);
         _capsule.Radius = _wide;
     }
+
+    internal void Refresh() => Look();
 
     private void Look()
     {

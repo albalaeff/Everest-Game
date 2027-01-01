@@ -1,6 +1,7 @@
 shader_type spatial;
 render_mode cull_disabled;
 #include "res://shaders/city_weather.gdshaderinc"
+global uniform vec3 sun_direction;
 // Asan's crowd. Each figure is one instance: INSTANCE_CUSTOM = two rows of the bone texture, the
 // blend between them and a seed; the instance colour = its main dye, with a bit mask of props in alpha.
 uniform sampler2D bones : filter_nearest, repeat_disable;
@@ -10,6 +11,7 @@ uniform sampler2D live : filter_nearest, repeat_disable;
 uniform ivec2 shins;
 // Skeleton3D actors keep their own animation and bone palette.
 uniform bool native_head = false;
+uniform float crowd_reach = 0.;
 uniform float native_seed = .37;
 uniform vec3 native_tone = vec3(1.);
 uniform sampler2D body_map : source_color, filter_linear_mipmap, repeat_enable;
@@ -30,6 +32,7 @@ varying vec4 v_seam;
 varying float v_sky;
 varying vec2 v_fold; // bend of a blended joint, cloth hanging from the waist
 varying flat float v_rain;
+varying float v_fade;
 
 vec3 linear(vec3 c) { return pow(c, vec3(2.2)); }
 
@@ -49,6 +52,7 @@ vec3 second(float seed) {
 }
 
 void vertex() {
+	float reach = crowd_reach;
 	v_seam = vec4(0.);
 	bool join_skin = false;
 	vec2 chest_uv = vec2(0.);
@@ -69,10 +73,15 @@ void vertex() {
 		int prop = more & 15, dye = (more >> 4) & 3;
 		v_rest = VERTEX;
 		v_fold = vec2(0., step(255.5, UV2.x));
-		v_rain = clamp(fract(COLOR.a) / .375, 0., 1.);
+		float mask = COLOR.a;
+		if (mask < 0.) {
+			mask = -1. - mask;
+			reach = 76.;
+		}
+		v_rain = clamp(fract(mask) / .375, 0., 1.);
 		// Every triangle has one prop id, including on the shadow mesh (CheckClothing).
 		// Collapse unequipped props to the same point before fetching any bone rows.
-		if (prop > 0 && ((int(COLOR.a + .5) >> (prop - 1)) & 1) == 0) {
+		if (prop > 0 && ((int(mask + .5) >> (prop - 1)) & 1) == 0) {
 			VERTEX = vec3(0.);
 			v_sky = 1.;
 		} else {
@@ -96,7 +105,7 @@ void vertex() {
 				// On a rider, the fourth prop bit controls both the helmet's
 				// cast line and its pressure on the scalp cards.
 				if (dye == 1) {
-					if ((int(COLOR.a + .5) & 8) == 0) v_fold.x = 0.;
+					if ((int(mask + .5) & 8) == 0) v_fold.x = 0.;
 					else if ((kind & 7) == 2) p.xyz += (CUSTOM3.rgb * 255. - 128.) * .001;
 				}
 				// Small differences even between two people sharing one cut. The
@@ -216,6 +225,15 @@ void vertex() {
 		v_tint.rgb = vec3(.01, .18, .2);
 		v_fold.x = 0.;
 	}
+	// Shadow passes look from the light. Use the viewport eye for both meshes,
+	// at the same height as Troupe.Show. A native head follows its skinned surface.
+	v_fade = 0.;
+	if (reach > 0.) {
+		vec3 point = native_head ? (MODEL_MATRIX * vec4(VERTEX, 1.)).xyz : MODEL_MATRIX[3].xyz + vec3(0., .9, 0.);
+		float radius = distance(MAIN_CAM_INV_VIEW_MATRIX[3].xyz, point);
+		float begin = reach - (reach == 76. ? 12. : 24.);
+		v_fade = smoothstep(begin, reach - 2., radius);
+	}
 }
 
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -241,25 +259,55 @@ float oval(vec2 p, vec2 radius) {
 	return 1. - smoothstep(0., 1., dot(q, q));
 }
 
-// Radial fibres below the wet cornea. Filter the pupil and limbus as the
-// projected iris shrinks. No bright dot or reflection is baked into the iris.
-vec3 iris_colour(vec2 p, float seed, float detail) {
+// Millimetres in the moving eye. Filter the pigment separately from the
+// reflection so the iris keeps its colour when it spans just a few pixels.
+vec3 iris_colour(vec2 p, float seed, float pixel) {
 	float r = length(p);
-	float band = clamp(fwidth(r), .14, 1.8);
-	float a = atan(p.y, p.x + .00001);
-	float rays = sin(a * 43. + 1.3 * sin(a * 11.) + r * 1.9) + .56 * sin(a * 87. + r * 2.);
-	float melanin = fract(seed * 19.27);
-	vec3 iris = mix(vec3(.019, .009, .005), vec3(.079, .036, .014), melanin);
-	if (seed > 1.5 && melanin > .62) iris = vec3(.054, .091, .086);
-	iris *= .82 + .22 * rays * detail * (1. - smoothstep(.16, .82, band));
-	iris *= .38 + .62 * (1. - smoothstep(4.55, 5.86, r));
-	iris = mix(vec3(.005, .004, .004), iris, smoothstep(2.37 - band, 2.37 + band, r));
-	vec3 white = vec3(.493, .464, .433) * (1. - .28 * smoothstep(6., 15., r));
-	white *= mix(vec3(1.), vec3(1., .81, .78), smoothstep(8., 14., abs(p.x)));
+	float band = clamp(.64 * pixel, .14, 1.85);
+	float pigment = fract(seed * 19.27);
+	vec3 iris = mix(vec3(.031, .013, .007), vec3(.093, .041, .017), pigment);
+	if (seed > 1.5 && pigment > .62) iris = vec3(.063, .108, .098);
+
+	// A warm collarette around the pupil, a darker limbus and a crescent
+	// catching light below the lid. Both eyes retain the same pigmentation.
+	float inner = 1. - smoothstep(.18, .88 + band, abs(r - 3.08));
+	float lower = 1. - smoothstep(-4.6, 1.8, p.y);
+	iris *= (.78 + .54 * lower) * (1. + vec3(.35, .21, .04) * inner);
+	if (pixel < 1.35) {
+		float a = atan(p.y, p.x + .00001);
+		float rays = sin(a * 17. + 1.3 * sin(a * 7.) + r * 1.6 + seed * 23.);
+		float fibre = sin(a * 51. + 1.9 * rays + r * 2.);
+		iris *= 1. + .18 * rays * (1. - smoothstep(.34, 1.35, pixel))
+			+ .14 * fibre * (1. - smoothstep(.12, .54, pixel));
+	}
+	iris *= 1. - .66 * smoothstep(4.5, 5.76, r);
+	iris = mix(vec3(.003, .0025, .003), iris, smoothstep(2.26 - band, 2.26 + band, r));
+	float corner = smoothstep(6., 14., abs(p.x));
+	vec3 white = mix(vec3(.395, .373, .349), vec3(.229, .151, .134), corner);
 	return mix(iris, white, smoothstep(5.92 - band, 5.92 + band, r));
 }
 
+// An opening in the sky reflected by the curved globe. The same world
+// direction lights both eyes, regardless of the mirrored iris coordinates.
+// Widen the lobe by the pixel footprint and reduce its peak accordingly.
+float cornea(vec3 ray, float pixel) {
+	vec3 opening = normalize(vec3(sun_direction.x, .25, sun_direction.z));
+	vec3 delta = ray - opening;
+	float spread = 1. + .42 * pixel * pixel;
+	float key = exp2(-20. * dot(delta, delta) / spread) / spread;
+	// Indirect skylight is less concentrated on the opposite side of the street.
+	vec3 bounce = ray + vec3(opening.x, -opening.y, opening.z);
+	float fill = exp2(-15. * dot(bounce, bounce) / spread) / spread;
+	float sky = smoothstep(.08, .55, ray.y);
+	return .95 * key + .46 * fill + .025 * sky;
+}
+
 void fragment() {
+	// Thin only the last few pixels of distant silhouettes. Stay in the opaque depth pass.
+	if (v_fade > 0.) {
+		float threshold = fract(52.982 * fract(dot(floor(FRAGCOORD.xy), vec2(.06711056, .00583715))));
+		if (threshold < v_fade) discard;
+	}
 	int part = int(v_kind.x + .5), weave = int(v_kind.y + .5);
 	float seed = v_kind.z;
 	vec3 c;
@@ -298,17 +346,35 @@ void fragment() {
 		float contact = v_fold.x;
 		cavity *= 1. - .47 * contact;
 		if (weave == 1) {
-			// The upper lid casts a soft shadow across the sclera during a blink.
 			vec2 p = (v_tint.rg - .5) * 40.;
-			float cover = smoothstep(-2.1, 4.9, p.y + .012 * p.x * p.x + 7. * v_fold.y);
+			float cover = smoothstep(-1.8, 4.8, p.y + .017 * p.x * p.x + 7. * v_fold.y);
+			cavity *= 1. - .58 * cover;
 			if (dist < 11.) {
-				vec3 eye = iris_colour(p, seed, detail);
+				vec2 px = dFdx(p), py = dFdy(p);
+				float pixel = max(length(px), length(py));
+				vec3 eye = iris_colour(p, seed, pixel);
+				if (detail > 0.) {
+					// The mesh smooths the small corneal dome into the sclera.
+					// Restore its curvature for the reflection. The gradient of
+					// r² in the surface plane also handles the mirrored eye.
+					vec3 dx = dFdx(VERTEX), dy = dFdy(VERTEX);
+					vec3 across = cross(dy, NORMAL), along = cross(NORMAL, dx);
+					float area = dot(dx, across);
+					vec3 slope = across * dot(p, px) + along * dot(p, py);
+					float scale = sign(area) / max(abs(area), 1e-12);
+					vec3 dome = normalize(NORMAL + slope * (.000058 * scale));
+					vec3 ray = mat3(INV_VIEW_MATRIX) * reflect(-VIEW, dome);
+					float lens = (1. - smoothstep(4.9, 7.4, length(p))) * smoothstep(-5., -1.8, (v_tint.b - .5) * 42.);
+					float visible = lens * detail * (1. - smoothstep(.15, .82, v_fold.y));
+					// Use the lit surface so the reflection dims under a roof
+					// or at night. The ordinary sky and lamp specular stays live.
+					eye = mix(eye, vec3(.79, .90, 1.), visible * cornea(ray, pixel));
+				}
 				c = mix(c, eye, 1. - smoothstep(4., 11., dist));
 			}
-			cavity *= 1. - .54 * cover;
 			c *= cavity;
-			ROUGHNESS = .33 - .16 * detail;
-			SPECULAR = .44 + .05 * detail;
+			ROUGHNESS = .33 - .13 * detail;
+			SPECULAR = (.44 + .05 * detail) * (1. - .75 * cover);
 		} else if (weave >= 2) {
 			// Tapered brow hair, lash and stubble ribbons. Keep greying local to
 			// the groom, with a little of the skin colour between fine strands.

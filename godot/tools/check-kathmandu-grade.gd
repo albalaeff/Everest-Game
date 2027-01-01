@@ -660,7 +660,7 @@ func check_storefronts():
     var n := 0
     for room in current_scene.find_children("ShopRoom*", "Node3D", false, false):
         var trade: String = room.store_name()
-        names[trade] = true
+        names[trade] = names.get(trade,0)+1
         var here: Vector3 = room.to_global(Vector3(0,.965,.35))
         var back: Vector3 = room.to_global(Vector3(0,.965,-4.75))
         for reverse in [false,true]:
@@ -687,7 +687,7 @@ func check_storefronts():
             fail("Missing shop floor " + trade,at)
         n += 1
     print("KTM SHOP rooms=", n, " trades=", names.size())
-    if names.size() != 16:
+    if n != 57 or names.size() != 21 or names.values().count(3) != 18 or names.values().count(1) != 3:
         fail("Missing shop family",GATE)
 
 func shop_walk(index: int, expected_receipt: String):
@@ -851,6 +851,10 @@ func open_grade_city() -> bool:
     if not car or not feet:
         push_error("Missing car or walking body")
         return false
+    # The route checks cabin sound, then explicitly switches to chase at the bridge.
+    # Enter eye view from the new shoulder default, including on the fresh bridge visit.
+    key(KEY_C, true)
+    key(KEY_C, false)
     charm = car.get_node_or_null("Marigold") as MeshInstance3D
     if not charm or not charm.mesh:
         push_error("Missing mirror charm")

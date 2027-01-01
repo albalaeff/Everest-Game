@@ -1,17 +1,19 @@
 shader_type spatial;
 render_mode cull_back, diffuse_burley;
 #include "square_light.gdshaderinc"
+#include "fired_clay.gdshaderinc"
 #include "res://shaders/city_weather.gdshaderinc"
 
 // Kathmandu's houses (src/Kathmandu/Houses). A part is modelled once in fractions of its size plus
 // metres that never stretch (CUSTOM0). COLOR is the first tint and, in alpha, the index of the second.
 // INSTANCE_CUSTOM is the pavement's height, a seed, how open to the sky it is, and the surface it was given.
 // UV2 is the surface (+ 32 times where its colour comes from) and its own shade.
+#include "res://shaders/cloth_scan.gdshaderinc"
 uniform sampler2D grain : repeat_enable, filter_linear_mipmap;
 uniform sampler2D brick : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
-uniform sampler2D plaster : source_color, repeat_enable, filter_linear_mipmap;
-uniform sampler2D shutter : source_color, repeat_enable, filter_linear_mipmap;
-uniform sampler2D slate : source_color, repeat_enable, filter_linear_mipmap;
+uniform sampler2D plaster : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2D shutter : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2D slate : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D windows : source_color, repeat_disable, filter_linear_mipmap;
 uniform sampler2D boards : source_color, repeat_disable, filter_linear_mipmap_anisotropic;
 uniform sampler2D notices : source_color, repeat_disable, filter_linear_mipmap;
@@ -125,6 +127,8 @@ void fragment() {
     vec3 wide = texture(grain, vec2(world.x + world.z, world.y) * .021).rgb;
     vec3 mid = texture(grain, uv * .19 + wide.xy * .025).rgb;
     float grit = texture(grain, uv * 1.7).r;
+    float detail = 1. - smoothstep(.006, .038, aa);
+    vec2 uv_dx = dFdx(uv), uv_dy = dFdy(uv);
     float power = dusk * (1. - outage);
     // The broad response survives the hand-off to distant shells. Resolve
     // shelter and fine runoff only where a player can see the differences.
@@ -148,18 +152,19 @@ void fragment() {
         rough = .9;
     } else if (kind == 1.) { // Common brick in thick grey mortar, never meant to be seen
         masonry = true;
-        vec3 b = texture(brick, vec2(uv.x, uv.y) / 1.9).rgb;
-        base = b * (.42 + tint * 1.5);
         vec2 q = uv / vec2(.24, .082);
         q.x += .5 * mod(floor(q.y), 2.);
         vec2 d = (.5 - abs(fract(q) - .5)) * vec2(.24, .082);
+        vec3 b = clay_face(brick, q, hash(floor(q)), aa);
+        b = mix(vec3(.325, .105, .053), b, 1. - smoothstep(.02, .06, aa));
+        base = b * (.42 + tint * 1.5);
         float joint = 1. - smoothstep(.007, .013 + aa, min(d.x, d.y));
         joint *= 1. - smoothstep(.02, .06, aa);
         float smear = smoothstep(.5, .75, mid.g * .6 + wide.r * .4);
         base = mix(base, vec3(.27, .245, .215) * (.75 + .4 * grit), clamp(joint * .85 + smear * .35, 0., 1.));
-        relief = dot(b, vec3(.3)) * .018 - .004 * joint;
+        relief = .004 * fired_grain(b) * (1. - joint) - .004 * joint;
         base *= .76 + .4 * wide.g;
-        rough = .93;
+        rough = .91 + .05 * joint - .17 * fired_grain(b);
     } else if (kind == 2.) { // Faced brick, laid neatly with raked or white joints
         masonry = true;
         vec2 size = vec2(.225, .072);
@@ -168,11 +173,13 @@ void fragment() {
         vec2 d = (.5 - abs(fract(q) - .5)) * size;
         float near = 1. - smoothstep(.018, .055, aa);
         float joint = (1. - smoothstep(.0035, .008 + aa * .5, min(d.x, d.y))) * near;
-        base *= mix(.98, .74 + .52 * hash(floor(q)), near) * (.8 + .34 * wide.g);
+        float tone = hash(floor(q));
+        float clay = fired_grain(clay_face(brick, q, tone, aa)) * near;
+        base *= mix(.98, .83 + .34 * tone + .94 * clay, near) * (.8 + .34 * wide.g);
         base = mix(base, age > .55 ? vec3(.44, .40, .34) : base * .35, joint * .8);
         base = mix(base, base * vec3(.42, .38, .36), smoothstep(.56, .86, texture(grain, uv * vec2(.21, .013)).r * .6 + wide.r * .4) * .45);
-        relief = -.006 * joint;
-        rough = .86;
+        relief = .0035 * clay * (1. - joint) - .006 * joint;
+        rough = .85 + .08 * joint - .21 * clay;
     } else if (kind == 3.) { // Bare concrete with the boards' marks in it
         masonry = true;
         float board = abs(fract(uv.y / .19) - .5);
@@ -213,7 +220,9 @@ void fragment() {
         float near = 1. - smoothstep(.05, .18, aa);
         float gap = smoothstep(.40, .49, abs(f.x - .5));
         base *= mix(.8, (.66 + .52 * hash(floor(q))) * (.5 + .56 * smoothstep(0., .3, f.y)) * (1. - .55 * gap), near);
-        relief = near * (.018 * f.y - .014 * gap);
+        float fired = fired_grain(clay_face(brick, q.yx, hash(floor(q)), aa)) * near;
+        base *= 1. + .79 * fired;
+        relief = near * (.018 * f.y - .014 * gap) + .003 * fired;
         base = mix(base, vec3(.06, .065, .026) * (.6 + grit), smoothstep(.5, .8, wide.r * .55 + mid.b * .45) * (.25 + .5 * age));
         rough = .88;
     } else if (kind == 7.) { // Corrugated sheet, faded and rusting from its laps
@@ -226,10 +235,14 @@ void fragment() {
         metal = .25;
         rough = .52;
     } else if (kind == 8. || kind == 9. || kind == 10.) { // Timber, its lattice screens, its carved bands
-        float run = texture(grain, uv * vec2(1.1, .043)).g, fine = texture(grain, uv * vec2(3.9, .12)).r;
-        base *= .55 + .55 * run + .3 * fine;
-        relief = .003 * fine + .002 * run;
-        rough = .7;
+        // Slowly bend the fibres along each piece. Cut bands stay legible over the grain.
+        vec2 timber = uv + vec2(.035 * (mid.g - .5) + .012 * (wide.r - .5), 0.);
+        float run = texture(grain, timber * vec2(1.1, .043)).g;
+        float fine = texture(grain, timber * vec2(3.9, .12)).r;
+        float latewood = smoothstep(.57, .76, .7 * run + .3 * fine) * detail;
+        base *= (.54 + .52 * run + .33 * fine) * (1. - vec3(.15, .22, .27) * latewood);
+        relief = .0012 * fine + .0011 * run - .00047 * latewood;
+        rough = .67 + .18 * (fine - .5) - .1 * latewood;
         if (kind == 9.) {
             float d = lattice(uv, .1), blur = smoothstep(.025, .10, aa);
             float hole = smoothstep(.13, .24, d) * (1. - blur);
@@ -292,13 +305,16 @@ void fragment() {
         glow = base * .16 * open * (1. - dusk);
         rough = mix(.69, .43, damp);
     } else if (kind == 15.) { // Rolled steel shutter, sometimes lettered
-        base = (tint * 1.9 + .06) * texture(shutter, uv / 2.1).rgb * 1.15;
-        float slat = cos(uv.y * 6.2832 / .085);
+        // The scan contains 32 rolls. Keep the highlights on the raised face of each slat.
+        vec2 roll = uv / vec2(2.1, 32. * .085);
+        vec3 enamel = texture(shutter, roll).rgb;
+        base = (tint * 1.9 + .06) * enamel * 1.15;
+        float slat = -cos(roll.y * 32. * TAU);
         float near = 1. - smoothstep(.02, .06, aa);
-        relief = .006 * slat * near;
+        relief = (.0038 * slat + .002 * enamel.g) * near;
         base *= 1. + .12 * slat * near;
         base = mix(base, vec3(.12, .065, .035), smoothstep(.6, .85, wide.b * .5 + mid.g * .5) * .5 * age);
-        rough = .5;
+        rough = .54 - .24 * (enamel.g - .3) - .055 * slat * near;
         metal = .2;
     } else if (kind == 16.) { // A room seen into: painted walls, dark towards the back
         base *= .62 + .3 * mid.g;
@@ -410,6 +426,23 @@ void fragment() {
         glow = base * .06 * open * (1. - dusk);
         rough = .72;
         dirt = .5;
+    }
+    if (detail > 0. && (kind == 0. || kind == 3. || kind == 4.)) {
+        // Fine lime pores cross formwork marks but stay faint under glazed tile.
+        vec2 pore_uv = vec2(uv.y, -uv.x) * 1.23 + .23;
+        float pore = textureGrad(plaster, pore_uv, vec2(uv_dx.y, -uv_dx.x) * 1.23,
+                                vec2(uv_dy.y, -uv_dy.x) * 1.23).g;
+        float chalk = clamp(pore - .38, -.25, .28) * detail * (kind == 4. ? .38 : 1.);
+        base *= 1. + .63 * chalk;
+        relief += .0024 * chalk;
+        rough = clamp(rough - .24 * chalk, .22, .98);
+    }
+    if (detail > 0. && (kind == 13. || kind == 27.)) {
+        vec3 weave = fabric_detail(uv, kind == 27. ? 1 : 2, uv_dx, uv_dy);
+        float nap = .5 * weave.b * detail;
+        base *= 1. + 1.35 * nap;
+        relief += .0007 * nap;
+        rough -= .13 * nap;
     }
     if (masonry) {
         // Damp climbs from the pavement, green where the sun never dries it.

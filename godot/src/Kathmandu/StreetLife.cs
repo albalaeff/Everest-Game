@@ -203,6 +203,9 @@ internal sealed partial class StreetLife
         public float Stride, Wait;
         public bool Back, Sheltering, Pickup, Standing, Leaving;
         public readonly Resident Person = person;
+        public readonly VendorManner? Seller = person.Job is Trade.Keeper or Trade.Vendor
+            ? new VendorManner(a.X, a.Z, (int)person.Job) : null;
+        public bool Welcoming;
         public bool InHall => Person.Job == Trade.Passenger && FloorTrim > 0;
         public Vector3 WaitingLook, NextStop;
         public int Stops;

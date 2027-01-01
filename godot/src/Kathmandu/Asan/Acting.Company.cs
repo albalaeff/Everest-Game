@@ -8,10 +8,13 @@ namespace Everest.Kathmandu.Asan;
 internal sealed partial class Acting
 {
     /// <summary>What somebody does who stands and talks or waits, with nothing in the hands but beads or a prayer wheel.</summary>
-    internal static bool Idle(Clip clip) => clip is >= Clip.Tell and <= Clip.Twirl;
+    internal static bool Idle(Clip clip) => clip is >= Clip.SweepLeft and <= Clip.Twirl;
 
     private static float Seconds(Clip clip) => clip switch
     {
+        Clip.SweepLeft or Clip.SweepRight => 2.8f, Clip.MarkLeft or Clip.MarkRight => 2.2f,
+        Clip.DetailLeft or Clip.DetailRight => 2.6f, Clip.DrawLeft or Clip.DrawRight => 2.45f,
+        Clip.SettleLeft or Clip.SettleRight => 3, Clip.ShowWidth => 3.2f,
         Clip.Tell => 3.4f, Clip.Explain => 4.1f, Clip.Listen => 4.6f, Clip.Ease => 7, Clip.Point => 3.2f,
         Clip.Browse => 12, Clip.Adjust => 6, Clip.Greet => 2.2f, Clip.Lean => 13, Clip.Count => 9, Clip.Twirl => 8, _ => 5
     };
@@ -77,6 +80,11 @@ internal sealed partial class Acting
         Hand(side, at, V(-k * (.22f - .35f * spread), .22f - .14f * accent, 1),
             V(-k * (.8f - .58f * roll), .45f + .5f * roll, -.12f), .09f, up, 1.35f);
         Unfurl(side, up);
+    }
+
+    internal void Incline(float angle)
+    {
+        if (Abs(angle) > .0001f) Turn(_r.Crown, 0, 0, angle);
     }
 
     internal void Nod(float angle)

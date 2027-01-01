@@ -281,6 +281,8 @@ internal sealed class RoadGrade
         material.SetShaderParameter("gravel", GD.Load<Texture2D>("res://textures/rubble_albedo.jpg"));
         material.SetShaderParameter("pebbles", GD.Load<Texture2D>("res://textures/rubble_normal.jpg"));
         material.SetShaderParameter("slate", GD.Load<Texture2D>("res://textures/rock_albedo.jpg"));
+        material.SetShaderParameter("slate_normal", GD.Load<Texture2D>("res://textures/rock_normal.jpg"));
+        material.SetShaderParameter("slate_rough", GD.Load<Texture2D>("res://textures/rock_rough.jpg"));
         material.SetShaderParameter("square_lamps", BoudhaSquare.Places.Where(p => p.Kind == PlaceKind.Lamps).Select(p => new Vector2(p.LookX, p.LookZ)).ToArray());
         material.SetShaderParameter("square_figures", BoudhaSquare.Corners.Sum(c => 1 << c));
     }

@@ -18,8 +18,8 @@ func build(k, trade: String, layout: int) -> void:
     match trade:
         "textile":
             _cloth(k,layout)
-        "mithai", "butcher":
-            _case(k,trade,layout)
+        "butcher":
+            _case(k,layout)
 
 func furnish(frame, k, trade: String, layout: int) -> void:
     match trade:
@@ -204,15 +204,14 @@ func _greens(f,k,layout: int) -> void:
     f.box(Vector3(0,1.68,-.26),Vector3(2.68,.38,.179),"245b49","wood")
     k.label(Vector3(0,1.68,-.163),"ताजा तरकारी",.161,"fff1c2")
 
-func _case(k, trade: String, layout: int) -> void:
-    var sweet := trade == "mithai"
-    var trim := "ad7644" if sweet else "427173"
-    var levels := 3 if sweet else 2
+func _case(k, layout: int) -> void:
+    var trim := "427173"
+    var levels := 2
     var height := .59+levels*.295
     var center := (layout-1)*.205
     k.box(Vector3(center,.292,.235),Vector3(2.93,.576,.912),STEEL,"metal")
     k.box(Vector3(center,.405,.702),Vector3(2.90,.232,.038),trim,"metal")
-    k.label(Vector3(center,.406,.724),"FRESH MITHAI" if sweet else "CHILLED",.092,"faf0d7")
+    k.label(Vector3(center,.406,.724),"CHILLED",.092,"faf0d7")
     for i in 12:
         k.box(Vector3(center-.541+i*.098,.153,.701),Vector3(.043,.112,.021),"2a3336","rubber")
     for row in levels:
@@ -220,26 +219,23 @@ func _case(k, trade: String, layout: int) -> void:
         k.box(Vector3(center,up-.016,.232),Vector3(2.942,.032,.913),trim,"metal")
         for i in 5:
             var p := Vector3(center+(i-2)*.567,up,.36)
-            if sweet:
-                k.thing("tray_"+["laddu","jalebi","barfi","rasgulla","peda","samosa","barfi"][(i*2+row*3+layout)%7],p,Vector3.ZERO,0,"ffffff",1.,1.5)
+            var what: String = ["cuts","chicken","cuts","sausages","cuts"][(i+row*2+layout)%5]
+            if what == "sausages":
+                # Coils laid flat on a tray.
+                stock.put(k,"tray_steel",p)
+                for n in 3:
+                    k.thing("sausages",p+Vector3(-.12+n*.12,.035,-.2),Vector3(-PI/2,0,0),0,"ffffff",1.,.8)
+            elif what == "chicken":
+                stock.put(k,"tray_steel",p,0,0,1.05)
+                for n in 2:
+                    stock.put(k,"chicken",p+Vector3(-.1+n*.2,.007,0),6-12*n,n,.88)
             else:
-                var what: String = ["cuts","chicken","cuts","sausages","cuts"][(i+row*2+layout)%5]
-                if what == "sausages":
-                    # Coils laid flat on a tray.
-                    stock.put(k,"tray_steel",p)
-                    for n in 3:
-                        k.thing("sausages",p+Vector3(-.12+n*.12,.035,-.2),Vector3(-PI/2,0,0),0,"ffffff",1.,.8)
-                elif what == "chicken":
-                    stock.put(k,"tray_steel",p,0,0,1.05)
-                    for n in 2:
-                        stock.put(k,"chicken",p+Vector3(-.1+n*.2,.007,0),6-12*n,n,.88)
-                else:
-                    stock.put(k,"cuts",p,0,i)
+                stock.put(k,"cuts",p,0,i)
             stock.price(k,p+Vector3(.16,0,.285),i+row*2,0)
     k.box(Vector3(center,height,.23),Vector3(2.962,.063,.952),STEEL,"metal")
     for corner in [-1,1]:
         for edge in [-.18,.672]:
             k.box(Vector3(center+corner*1.448,(height+.59)*.5,edge),Vector3(.04,height-.59,.039),trim,"metal")
-    k.box(Vector3(center,height-.052,.492),Vector3(2.74,.026,.067),"ffebbe" if sweet else "cfe4ed","light")
+    k.box(Vector3(center,height-.052,.492),Vector3(2.74,.026,.067),"cfe4ed","light")
     k.box(Vector3(center,1.956,-.192),Vector3(2.66,.47,.057),trim)
-    k.label(Vector3(center,1.96,-.153),"LADDU     •     BARFI     •     PEDA" if sweet else "ORDER      /      WEIGH      /      WRAP",.099,"fff4d2")
+    k.label(Vector3(center,1.96,-.153),"ORDER      /      WEIGH      /      WRAP",.099,"fff4d2")

@@ -174,6 +174,8 @@ public sealed class ClimbDebrief(Texts texts, double sunFrom)
     {
         var (page, player, cold) = (facts.Page, facts.Player, facts.Cold);
         DebriefVerdict Said(string key, Tone tone, params (string Fill, object Value)[] fills) => new(key, texts.Say(key, fills), tone);
+        // Older falls may lack an impact measurement. A measured zero rules out an impact.
+        Fall? LongestUnropedFallWithPossibleImpact() => unroped.Where(fall => fall.Impact is not 0).MaxBy(fall => fall.Drop);
         if (page.Died is not null)
         {
             if (facts.Strikes.FirstOrDefault(strike => strike.Killed.Contains(player)) is { } struck)
@@ -184,32 +186,51 @@ public sealed class ClimbDebrief(Texts texts, double sunFrom)
             {
                 return Said("died.cold", Tone.Bad);
             }
-            if (facts.LethalLanding is { } lethal
-                && facts.Falls.LastOrDefault() is { Held: true, Impact: { } impact } fatalFall
-                && impact >= lethal)
+            // The final recorded impact identifies a fatal landing independently of the drop.
+            var latest = facts.Falls.LastOrDefault();
+            var lethalFall = facts.LethalLanding is { } lethal
+                && latest is { Impact: { } impact }
+                && impact >= lethal
+                    ? latest
+                    : null;
+            if (lethalFall is { Held: true })
             {
-                return Said("died.fall-held", Tone.Bad, ("drop", Round(fatalFall.Drop)));
+                return Said("died.fall-held", Tone.Bad, ("drop", Round(lethalFall.Drop)));
             }
-            Fall? worst = null;
-            foreach (var fall in unroped)
+            var causeFall = lethalFall is { Held: false } ? lethalFall : LongestUnropedFallWithPossibleImpact();
+            // A later survived clipped landing does not establish an earlier nonlethal fall as the cause.
+            var survivedBoth = facts.LethalLanding is { } limit
+                && latest is { Held: true, Impact: { } lastImpact } && lastImpact < limit
+                && causeFall?.Impact is { } earlierImpact && earlierImpact < limit;
+            if (causeFall is null || survivedBoth)
             {
-                if (worst is null || fall.Drop > worst.Drop)
-                {
-                    worst = fall;
-                }
+                return Said("died.unknown", Tone.Bad);
             }
-            var drop = Round(worst?.Drop ?? 0);
-            var cause = worst?.Broke == true
-                ? worst.TwoOn == true ? "died.ladder-two-on" : "died.ladder"
-                : worst?.LooseCrampon == true ? "died.fall-crampon" : "died.fall";
+            var drop = Round(causeFall.Drop);
+            var cause = causeFall.Broke == true
+                ? causeFall.TwoOn == true ? "died.ladder-two-on" : "died.ladder"
+                : causeFall.LooseCrampon == true ? "died.fall-crampon" : "died.fall";
             return Said(cause, Tone.Bad, ("drop", drop));
         }
         if (injuries.Count > 0)
         {
+            var evacuated = page.Evacuated is not null;
+            var fractured = injuries.Any(injury => injury.Kind != InjuryKind.Sprain);
+            var arrivedWithFracture = page.Arrived is not null && !evacuated && fractured;
+            var worstUnroped = LongestUnropedFallWithPossibleImpact();
+            if (worstUnroped is null || arrivedWithFracture)
+            {
+                // Report recorded injuries when fall attribution or inferred evacuation would be misleading.
+                var key = evacuated ? "verdict.evacuated" : "verdict.hurt";
+                return new DebriefVerdict(
+                    key,
+                    texts.Say($"{key}.recorded-injuries", ("injuries", Hurt(injuries))),
+                    evacuated ? Tone.Bad : Tone.Warn);
+            }
+
             // A hard landing: carried down with a bone broken, or on to the camp on a sprain (#241).
-            var worst = unroped.Aggregate(0.0, (most, fall) => Math.Max(most, fall.Drop));
-            var fills = new (string, object)[] { ("drop", Round(worst)), ("injuries", Hurt(injuries)) };
-            return page.Evacuated is not null || injuries.Any(injury => injury.Kind != InjuryKind.Sprain)
+            var fills = new (string, object)[] { ("drop", Round(Math.Max(0, worstUnroped.Drop))), ("injuries", Hurt(injuries)) };
+            return evacuated || fractured
                 ? Said("verdict.evacuated", Tone.Bad, fills)
                 : Said("verdict.hurt", Tone.Warn, fills);
         }
@@ -224,6 +245,10 @@ public sealed class ClimbDebrief(Texts texts, double sunFrom)
         if (page.Arrived is { } arrived && arrived >= sunFrom * Hour)
         {
             return Said("verdict.late", Tone.Warn);
+        }
+        if (unroped.Count > 0)
+        {
+            return new DebriefVerdict("verdict.lucky", texts.Say("verdict.lucky.unroped"), Tone.Warn);
         }
         if (caught > 0)
         {

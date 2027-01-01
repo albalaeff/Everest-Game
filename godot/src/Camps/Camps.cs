@@ -385,6 +385,7 @@ public sealed partial class Camps : Node3D, ITentPassage, ITentEyes
         material.SetShaderParameter("by_own", byOwn);
         material.SetShaderParameter("glow_each", each);
         material.SetShaderParameter("creases", creases);
+        if (shader != "tent_far_plain") material.SetShaderParameter("fabric_scan", GD.Load<TextureLayered>("res://climbers/cloth/cloth.jpg"));
         _lit.Add(material);
         return material;
     }
@@ -451,6 +452,7 @@ internal sealed class TentShared
         var tub = new Color((uint)((TentCloth.TubGrey << 8) | 0xff)).SrgbToLinear();
         _inner.SetShaderParameter("tub", new Vector4(tub.R, tub.G, tub.B, (float)TentCloth.Tub));
         _inner.SetShaderParameter("creases", creases);
+        _inner.SetShaderParameter("fabric_scan", GD.Load<TextureLayered>("res://climbers/cloth/cloth.jpg"));
         _clothOut = Kit(metal: 0, indoors: 0);
         _metalOut = Kit(metal: 1, indoors: 0);
         _clothIn = Kit(metal: 0, indoors: 1);

@@ -1,5 +1,9 @@
 shader_type spatial;
 render_mode diffuse_burley, specular_schlick_ggx;
+#include "res://shaders/interior_surface.gdshaderinc"
+uniform sampler2D stone_colour : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D stone_bump : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D stone_rough : hint_roughness_r, filter_linear_mipmap_anisotropic, repeat_enable;
 
 // Metrical coordinates allow the tiling and wood fibres to continue across separate panels.
 uniform sampler2D flecks : repeat_enable, filter_linear_mipmap_anisotropic;
@@ -22,6 +26,8 @@ void fragment() {
     vec3 col = pow(COLOR.rgb, vec3(2.2));
     float rough = .63;
     float metal = 0.;
+    vec2 slope = vec2(0.);
+    float relief = 0.;
     float small = texture(flecks, uv*.76).r - .5;
 
     if (finish == 1.) {
@@ -33,14 +39,22 @@ void fragment() {
         float grit = texture(flecks, q*.12).b;
         vec2 tile = q / vec2(1.16,.87);
         vec2 dist = abs(fract(tile+.5)-.5);
-        vec2 join = 1.-smoothstep(vec2(.001),.002+fwidth(tile),dist);
-        vec3 stone = col*(.92+grit*.15+.21*small-.34*max(join.x,join.y));
+        vec2 span = max(fwidth(tile), vec2(.0001));
+        vec2 joint = (1.-smoothstep(vec2(.001),.002+span*.5,dist)) * min(vec2(1.),.004/span);
+        float seam = max(joint.x,joint.y);
+        vec4 cut = interior_stone(stone_colour, stone_bump, stone_rough, q, floor(tile));
+        vec3 stone = col*(.92+grit*.15+.18*small-.34*seam+.39*cut.z);
         stone += vec3(.14,.125,.11)*smoothstep(.75,.91,grain.x);
         stone *= 1.-.48*smoothstep(.70,.89,grain.y);
+
         vec2 weave = abs(fract((q * mat2(vec2(.83,.56),vec2(-.56,.83)))*9.)-.5);
         float motif = 1.-smoothstep(.018,.058+edge*8.,abs(weave.x+weave.y-.35));
-        vec3 wool = vec3(.025,.079,.133)*(.91+.25*grit+.42*small+.45*motif);
+        motif = mix(motif,.11,smoothstep(.012,.05,length(fwidth(q))));
+        vec3 pile = scanned_fabric(q, 2);
+        vec3 wool = vec3(.025,.079,.133)*(.91+.25*grit+.21*small+.45*motif+.59*pile.z);
         col = mix(stone,wool,carpet);
+        slope = mix(.10*cut.xy, .9*pile.xy, carpet);
+        relief = -.0009*seam*(1.-carpet);
         float band = abs(side-2.51);
         if (q.x>1.02 && (band<.057 || abs(band-.093)<.009))
             col = band<.036 ? vec3(.12,.17,.18) : vec3(.56,.31,.095);
@@ -56,15 +70,16 @@ void fragment() {
         shade += .75 * patch(waiting,vec2(.13,.16),.32);
         shade += .85 * patch(waiting-vec2(.37,.28),vec2(.16,.22),.16);
         col *= 1.-.53*clamp(shade,0.,1.);
-        rough = mix(.29+.085*grit,.93,carpet);
+        rough = mix(.24+.085*grit+.09*cut.w+.22*seam, .92-.055*pile.z, carpet);
     } else if (finish == 2. || finish == 3.) {
         vec2 t = finish == 2. ? uv : uv.yx;
         float warp = texture(flecks,t*vec2(.043,.008)).r;
         t.x += .026*warp;
         float grain = texture(flecks,t*vec2(.44,.008)).g;
-        float rings = sin(t.x*124.+3.6*grain);
-        col *= .69+.44*grain+.19*warp+.093*rings+.055*small;
-        rough = .39+.19*grain;
+        float rings = interior_timber(t);
+        col *= .69+.44*grain+.19*warp+rings+.055*small;
+        rough = .39+.19*grain-.17*rings;
+        relief = .00075*rings + .00028*grain;
     } else if (finish == 4.) {
         metal = .68;
         rough = .29+small*.09;
@@ -72,11 +87,24 @@ void fragment() {
     } else if (finish == 5.) {
         EMISSION = col * 2.25;
     } else if (finish == 6.) {
-        col *= 1.+small*.26;
-        rough = .38;
+        vec4 cut = interior_stone(stone_colour, stone_bump, stone_rough, uv, vec2(0.));
+        col *= 1.+small*.14+.56*cut.z;
+        rough = .26+.19*cut.w;
+        slope = .22*cut.xy;
     } else if (finish == 7.) {
-        col *= 1.+small*.28;
-        rough = .84;
+        // A linked seat is built from curved strips. Carry one warp from
+        // the front edge up the backrest instead of projecting its near-
+        // vertical faces onto the shallow depth of each strip.
+        bool seat = abs(p.z) > 6.8 && p.y < 1.03;
+        if (seat) uv = vec2(p.x, p.y + abs(p.z));
+        vec3 upholstery = scanned_fabric(uv, 1);
+        float yarn = texture(flecks, uv * vec2(.83, .062)).g - .5;
+        float slub = texture(flecks, uv * vec2(.29, .023)).b - .5;
+        float warp = seat ? .32 * yarn + .21 * slub : 0.;
+        col *= 1. + small * (seat ? .28 : .12) + .61 * upholstery.z + warp;
+        rough = clamp(.84 - .08 * upholstery.z - .30 * warp, .58, .98);
+        slope = .86 * upholstery.xy;
+        relief = .00155 * warp;
     } else if (finish == 8.) {
         vec2 t = (uv - vec2(5.44,2.34))/vec2(8.034,2.03) + .5;
         float detail = texture(flecks, vec2(t.x*.23,.5)).b * .036;
@@ -88,6 +116,8 @@ void fragment() {
         col *= .95+.12*small;
         rough = .74;
     }
+    if ((finish >= 1. && finish <= 3.) || finish == 6. || finish == 7.)
+        NORMAL = interior_normal(NORMAL, VERTEX, uv, slope, relief);
     ALBEDO = col;
     METALLIC = metal;
     ROUGHNESS = rough;

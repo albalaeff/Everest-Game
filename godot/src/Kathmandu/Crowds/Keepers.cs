@@ -15,6 +15,8 @@ namespace Everest.Kathmandu.Crowds;
 /// ask them in, and have a word to say about their trade. The house's wall keeps them out of everybody's way.</summary>
 internal sealed class Keepers : IThrong, IHosts
 {
+    internal static bool BehindCounter(Figure f) => f is Keeper;
+
     private sealed class Keeper(Valley.Till till, int number, float floor) : Figure
     {
         internal readonly Valley.Till Till = till;
@@ -26,7 +28,6 @@ internal sealed class Keepers : IThrong, IHosts
         /// <summary>For how long they still talk with the player, and with a customer.</summary>
         internal float Hears, Sells;
         internal bool Bows;
-        internal int Turn;
         /// <summary>Who stands before the shop and looks.</summary>
         internal Vector3? Customer;
     }
@@ -42,7 +43,7 @@ internal sealed class Keepers : IThrong, IHosts
     private readonly Patter _patter = new();
     private readonly Dictionary<ShopFront, Keeper> _keepers = [];
     // Who keeps which shop stays so for as long as the game runs.
-    private readonly Dictionary<ShopFront, Look> _known = [];
+    private readonly Dictionary<ShopFront, (Look Look, VendorManner Manner)> _known = [];
     private readonly List<ShopFront> _gone = [];
 
     /// <summary><paramref name="browser"/> says where somebody stands within so many metres of a place and looks at a shop.</summary>
@@ -64,7 +65,8 @@ internal sealed class Keepers : IThrong, IHosts
     internal void Step(float dt, Vector3 player)
     {
         foreach (var (front, k) in _keepers)
-            if (!_valley.Tills.ContainsKey(front) || !_troupe.Drew(k) && !Open(front, k.Number)) _gone.Add(front);
+            if (!_valley.Tills.ContainsKey(front) ||
+                !Open(front, k.Number) && (!_valley.Shows(front) || !_troupe.Watched(k.At))) _gone.Add(front);
         foreach (var front in _gone) _keepers.Remove(front);
         _gone.Clear();
         foreach (var (front, till) in _valley.Tills)
@@ -83,7 +85,13 @@ internal sealed class Keepers : IThrong, IHosts
 
     private Keeper Come(in Valley.Till till, int seed)
     {
-        if (!_known.TryGetValue(till.Front, out var look)) _known.Add(till.Front, look = Choose(till.Front));
+        var front = till.Front;
+        if (!_known.TryGetValue(front, out var owner))
+        {
+            owner = (Choose(front), new VendorManner(front.At.X, front.At.Z, front.Trade));
+            _known.Add(front, owner);
+        }
+        var look = owner.Look;
         var dice = new Random(seed);
         float any = dice.NextSingle(), size = look.Size * (.96f + .08f * dice.NextSingle());
         // Behind a high counter the floor is a step up, so that their hands lie on its top.
@@ -91,7 +99,7 @@ internal sealed class Keepers : IThrong, IHosts
         var at = till.At + Vector3.Up * Max(0, till.Counter - Acting.Counter * size);
         var k = new Keeper(till, seed, at.Y)
         {
-            Look = look, Sheltered = true, Dye = look.Dyes[dice.Next(look.Dyes.Length)], Size = size, Seed = Troupe.Tone(look, any), At = at, Yaw = till.Yaw, Whim = 3 * Any(), Glance = 4 * Any(),
+            Seller = owner.Manner, Look = look, Sheltered = true, Dye = look.Dyes[dice.Next(look.Dyes.Length)], Size = size, Seed = Troupe.Tone(look, any), At = at, Yaw = till.Yaw, Whim = 3 * Any(), Glance = 4 * Any(),
             Scan = Any(), Quiet = 6 * Any(), Passer = new() { Busy = Busy.Fixed, Open = !look.Rig.Woman, Build = look.Room(size) }
         };
         (k.Passer.At, k.Passer.Yaw) = (Passage.Plan(at), k.Yaw + PI);
@@ -113,7 +121,7 @@ internal sealed class Keepers : IThrong, IHosts
             if ((look.Role & role) == 0 || (look.Role & Role.Cook) != 0 && role != Role.Cook) continue;
             float near = 60;
             foreach (var (other, theirs) in _known)
-                if (theirs.Rig == look.Rig) near = Min(near, other.At.DistanceTo(front.At) * (theirs == look ? 1 : 1.4f));
+                if (theirs.Look.Rig == look.Rig) near = Min(near, other.At.DistanceTo(front.At) * (theirs.Look == look ? 1 : 1.4f));
             float worth = near + 12 * Any();
             if (worth > most) (most, best) = (worth, look);
         }
@@ -163,6 +171,11 @@ internal sealed class Keepers : IThrong, IHosts
             k.Whim = k.Bows ? .08f : .28f;
             k.Speaking = talking;
         }
+        if (ConversationBeat.Crowded(k))
+        {
+            ConversationBeat.Release(k);
+            k.Whim = .36f;
+        }
         Turn(k, dt, player);
         Regard(k, dt, here ? player : null);
         Play(k, dt);
@@ -201,7 +214,7 @@ internal sealed class Keepers : IThrong, IHosts
         k.Blend = Min(1, k.Blend + dt * 2.6f);
         k.Whim -= dt;
         int count = k.Look.Rows[k.Clip].Count;
-        k.Frame += dt * Acting.Rate * (.93f + .14f * (k.Seed % 1));
+        k.Frame += dt * Acting.Rate * ConversationBeat.Pace(k);
         if (k.Frame >= count)
         {
             k.Frame -= count;
@@ -217,8 +230,7 @@ internal sealed class Keepers : IThrong, IHosts
 
     private Clip Next(Keeper k)
     {
-        float r = Any();
-        bool open = k.Till.Counter <= 0;
+        if (ConversationBeat.Crowded(k)) return Clip.Stand;
         if (k.Bows)
         {
             k.Bows = false;
@@ -227,12 +239,10 @@ internal sealed class Keepers : IThrong, IHosts
         if (k.Speaking)
         {
             if (k.Hears is > 0 and < 1.1f) return Clip.Stand;
-            return (k.Number + k.Turn++) % 3 == 1 ? Clip.Tell : Clip.Explain;
+            if (k.Sells is > 0 and < 1 && k.Hears <= 0) return Clip.Listen;
+            return ConversationBeat.Sell(k.Seller!, k.Line);
         }
-        if (k.Listening) return Clip.Listen;
-        if (k.Till.Hands && r < .55f) return Clip.Lean;
-        if (open && r < .2f) return Clip.Browse;
-        return r < .79f ? Clip.Ease : Clip.Stand;
+        return ConversationBeat.Rest(k.Seller!, k.Listening, k.Till.Hands, k.Till.Counter <= 0);
     }
 
     // ------------------------------------------------------------------ for the player
@@ -240,7 +250,8 @@ internal sealed class Keepers : IThrong, IHosts
     void IThrong.Near(Vector3 at, float within, List<Passer> into)
     {
         foreach (var k in _keepers.Values)
-            if (((k.At - at) with { Y = 0 }).LengthSquared() < within * within && Abs(k.At.Y - at.Y) < 2) into.Add(k.Passer!);
+            if (((k.At - at) with { Y = 0 }).LengthSquared() < within * within && Abs(k.At.Y - at.Y) < 2
+                && _valley.Shows(k.Till.Front)) into.Add(k.Passer!);
     }
 
     // Over a counter one talks from further off than in the street.
@@ -273,5 +284,6 @@ internal sealed class Keepers : IThrong, IHosts
     }
 
     /// <summary>For a check to look at them (City.TalkCheck.cs).</summary>
-    internal IEnumerable<(Passer Who, Figure Shape, Valley.Till Till)> Sights() => _keepers.Values.Select(k => (k.Passer!, (Figure)k, k.Till));
+    internal IEnumerable<(Passer Who, Figure Shape, Valley.Till Till)> Sights() =>
+        _keepers.Values.Where(k => _valley.Shows(k.Till.Front)).Select(k => (k.Passer!, (Figure)k, k.Till));
 }

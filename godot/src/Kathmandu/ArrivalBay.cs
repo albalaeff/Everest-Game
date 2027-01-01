@@ -56,6 +56,10 @@ internal sealed class ArrivalBay(Node3D root, StreetMesh city)
         noise.GenerateMipmaps();
         var material = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/arrival_bay.gdshader") };
         material.SetShaderParameter("flecks", ImageTexture.CreateFromImage(noise));
+        material.SetShaderParameter("fabric_scan", GD.Load<TextureLayered>("res://climbers/cloth/cloth.jpg"));
+        material.SetShaderParameter("stone_colour", GD.Load<Texture2D>("res://textures/rock_albedo.jpg"));
+        material.SetShaderParameter("stone_bump", GD.Load<Texture2D>("res://textures/rock_normal.jpg"));
+        material.SetShaderParameter("stone_rough", GD.Load<Texture2D>("res://textures/rock_rough.jpg"));
         foreach (var (mesh, instances) in _pieces)
         {
             var batch = new MultiMesh

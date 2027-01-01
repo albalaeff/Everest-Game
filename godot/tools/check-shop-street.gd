@@ -9,7 +9,7 @@ const STREET := [
     "trek", "craft", "textile", "barber", "produce", "cafe",
     "kirana", "tea", "mobile", "butcher", "books", "oxygen",
     "momo", "pharmacy", "tailor", "mithai", "craft", "momo",
-    "tea", "textile", "pharmacy", "mobile", "barber", "tailor"
+    "pottery", "lokta", "khaja", "leaf", "utensils", "tailor"
 ]
 const COUNT := 24
 const ANCHORS := ["trek", "oxygen", "kirana"]
@@ -46,7 +46,7 @@ func build_street() -> void:
         if i >= 2:
             var prev := rooms[i-2]
             check(absf(prev.to_local(room.position).x) > prev.half_width()+room.half_width(), "Overlapping shops")
-    check(covered.size() == 16 and covered.size() == ROOM.TRADES.size(), "Missing trade")
+    check(covered.size() == 21 and covered.size() == ROOM.TRADES.size(), "Missing trade")
 
 func sample_at(z: float) -> void:
     camera.position = Vector3(0, 1.63, z)
@@ -75,7 +75,7 @@ func check_openings() -> void:
         var till := room.to_global(Vector3(0, .8, -4.88))
         if space.intersect_ray(PhysicsRayQueryParameters3D.create(enter, till, 1)).is_empty():
             aisles += 1
-    print("SHOP STREET trades=16 openings in frustum=", openings, "/", COUNT, " clear door rays=", clear, " clear aisles=", aisles)
+    print("SHOP STREET trades=", ROOM.TRADES.size(), " openings in frustum=", openings, "/", COUNT, " clear door rays=", clear, " clear aisles=", aisles)
     check(aisles == COUNT, "Blocked path to till")
     check(openings == COUNT and clear == COUNT, "Street does not expose every doorway")
 

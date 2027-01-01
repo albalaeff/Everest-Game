@@ -28,6 +28,8 @@ internal sealed partial class ValleyTerrain
         var land = new Node3D { Name = "KathmanduValley" };
         root.AddChild(land);
         _ground.SetShaderParameter("cliff", GD.Load<Texture2D>("res://textures/cliff_albedo.jpg"));
+        _ground.SetShaderParameter("cliff_rough", GD.Load<Texture2D>("res://textures/cliff_rough.jpg"));
+        _ground.SetShaderParameter("gravel_rough", GD.Load<Texture2D>("res://textures/rubble_rough.jpg"));
         _ground.SetShaderParameter("gravel", GD.Load<Texture2D>("res://textures/rubble_albedo.jpg"));
         _ground.SetShaderParameter("normal_map", GD.Load<Texture2D>("res://textures/rubble_normal.jpg"));
         var grain = new byte[256 * 256 * 3];

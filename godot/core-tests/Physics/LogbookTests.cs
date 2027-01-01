@@ -3,6 +3,7 @@ using Everest.Physics.Testing;
 using Everest.Simulation;
 using Xunit;
 using static Everest.Physics.Testing.Climb;
+using static Everest.Physics.Testing.Story;
 
 namespace Everest.Physics.Tests;
 
@@ -39,21 +40,23 @@ internal sealed class Logged
         null,
         [new Stretch(40, 50)]);
 
-    public Logged()
+    public Logged(IReadOnlyList<ClimberLayout>? climbers = null)
     {
+        var layout = climbers is null ? Layout : Layout with { Climbers = climbers };
+        var climberIds = layout.Climbers.Select(climber => climber.Id).ToArray();
         Clock = new MountainClock(Compression);
         Physics = new SlopePhysics(TestMountain.Calm);
         var hazards = new ObjectiveHazards(Settings, Clock, Physics);
         // Base Camp is the ground's first 8 m.
         Logbook = new Logbook(Physics, hazards, Clock, new Stretch(10, 90), 8);
-        var scenario = new Scenario(1, ["anna"], new Dictionary<string, JsonElement>
+        var scenario = new Scenario(1, climberIds, new Dictionary<string, JsonElement>
         {
             [MountainClock.RuleName] = MountainClock.StartState(new ClockStart("2026-04-20", "03:00")),
             [ObjectiveHazards.RuleName] = ObjectiveHazards.StartState(new HazardStart(
                 HazardWeather.Clear,
                 [new HazardZone("seracs", HazardKind.Serac, 60, 70)])),
-            [SlopePhysics.RuleName] = SlopePhysics.StartState(Layout),
-            [Logbook.RuleName] = Logbook.StartState(["anna"]),
+            [SlopePhysics.RuleName] = SlopePhysics.StartState(layout),
+            [Logbook.RuleName] = Logbook.StartState(climberIds),
         });
         Expedition = Expedition.Start(scenario, [Clock, hazards, Physics, Logbook]);
     }
@@ -247,6 +250,32 @@ public class LogbookAClimberCarriedDownHurtTests
 
         log.Play(20);
         Assert.Equal(evacuated, log.Logbook.Page(climber));
+    }
+
+    [Fact]
+    public void CountsSeracExposureWithoutCountingACarriedClimberAsStoppedWhileMoving()
+    {
+        const string casualty = "anna";
+        const string carrier = "boris";
+        var log = new Logged(
+            [new ClimberLayout(casualty, 65), new ClimberLayout(carrier, 64.5, Gear: Rescue.Rescuer)]);
+        log.Physics.Injure(casualty, InjuryPart.Leg, InjuryKind.Fracture, log.Expedition.Step);
+        log.Play(Steps(5), [Haul(carrier, true)]);
+        Assert.Equal(carrier, log.Physics.Climber(casualty).CarriedBy);
+        var before = log.Logbook.Page(casualty);
+
+        log.Play(Steps(1), [Haul(carrier, false), Walk(carrier, Direction.Left)]);
+        Assert.True(log.Physics.Climber(carrier).Moving);
+        Assert.InRange(log.Physics.Along(casualty), 60, 70);
+        var moving = log.Logbook.Page(casualty);
+
+        Assert.True(moving.UnderSeracs > before.UnderSeracs);
+        Assert.Equal(before.Stopped, moving.Stopped);
+
+        log.Play(Steps(1), [Walk(carrier, Direction.Stop)]);
+        Assert.Equal(carrier, log.Physics.Climber(casualty).CarriedBy);
+        var stopped = log.Logbook.Page(casualty);
+        Assert.True(stopped.Stopped > moving.Stopped);
     }
 
     [Fact]

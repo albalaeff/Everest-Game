@@ -23,10 +23,13 @@ uniform sampler2D drift_normal : hint_normal, filter_linear_mipmap_anisotropic, 
 uniform sampler2D drift_rough : hint_roughness_r, filter_linear_mipmap, repeat_enable;
 uniform sampler2D ice_albedo : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D ice_normal : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D ice_rough : hint_roughness_r, filter_linear_mipmap, repeat_enable;
 uniform sampler2D rubble_albedo : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D rubble_normal : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D rubble_rough : hint_roughness_r, filter_linear_mipmap, repeat_enable;
 uniform sampler2D rock_albedo : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D rock_normal : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D rock_rough : hint_roughness_r, filter_linear_mipmap, repeat_enable;
 // A tiling noise for patterns wider than any texture: where the drifts lie, old snow and new.
 uniform sampler2D noise : filter_linear_mipmap, repeat_enable;
 // The ice's relief (Relief.cs): the scallops' slopes in red and green, the swells' in blue and alpha.
@@ -156,9 +159,19 @@ vec3 triplanar_colour(sampler2D tex, vec2 ax, vec2 ay, vec2 az, vec3 facing, bve
 	return sum;
 }
 
+// Godot specializes each sampler argument for one hint and filter. The
+// linear roughness channel cannot use the source-colour sampler above.
+float triplanar_roughness(sampler2D tex, vec2 ax, vec2 ay, vec2 az, vec3 facing, bvec3 shows) {
+	float sum = 0.0;
+	if (shows.x) sum += texture(tex, ax).r * facing.x;
+	if (shows.y) sum += texture(tex, ay).r * facing.y;
+	if (shows.z) sum += texture(tex, az).r * facing.z;
+	return sum;
+}
+
 // A normal map's normals read off the three planes, each only where it shows, flat elsewhere,
 // made `strength` times as steep, and blended (whiteout triplanar).
-vec3 triplanar_normal(sampler2D tex, vec2 ax, vec2 ay, vec2 az, vec3 n, vec3 facing, bvec3 shows, float strength) {
+vec3 triplanar_normal(sampler2D tex, vec2 ax, vec2 ay, vec2 az, vec3 n, vec3 facing, bvec3 shows, float strength, bool turned) {
 	vec3 tx = vec3(0.0, 0.0, 1.0);
 	vec3 ty = vec3(0.0, 0.0, 1.0);
 	vec3 tz = vec3(0.0, 0.0, 1.0);
@@ -170,6 +183,13 @@ vec3 triplanar_normal(sampler2D tex, vec2 ax, vec2 ay, vec2 az, vec3 n, vec3 fac
 	}
 	if (shows.z) {
 		tz = unpack_scaled(texture(tex, az), strength);
+	}
+	// Far rock uses (-v, u). In an OpenGL scan green runs towards decreasing v,
+	// so red points along the old green axis and green against the old red.
+	if (turned) {
+		tx = vec3(-tx.y, tx.x, tx.z);
+		ty = vec3(-ty.y, ty.x, ty.z);
+		tz = vec3(-tz.y, tz.x, tz.z);
 	}
 	return triplanar(tx, ty, tz, n, facing);
 }
@@ -350,7 +370,10 @@ void fragment() {
 
 	// Where each scan is read: worked out for every pixel, before the branches that read them,
 	// so the graphics card's slopes between neighbouring pixels stay right (#398).
-	vec2 snow_xz = w.xz + shift;
+	// Bend the short repeats over the broad patches already sampled. All three
+	// maps follow the same bend in metres. The prints keep their own coordinates.
+	vec2 ground_xz = w.xz + (wide.rg - 0.5) * 0.55 + (patch.ba - 0.5) * 0.16;
+	vec2 snow_xz = ground_xz + shift;
 	vec2 at_snow = vec2(snow_xz.x, -snow_xz.y) / snow_metres;
 	vec2 at_drift = vec2(-snow_xz.y, -snow_xz.x) / drift_metres;
 	// Stretch the banks along the valley and turn the smaller ridges across them.
@@ -366,7 +389,7 @@ void fragment() {
 	vec2 at_swell_z = w.xy * 0.043 + 0.5;
 	vec2 at_glaze = w.xz * 0.25 + 0.21;
 	vec2 at_layers = vec2((w.x + w.z) * 0.011, w.y * 0.23 + wide.r * 1.4 + patch.g * 0.5);
-	vec2 at_rubble = vec2(w.x, -w.z) / rubble_metres;
+	vec2 at_rubble = vec2(ground_xz.x, -ground_xz.y) / rubble_metres;
 	vec2 rx = vec2(w.z, -w.y) / rock_metres;
 	vec2 ry = vec2(w.x, -w.z) / rock_metres;
 	vec2 rz = vec2(w.x, -w.y) / rock_metres;
@@ -425,7 +448,7 @@ void fragment() {
 			}
 			if (drift_shows) {
 				drift_tangent = unpack_scaled(texture(drift_normal, at_drift), RIPPLES);
-				// The drift's texture lies turned a quarter: its red runs down -z, its green along -x.
+				// The drift's texture lies turned a quarter: its red runs down -z, its green along +x.
 				drift_tangent = vec3(drift_tangent.y, -drift_tangent.x, drift_tangent.z);
 				drift_roughness = texture(drift_rough, at_drift).r;
 			}
@@ -445,14 +468,22 @@ void fragment() {
 	vec3 ice_tilt = n;
 	float clear = 0.0;
 	float frost = 0.0;
+	// Let the scans break up nearby highlights, fading back to the bulk material
+	// before the distant rock projection takes over, even on full detail.
+	float gloss_detail = fine * (1.0 - smoothstep(24.0, 64.0, distance_to_eye));
+	float ice_variation = 0.0;
 	if (ice_share + fwidth(ice_share) > 0.001) {
 		vec3 ice_texture = triplanar_colour(ice_albedo, at_x, at_y, at_z, facing, shows);
 		float crackle = dot(ice_texture, vec3(0.3333));
 		if (fine > 0.0) {
-			vec3 tilt = triplanar_normal(ice_normal, at_x, at_y, at_z, n, facing, shows, ICE_RELIEF);
+			if (gloss_detail > 0.0) {
+				float scanned = triplanar_roughness(ice_rough, at_x, at_y, at_z, facing, shows);
+				ice_variation = (scanned - 0.5) * 0.16 * gloss_detail;
+			}
+			vec3 tilt = triplanar_normal(ice_normal, at_x, at_y, at_z, n, facing, shows, ICE_RELIEF, false);
 			// The ice's relief twice over: the scanned ice's own, and the same three times
 			// bigger, for the swells a serac's face has between its cracks.
-			vec3 swell = triplanar_normal(ice_normal, at_x * 0.31 + 0.37, at_y * 0.31 + 0.37, at_z * 0.31 + 0.37, n, facing, shows, ICE_RELIEF);
+			vec3 swell = triplanar_normal(ice_normal, at_x * 0.31 + 0.37, at_y * 0.31 + 0.37, at_z * 0.31 + 0.37, n, facing, shows, ICE_RELIEF, false);
 			ice_tilt = normalize(mix(n, normalize(tilt + swell - n), fine));
 		}
 		// The ice's own shape, as today's game gives it: scallops a face's sun and wind melt into
@@ -495,7 +526,8 @@ void fragment() {
 
 	vec3 albedo = mix(ice, snow_colour, snow);
 	vec3 normal_world = normalize(mix(ice_tilt, from_above(snow_tangent, normalize(print_normal + snow_shape)), snow));
-	float roughness = mix(mix(0.5, 0.22, clear) + 0.15 * frost, snow_roughness * 0.85 + 0.12, snow);
+	float ice_roughness = mix(0.5, 0.22, clear) + 0.15 * frost + ice_variation * (1.0 - frost);
+	float roughness = mix(ice_roughness, snow_roughness * 0.85 + 0.12, snow);
 	float specular = mix(0.55, 0.4, snow);
 
 	// Rubble on the moraine, where it lies back; snow in patches over it.
@@ -507,7 +539,11 @@ void fragment() {
 			rubble_tilt = normalize(mix(n, from_above(unpack(texture(rubble_normal, at_rubble)), n), fine));
 		}
 		normal_world = normalize(mix(rubble_tilt, normal_world, kept));
-		roughness = mix(0.85, roughness, kept);
+		float rubble_roughness = 0.85;
+		if (gloss_detail > 0.0 && kept < 1.0) {
+			rubble_roughness = mix(0.85, texture(rubble_rough, at_rubble).r, 0.40 * gloss_detail);
+		}
+		roughness = mix(rubble_roughness, roughness, kept);
 		specular = mix(0.3, specular, kept);
 		snow *= kept;
 	}
@@ -522,19 +558,24 @@ void fragment() {
 		bool rock_shows = lies - fwidth(lies) < 0.999;
 		vec3 rock = vec3(0.0);
 		vec3 rock_tilt = n;
+		float rock_roughness = 0.8;
 		if (rock_shows && rock_far - far_reach < 1.0) {
 			rock = triplanar_colour(rock_albedo, rx, ry, rz, facing, shows) * (1.0 - rock_far);
-			rock_tilt = triplanar_normal(rock_normal, rx, ry, rz, n, facing, shows, 1.0);
+			rock_tilt = triplanar_normal(rock_normal, rx, ry, rz, n, facing, shows, 1.0, false);
+			if (gloss_detail > 0.0) {
+				float scanned = triplanar_roughness(rock_rough, rx, ry, rz, facing, shows);
+				rock_roughness = mix(0.8, scanned, 0.40 * gloss_detail * (1.0 - rock_far));
+			}
 		}
 		if (rock_shows && rock_far + far_reach > 0.0) {
-			vec3 far_tilt = triplanar_normal(rock_normal, rx_far, ry_far, rz_far, n, facing, shows, 0.8);
+			vec3 far_tilt = triplanar_normal(rock_normal, rx_far, ry_far, rz_far, n, facing, shows, 0.8, true);
 			rock += triplanar_colour(rock_albedo, rx_far, ry_far, rz_far, facing, shows) * rock_far;
 			rock_tilt = normalize(mix(rock_tilt, far_tilt, rock_far));
 		}
 		rock *= 0.9;
 		albedo = mix(albedo, mix(rock, snow_colour, lies), bedrock);
 		normal_world = normalize(mix(normal_world, mix(rock_tilt, from_above(snow_tangent, n), lies), bedrock));
-		roughness = mix(roughness, mix(0.8, snow_roughness, lies), bedrock);
+		roughness = mix(roughness, mix(rock_roughness, snow_roughness, lies), bedrock);
 		snow = mix(snow, lies, bedrock);
 	}
 

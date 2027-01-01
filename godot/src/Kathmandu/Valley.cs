@@ -65,6 +65,12 @@ internal sealed partial class Valley
                 for (int i = 0; i < draws; i++) city.NextSingle();
             }
             else Block(road);
+        foreach (var (index, slot) in _newSigns)
+        {
+            var front = Fronts[index];
+            Fronts[index] = (front.Wall, front.Normal, StreetNames[slot], front.Open);
+        }
+        _newSigns.Clear();
         GD.Print($"Kathmandu: {Stores.Count} neighbourhood shops");
         AirportHall();
         foreach (var shop in Shops) Outfitter(shop);
@@ -105,6 +111,8 @@ internal sealed partial class Valley
 
     internal void Step(float dt, Vector3 camera)
     {
+        // Populate tills before the keepers are submitted for this same view.
+        VisitFronts(camera);
         var lane = Geometry3D.GetClosestPointToSegment(camera, Ason, Indra) with { Y = camera.Y };
         Sky.Lanes = 1 - Mathf.SmoothStep(40, 110, lane.DistanceTo(camera));
         Asan.Step(dt, Day);

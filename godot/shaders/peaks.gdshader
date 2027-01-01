@@ -10,11 +10,13 @@ render_mode diffuse_lambert, specular_schlick_ggx;
 uniform sampler2D noise : filter_linear_mipmap, repeat_enable;
 uniform sampler2D cliff_albedo : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D cliff_normal : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D cliff_rough : hint_roughness_r, filter_linear_mipmap, repeat_enable;
 // The same scans read far off, where they're seldom seen at a slant: without the anisotropic
 // filter's extra reads.
 uniform sampler2D cliff_albedo_far : source_color, filter_linear_mipmap, repeat_enable;
 uniform sampler2D cliff_normal_far : hint_normal, filter_linear_mipmap, repeat_enable;
 uniform sampler2D rubble_albedo : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D rubble_rough : hint_roughness_r, filter_linear_mipmap, repeat_enable;
 // The game's metres to the map's: the walls are a seventh their real size.
 uniform float real = 7.0;
 // The rock's scan, in the game's metres, near and, five times bigger and turned a quarter, far off,
@@ -50,9 +52,15 @@ void vertex() {
 	v_altitude = UV.x;
 }
 
-vec3 unpack(vec4 texel) {
-	vec2 xy = texel.rg * 2.0 - 1.0;
-	return vec3(xy, sqrt(max(1.0 - dot(xy, xy), 0.0)));
+vec2 slope(vec4 texel) {
+	return texel.rg * 2.0 - 1.0;
+}
+
+// The far scan uses (-v, u). OpenGL green is towards decreasing v, so
+// its red points up the face and green runs against the near scan's red.
+vec2 turned_slope(vec4 texel) {
+	vec2 xy = slope(texel);
+	return vec2(-xy.y, xy.x);
 }
 
 void fragment() {
@@ -127,7 +135,11 @@ void fragment() {
 	// near and its bigger version far off.
 	float far_share = smoothstep(cliff_far, cliff_far * 3.0, eye);
 	vec3 grain_colour = vec3(0.5);
-	vec3 grain = vec3(0.0, 0.0, 1.0);
+	vec3 grain = vec3(0.0);
+	// Only the near projections need roughness maps. Keep the broad response
+	// on distant faces and under any snow.
+	float cliff_roughness = 0.88;
+	float rubble_roughness = 0.88;
 	float rock_shows = 1.0 - snow - rubble;
 	if (detail && rock_shows + fwidth(rock_shows) > 0.001) {
 		vec2 at_x = vec2(p.z, -p.y) / cliff_metres;
@@ -142,29 +154,35 @@ void fragment() {
 		vec2 grained = max(facing - ROCK_PLANE_MIN, 0.0);
 		grained /= grained.x + grained.y;
 		vec3 colour = vec3(0.0);
-		vec3 bump = vec3(0.0);
+		// The x-facing projection reads (z, -y), the z-facing one (x, -y).
+		// Combine the slopes in world space, where green points up on both.
+		vec2 slope_x = vec2(0.0);
+		vec2 slope_z = vec2(0.0);
 		if (grained.x > 0.0) {
 			if (near_shows) {
 				colour += texture(cliff_albedo, at_x).rgb * (grained.x * (1.0 - far_share));
-				bump += unpack(texture(cliff_normal, at_x)) * (grained.x * (1.0 - far_share));
+				slope_x += slope(texture(cliff_normal, at_x)) * (grained.x * (1.0 - far_share));
+				cliff_roughness += (texture(cliff_rough, at_x).r - 0.88) * (0.35 * grained.x * (1.0 - far_share));
 			}
 			if (far_shows) {
 				colour += texture(cliff_albedo_far, far_x).rgb * (grained.x * far_share);
-				bump += unpack(texture(cliff_normal_far, far_x)) * (grained.x * far_share);
+				slope_x += turned_slope(texture(cliff_normal_far, far_x)) * (grained.x * far_share);
 			}
 		}
 		if (grained.y > 0.0) {
 			if (near_shows) {
 				colour += texture(cliff_albedo, at_z).rgb * (grained.y * (1.0 - far_share));
-				bump += unpack(texture(cliff_normal, at_z)) * (grained.y * (1.0 - far_share));
+				slope_z += slope(texture(cliff_normal, at_z)) * (grained.y * (1.0 - far_share));
+				cliff_roughness += (texture(cliff_rough, at_z).r - 0.88) * (0.35 * grained.y * (1.0 - far_share));
 			}
 			if (far_shows) {
 				colour += texture(cliff_albedo_far, far_z).rgb * (grained.y * far_share);
-				bump += unpack(texture(cliff_normal_far, far_z)) * (grained.y * far_share);
+				slope_z += turned_slope(texture(cliff_normal_far, far_z)) * (grained.y * far_share);
 			}
 		}
 		grain_colour = colour;
-		grain = normalize(bump);
+		grain = vec3(slope_z.x, slope_x.y + slope_z.y, slope_x.x);
+		grain -= n * dot(n, grain);
 	}
 	float granite = smoothstep(0.5, 0.78, strata.b + smoothstep(6300.0, 7400.0, altitude) * 0.2);
 	vec3 rock = mix(vec3(0.075, 0.068, 0.066), vec3(0.18, 0.155, 0.135), strata.r * 0.3 + fine_flutes.g * 0.35 + broad.a * 0.2 + patch.g * 0.15);
@@ -173,14 +191,17 @@ void fragment() {
 
 	vec3 rubble_colour = vec3(0.0);
 	if (rubble + fwidth(rubble) > 0.001) {
-		rubble_colour = texture(rubble_albedo, p.xz / rubble_metres).rgb * vec3(0.95, 0.92, 0.88) * (0.85 + 0.3 * patch.r);
+		vec2 at_rubble = p.xz / rubble_metres;
+		rubble_colour = texture(rubble_albedo, at_rubble).rgb * vec3(0.95, 0.92, 0.88) * (0.85 + 0.3 * patch.r);
+		if (detail && far_share < 1.0) {
+			rubble_roughness = mix(0.88, texture(rubble_rough, at_rubble).r, 0.35 * (1.0 - far_share));
+		}
 	}
 
 	// The shape: the ribs across the face, the rock's grain on it, the snow's own smooth lie.
 	vec3 across = normalize(vec3(facing.y * sign(n.z) + 0.001, 0.0, -facing.x * sign(n.x)));
 	vec3 ribbed = normalize(n + across * ((flutes.r - 0.5) * 1.6 + (fine_flutes.r - 0.5) * 1.0) * faced);
-	vec3 up_face = normalize(cross(across, n));
-	vec3 rocky = normalize(ribbed + (across * grain.x + up_face * grain.y) * 0.45);
+	vec3 rocky = normalize(ribbed + grain * 0.45);
 	vec3 snowy = normalize(ribbed + vec3(patch.r - 0.5, 0.0, patch.g - 0.5) * 0.12);
 	vec3 shape = normalize(mix(mix(rocky, n, rubble), snowy, snow));
 
@@ -192,7 +213,7 @@ void fragment() {
 	// A gully holds less of the sky than the rib beside it.
 	float open = 1.0 - 0.4 * smoothstep(0.0, -0.45, cut);
 	ALBEDO = colour;
-	ROUGHNESS = mix(0.88, 0.62, snow);
+	ROUGHNESS = cliff_roughness * rock_shows + rubble_roughness * rubble + 0.62 * snow;
 	SPECULAR = mix(0.35, 0.5, snow);
 	NORMAL = normalize((VIEW_MATRIX * vec4(shape, 0.0)).xyz);
 	AO = open;

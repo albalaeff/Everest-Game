@@ -42,7 +42,8 @@ internal sealed partial class Crowd : IHosts
         int i = _souls.FindIndex(s => s.Passer == who);
         var s = _souls[i];
         s.Hears = Kora.Word;
-        if (Stands(s.Own) && s.Clip is Clip.Wait or Clip.Call or Clip.Tell or Clip.Explain) Play(s, Clip.Greet);
+        if (Stands(s.Own) && (s.Clip is Clip.Wait or Clip.Call || Acting.Sales(s.Clip)) && !ConversationBeat.Crowded(s))
+            Play(s, Clip.Greet);
         var names = s.Look.Rig.Woman ? Tales.Women : Tales.Men;
         s.Line = _patter.Say(s.Own == Clip.Rest ? Patter.Bench : Patter.Stall(s.Spot!.Value.Trade), i, _day.Minute / 60f, _day.Rain);
         return (names[i % names.Length], s.Line);
@@ -54,18 +55,21 @@ internal sealed partial class Crowd : IHosts
     {
         if (s.Hears > 0) s.Hears = Max(0, (s.At.DistanceSquaredTo(_player) > 4.2f * 4.2f ? Min(s.Hears, .4f) : s.Hears) - dt);
         s.Speaking = s.Hears > .4f;
-        if (!s.Speaking && s.Line is not null)
-        {
-            s.Line = null;
-            if (ConversationBeat.Expressive(s.Clip)) Play(s, Pause(s.Own));
-        }
+        if (!s.Speaking) s.Line = null;
+        if ((!s.Speaking || ConversationBeat.Crowded(s)) && s.Seller is not null && ConversationBeat.Expressive(s.Clip))
+            Play(s, Pause(s.Own));
         s.Listening = s.Passer is { Heeds: true } && !s.Speaking;
         s.Minds = s.Speaking || s.Passer is { Heeds: true } ? _player + Vector3.Up * 1.62f : null;
     }
 
     // What a pair of free hands does while there is somebody to talk to, or null to go on with the work.
-    private Clip? Chat(Soul s) =>
-        !Stands(s.Own) ? null : s.Speaking ? s.Clip == Clip.Explain || s.Hears < 3.6f ? Clip.Tell : Clip.Explain : s.Passer is { Heeds: true } ? Pause(s.Own) : null;
+    private Clip? Chat(Soul s)
+    {
+        if (!Stands(s.Own) || s.Seller is not { } seller) return null;
+        if (s.Speaking && s.Hears > 1.2f && !ConversationBeat.Crowded(s))
+            return ConversationBeat.Sell(seller, s.Line);
+        return s.Speaking || s.Listening ? Pause(s.Own) : null;
+    }
 
     /// <summary>For a check to look at them (City.TalkCheck.cs), and where everybody is.</summary>
     internal IEnumerable<(Passer Who, Figure Shape, Clip Own, char Trade)> Sellers() => _souls.Where(Sells).Select(s => (Tell(s), (Figure)s, s.Own, s.Spot!.Value.Trade));

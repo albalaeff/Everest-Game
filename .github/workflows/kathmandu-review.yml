@@ -36,7 +36,8 @@ jobs:
     runs-on: windows-2025
     # Keep the 17 walks and both doors together. A separate Windows process
     # measures the storm with a fresh renderer and its own time budget.
-    timeout-minutes: ${{ (matrix.build == 'branch' || matrix.build == 'weather') && 48 || 35 }}
+    # A cold import can take ten minutes before the first draw.
+    timeout-minutes: ${{ matrix.build == 'weather' && 70 || 50 }}
     defaults:
       run:
         shell: pwsh
@@ -123,7 +124,9 @@ jobs:
           dotnet build Everest.csproj -c Debug --nologo -warnaserror
 
       - name: Render the selected city route and verify shutdown
-        timeout-minutes: ${{ (matrix.build == 'branch' || matrix.build == 'weather') && 33 || 22 }}
+        # The storm includes the dry return and sky views after the 120
+        # timed frames. Allow all street visits the same route budget.
+        timeout-minutes: ${{ matrix.build == 'weather' && 50 || 33 }}
         run: |
           Add-Type -AssemblyName System.Windows.Forms
           $desktop = [System.Windows.Forms.SystemInformation]::VirtualScreen

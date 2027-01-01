@@ -1,8 +1,11 @@
 shader_type spatial;
 render_mode diffuse_burley;
-uniform sampler2D gravel : source_color, repeat_enable, filter_linear_mipmap;
-uniform sampler2D cliff : source_color, repeat_enable, filter_linear_mipmap;
-uniform sampler2D normal_map : hint_normal, repeat_enable, filter_linear_mipmap;
+#include "field_cover.gdshaderinc"
+uniform sampler2D gravel_rough : hint_roughness_r, repeat_enable, filter_linear_mipmap;
+uniform sampler2D cliff_rough : hint_roughness_r, repeat_enable, filter_linear_mipmap;
+uniform sampler2D gravel : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2D cliff : source_color, repeat_enable, filter_linear_mipmap_anisotropic;
+uniform sampler2D normal_map : hint_normal, repeat_enable, filter_linear_mipmap_anisotropic;
 uniform sampler2D noise_tex : repeat_enable, filter_linear_mipmap;
 uniform float storm;
 varying vec3 world;
@@ -27,10 +30,14 @@ void fragment() {
     vec3 grass = mix(vec3(.245,.192,.076),vec3(.062,.12,.026),smoothstep(.19,.79,warp.g * .6 + .4 * mottling.r));
     grass = mix(grass,vec3(.076,.124,.048), wet);
     grass = mix(grass,vec3(.031,.066,.032),shade);
-    vec3 ground = grass;
-    vec3 rubble = texture(gravel, (p + 2.3 * warp.xy) / 3.65).rgb;
-    vec3 rock = texture(cliff, p / 9.3 + world.yy*.064).rgb;
-    ground = mix(ground, rock*1.35, smoothstep(.17,.8,stone));
+    float span = max(length(dFdx(p)), length(dFdy(p)));
+    vec3 ground = field_cover(grass, p, span, wet);
+    vec2 loose = (p + 2.3 * warp.xy) / 3.65;
+    vec2 bed = p / 9.3 + world.yy*.064;
+    vec3 rubble = texture(gravel, loose).rgb;
+    vec3 rock = texture(cliff, bed).rgb;
+    float bedrock = smoothstep(.17,.8,stone);
+    ground = mix(ground, rock*1.35, bedrock);
     float field = floor(UV.y + .14);
     float furrows = 1. - smoothstep(.0, .34, abs(fract(UV.y * 59.)-.5));
     // Irrigated strips alternate with drying stubble. Hedged cross-divisions
@@ -44,7 +51,7 @@ void fragment() {
     paddy *= 1. - .43 * smoothstep(.72,.87,fract(UV.y));
     ground = mix(ground, paddy, COLOR.g);
     float nearby = 1. - smoothstep(25.,130.,distance_to_eye);
-    ground *= mix(vec3(1.),.56 + rubble * 2.45, .70*nearby);
+    ground *= mix(vec3(1.),.56 + rubble * 2.45, (.23 + .47 * bedrock) * nearby);
     // Silt at the waterline, then loose stones and vegetated shoulders.
     // The bank distance comes from the same signed field as the water mesh.
     float edge = UV.x + (mottling.g - .5) * 9. + (grit.r - .5) * 1.8;
@@ -60,7 +67,19 @@ void fragment() {
     float film = damp * smoothstep(.87,.98,up) * (1. - aggregate);
     ground *= 1. - .32 * damp - .14 * storm;
     ALBEDO = ground;
-    ROUGHNESS = mix(.94 - .12 * wet - .13 * storm - .11 * bar * aggregate, .29, film);
-    NORMAL_MAP = texture(normal_map, (p + 2.3 * warp.xy) / 3.65).rgb;
-    NORMAL_MAP_DEPTH = (.46 + .36 * bar) * (1. - .72 * film) * nearby;
+    float finish = .94 - .12 * wet - .13 * storm - .11 * bar * aggregate;
+    vec2 stone_tilt = vec2(0.);
+    vec2 ld = dFdx(loose), lt = dFdy(loose);
+    vec2 bd = dFdx(bed), bt = dFdy(bed);
+    if (nearby > 0.) {
+        float fines = textureGrad(gravel_rough, loose, ld, lt).r;
+        float outcrop = textureGrad(cliff_rough, bed, bd, bt).r;
+        float exposed_gravel = bar * aggregate;
+        finish = mix(finish, mix(outcrop, fines, exposed_gravel), .34 * nearby * max(bedrock, exposed_gravel));
+        stone_tilt = (textureGrad(normal_map, loose, ld, lt).rg - .5) * vec2(1., -1.);
+        stone_tilt *= .12 + .70 * exposed_gravel;
+    }
+    ROUGHNESS = mix(finish, .29, film);
+    NORMAL_MAP = vec3(.5 + stone_tilt, 1.);
+    NORMAL_MAP_DEPTH = (1. - .72 * film) * nearby;
 }

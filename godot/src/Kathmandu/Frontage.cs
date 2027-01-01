@@ -11,6 +11,9 @@ internal sealed partial class Valley
 {
     internal readonly List<(Vector3 Wall, Vector3 Normal, string Sign, bool Open)> Fronts = [];
 
+    // Keep the former names available to NearbyTrade until all neighbours have been chosen.
+    private readonly List<(int Index, int Slot)> _newSigns = [];
+
     // Dressing has its own seed so a change to the stock never moves a whole street.
     private readonly Random _detail = new(492);
 
@@ -86,15 +89,21 @@ internal sealed partial class Valley
         bool open = busy ? _detail.Next(7) != 0 : _detail.Next(4) == 0;
         bool market = old && AsonMarket.TryDraw(_m, w, angle, at);
         if (market) open = false;
-        bool store = open && old && OpenStore(p, w, depth, angle, at);
-        if (store) slot = Stores[^1].Call("sign_slot").AsInt32();
+        bool store = open && old && busy && OpenStore(p, w, depth, angle, at);
+        bool original = store && Stores.Count <= LocalTrades.Length * 3;
+        if (original) slot = Stores[^1].Call("sign_slot").AsInt32();
         else if (market) slot = 37;
         else if (busy) slot = NearbyTrade(at(0, 0, 0) with { Y = 0 }, slot, area);
-        bool grain = !market && !store && area == District.Asan && (!open || slot is 20 or 27 or 4);
+        bool grain = !market && !original && area == District.Asan && (!open || slot is 20 or 27 or 4);
         if (grain && !open) slot = 27;
-        int turn = ((int)Math.Abs(p.X)+(int)Math.Abs(p.Z))%100;
+        int formerSlot = slot;
         string title = market ? "दाल र चामल" : busy ? StreetNames[slot] : "";
         Fronts.Add((at(0, 0, 0) with { Y = 0 }, Vector3.Back.Rotated(Vector3.Up, angle), title, open));
+        if (store && !original)
+        {
+            slot = Stores[^1].Call("sign_slot").AsInt32();
+            _newSigns.Add((Fronts.Count - 1, slot));
+        }
         if (!busy && (area is District.Lazimpat or District.Baluwatar or District.Bhaktapur ||
             area == District.Residential && !open))
         {
@@ -148,11 +157,11 @@ internal sealed partial class Valley
                 Trim(x, 2.46f - drop, 1.145f, strip, .17f, .065f, shade);
             }
             // The stock that was once set out here drew these numbers. Later streets still depend on them.
-            bool textile = slot is 3 or 9 or 10 or 14 or 18 or 24 || !busy && stock == 0;
-            int samples = store ? stock <= 1 ? 9 : 15 :
-                area == District.Thamel && slot is 24 or 2 or 5 or 30 or 7 || grain || busy && area == District.NewRoad || slot == 20 ? 0 : textile ? 9 : 15;
+            bool textile = formerSlot is 3 or 9 or 10 or 14 or 18 or 24 || !busy && stock == 0;
+            int samples = original ? stock <= 1 ? 9 : 15 :
+                area == District.Thamel && formerSlot is 24 or 2 or 5 or 30 or 7 || grain || busy && area == District.NewRoad || formerSlot == 20 ? 0 : textile ? 9 : 15;
             for (int i = 0; i < samples; i++) { _detail.NextSingle(); _detail.Next(_cloth.Length); }
-            if (store || old && textile && area is not (District.Indra or District.NewRoad))
+            if (original || old && textile && area is not (District.Indra or District.NewRoad))
                 for (int j = 0; j < 6; j++) _detail.Next(_cloth.Length);
         }
 

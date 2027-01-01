@@ -26,7 +26,28 @@ func _initialize() -> void:
     call_deferred("run")
 
 
+# Verify a wall rack opts into single facings and does not carry that state
+# over to an open countertop. A missing pack still reveals a reserve.
+func check_depth() -> void:
+    var shop = FRONT.new()
+    shop.arrange(100, 2.76, false, 1, 100)
+    check(not shop.s.backed_bay, "Wall facing policy escaped a grocery rack")
+    var parent := Node3D.new()
+    for trial in [[false,0.,2], [true,0.,1], [true,1.,1], [false,0.,2]]:
+        var kit = FRONT.Kit.new(parent, 19.)
+        shop.s.backed_bay = trial[0]
+        shop.s.fill(kit,"jar_big",Vector3.ZERO,Vector2(.15,.32),{"deep":2,"lack":trial[1]})
+        var rows: Array = kit.placed()
+        check(rows.size() == trial[2],"Wrong jar depth %s" % [trial])
+        if rows.size() == 1:
+            var bounds: AABB = rows[0][1]
+            check((bounds.get_center().z < 0.) == (trial[1] == 1.),"Wrong jar row")
+    parent.free()
+    shop.free()
+
+
 func run() -> void:
+    check_depth()
     var rules := FileAccess.get_file_as_string("res://src/Core/Kathmandu/Trading.cs")
     rules = rules.substr(rules.find("bool Glazed("))
     var glass := []

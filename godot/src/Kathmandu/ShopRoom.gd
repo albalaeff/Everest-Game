@@ -3,12 +3,15 @@ extends Node3D
 const Shutter := preload("res://src/Kathmandu/ShopShutter.gd")
 var _shutter: Shutter
 const Kit := preload("res://src/Kathmandu/ShopKit.gd")
+# Fittings on the back wall must reach past the room-centred exit radius.
+const FIT_LIMIT := 66.
 const Stock := preload("res://src/Kathmandu/ShopStock.gd")
 const Dining := preload("res://src/Kathmandu/ShopDining.gd")
 const Service := preload("res://src/Kathmandu/ShopService.gd")
 const Counter := preload("res://src/Kathmandu/ShopCounter.gd")
 const Expedition := preload("res://src/Kathmandu/ShopExpedition.gd")
 const Market := preload("res://src/Kathmandu/ShopMarket.gd")
+const Local := preload("res://src/Kathmandu/ShopLocal.gd")
 const TRADES := {
     "trek":["ALPINE WORKSHOP","BOOTS   /   GAITERS","DOWN   /   SHELLS","94362e",32],
     "oxygen":["SUMMIT OXYGEN","REGULATORS","SPARES   /   CASES","27587d",33],
@@ -25,6 +28,11 @@ const TRADES := {
     "produce":["VEGETABLE MARKET","तरकारी","फलफूल","497042",20],
     "mithai":["MITHAI","मिठाई","GIFT BOXES","aa5128",21],
     "books":["BOOKS & MAPS","MAPS","FICTION","73482d",7],
+    "pottery":["BHAKTAPUR POTTERY","THIMI   /   STONEWARE","माटोका भाँडा","973e29",0],
+    "lokta":["NEPAL PAPER","नेपाली कागज","HANDMADE   /   LOKTA","8c3a40",23],
+    "khaja":["DIDI KHAJA GHAR","खाजा","YOMARI   /   SEL ROTI","235848",26],
+    "leaf":["MOUNTAIN TEA","ILAM   /   ORTHODOX","इलाम चिया","215749",4],
+    "utensils":["SHRESTHA STORES","भाँडाकुँडा","COPPER   /   BRONZE","7a4331",27],
     "cafe":["HILL CAFÉ","COFFEE","TEA","664534",22]
 }
 const CREAM := "f3e7c9"
@@ -71,6 +79,8 @@ var _till_sound := AudioStreamPlayer.new()
 static var _glass: StandardMaterial3D
 
 func build(trade: String, layout: int, width: float, anchor: bool) -> void:
+    if trade in Local.STOCK:
+        _stock = Local.new()
     _trade = trade
     _layout = layout
     _half = width * .5
@@ -251,7 +261,7 @@ func _fixtures(k: Kit) -> void:
     var center := Vector3(0,.495,TABLE_Z)
     _block(center,Vector3(length,.99,.94))
     if _anchor:
-        var detail := Kit.new(_fittings,38.)
+        var detail := _fitting_kit(_fittings)
         k.bay(Vector3(0,0,TABLE_Z))
         detail.bay(Vector3(0,0,TABLE_Z))
         Counter.new().build(k,detail,_trade)
@@ -314,13 +324,22 @@ func _work_side(side: int) -> bool:
         return side == (1 if _trade == "trek" else -1)
     return side == (-1 if _layout == 1 else 1)
 
+func _fitting_kit(parent: Node3D) -> Kit:
+    var kit := Kit.new(parent,FIT_LIMIT)
+    kit.cast_shadows = false
+    return kit
+
 func _workstation(side: int, x: float) -> void:
-    var work := Kit.new(_fittings,38.)
+    var work := _fitting_kit(_fittings)
     var yaw := -side*PI*.5
     var centre := Vector3(x,0,-3.37)
     work.bay(centre,yaw)
     var frame: Kit
     match _trade:
+        "pottery","lokta","khaja","leaf","utensils":
+            frame = Kit.new(_shell,105.)
+            frame.bay(centre,yaw)
+            (_stock as Local).furnish(frame,work,_trade,_layout)
         "trek","oxygen","kirana":
             frame = Kit.new(_shell,105.)
             frame.bay(centre,yaw)
@@ -329,25 +348,27 @@ func _workstation(side: int, x: float) -> void:
             frame = Kit.new(_shell,105.)
             frame.bay(centre,yaw)
             Market.new().furnish(frame,work,_trade,_layout)
-        "momo","cafe","tea":
-            Dining.new().build(work,_trade,_layout)
+        "momo","tea","mithai":
+            frame = Kit.new(_shell,105.)
+            frame.bay(centre,yaw)
+            Dining.new().furnish(frame,work,_trade,_layout)
+        "cafe":
+            Dining.new().cafe(work,_layout)
         "mobile","tailor","barber","pharmacy":
             Service.new().build(work,_trade,_layout)
         _:
             Market.new().build(work,_trade,_layout)
-    if _trade in ["mithai","butcher"]:
-        var pane := MeshInstance3D.new()
-        var glass := QuadMesh.new()
-        var h := .885 if _trade == "mithai" else .59
-        glass.size = Vector2(2.84,h)
-        pane.mesh = glass
-        pane.material_override = _glass
-        pane.rotation.y = yaw
-        pane.position = centre + Basis(Vector3.UP,yaw)*Vector3((_layout-1)*.205,.59+h*.5,.696)
-        pane.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-        _fittings.add_child(pane)
+    if _trade == "butcher":
+        _case_glass(centre,yaw,Vector3((_layout-1)*.205,.885,.696),Vector2(2.84,.59))
+    elif _trade == "mithai":
+        for i in 3:
+            var offset := (i-1)*1.12
+            if not is_equal_approx(offset,Dining.station(_layout)):
+                _case_glass(centre,yaw,Vector3(offset,.965,Dining.GLASS_FRONT),Dining.GLASS_SIZE)
     # Align contact to the working edge, including the recessed weigh point.
-    var edges: Array = Market.JOINTS.get(_trade,Kit.SECTIONS)
+    var edges: Array = Market.CABINETS if _trade in Dining.LIGHTS else Market.JOINTS.get(_trade,Kit.SECTIONS)
+    if _trade in Local.STOCK:
+        edges = Local.JOINTS
     var depths := work.front_depths(edges)
     if frame:
         var supports := frame.front_depths(edges)
@@ -361,6 +382,17 @@ func _workstation(side: int, x: float) -> void:
         if d > .10:
             _block(Vector3(x+side*(.30-d*.5),.895,z),Vector3(d,1.79,span))
     work.flush()
+
+func _case_glass(centre: Vector3, yaw: float, offset: Vector3, size: Vector2) -> void:
+    var pane := MeshInstance3D.new()
+    var glass := QuadMesh.new()
+    glass.size = size
+    pane.mesh = glass
+    pane.material_override = _glass
+    pane.rotation.y = yaw
+    pane.position = centre + Basis(Vector3.UP,yaw)*offset
+    pane.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+    _fittings.add_child(pane)
 
 func _seating(k: Kit) -> void:
     var side := 1 if _layout == 1 else -1
@@ -434,13 +466,21 @@ func _backbar(k: Kit) -> void:
 func _lighting(k: Kit) -> void:
     var white: String = ["ffe3b1","e2f5ff","ffdeb2"][_layout]
     _lamp.position = Vector3(0,2.42,-3.83)
-    if _trade in Market.LIGHTS:
+    if _trade in Local.STOCK:
+        white = Local.LIGHT[_trade]
+        var side := 1. if _work_side(1) else -1.
+        _lamp.position = Vector3(side*(_half-1.66),2.08,-3.37+side*((_layout+1)%3-1)*1.12)
+    elif _trade in Market.LIGHTS:
         white = Market.LIGHTS[_trade]
         var side := 1. if _work_side(1) else -1.
         var z := -3.37
         if _trade == "books":
             z += side*((_layout+1)%3-1)*1.12
         _lamp.position = Vector3(side*(_half-1.74),2.16 if _trade != "produce" else 1.87,z)
+    elif _trade in Dining.LIGHTS:
+        white = Dining.LIGHTS[_trade]
+        var side := 1. if _work_side(1) else -1.
+        _lamp.position = Vector3(side*(_half-1.57),1.86,-3.37+side*Dining.station(_layout))
     _lamp.light_color = Color(white)
     _lamp.omni_attenuation = .73
     _lamp.omni_range = 5.85
@@ -458,7 +498,7 @@ func _lighting(k: Kit) -> void:
         k.oval(socket-Vector3.UP*.074,Vector3(.158,.088,.158),white,"light")
     _fan.position = Vector3(0,2.54,-3.05)
     _fittings.add_child(_fan)
-    var hub := Kit.new(_fan,32.)
+    var hub := _fitting_kit(_fan)
     hub.tube(Vector3.UP*.165,Vector3(.029,.33,.029),STEEL,"metal")
     hub.tube(Vector3.ZERO,Vector3(.206,.117,.206),DARK,"metal")
     for j in 3:
@@ -467,7 +507,7 @@ func _lighting(k: Kit) -> void:
     hub.flush()
 
 func _dress() -> void:
-    var k := Kit.new(_shown,38.)
+    var k := _fitting_kit(_shown)
     for side in [-1,1]:
         if _work_side(side):
             continue
@@ -567,16 +607,17 @@ func _wiring(k: Kit) -> void:
 
 func visit(eye: Vector3, dt: float) -> void:
     var d := eye.distance_squared_to(Vector3(0,1.5,-3.8))
-    _proxy.visible = d > (54.*54. if _proxy.visible else 60.*60.)
+    _proxy.visible = d > (72.*72. if _proxy.visible else 80.*80.)
     _shell.visible = not _proxy.visible
     # Keep detail while inside or looking through a window. Hysteresis covers passing cars.
-    var nearby := d < (38.*38. if _fittings.visible else 32.*32.) and eye.z > -9. and not closed()
-    if nearby and not _loaded:
+    var nearby := d < (58.*58. if _fittings.visible else 52.*52.) and eye.z > -9. and not closed()
+    # Allow time to build stock behind the shell, even before rounding a corner.
+    if not _loaded and d < 68.*68. and not closed():
         _dress()
     _fittings.visible = nearby
     _wet = maxf(0.,_wet-dt)
     _tracks.visible = nearby and _wet > 0. and d < 12.*12.
-    if not _anchor and _loaded and d > 55.*55.:
+    if not _anchor and _loaded and d > 86.*86.:
         for item in _shown.get_children():
             _shown.remove_child(item)
             item.queue_free()
@@ -622,14 +663,21 @@ func _make_sample() -> void:
     var kit := Kit.new(_sample,19.)
     kit.box(Vector3(0,.018,0),Vector3(.589,.036,.436),OAK,"wood")
     kit.box(Vector3(0,.036,.206),Vector3(.589,.046,.023),BRASS,"brass")
-    _stock.shelf(kit,_trade,Vector3(0,.036,0),_layout+2)
+    if _trade in Local.STOCK:
+        (_stock as Local).tray(kit,_trade,_layout)
+    else:
+        _stock.shelf(kit,_trade,Vector3(0,.036,0),_layout+2)
     kit.flush()
 
 func can_inspect(eye: Vector3) -> bool:
     return not _anchor and not closed() and eye.z > -5.21 and eye.z < -3.92 and absf(eye.x-.13)<.88 and eye.y < 2.45
 
 func sample_prompt() -> String:
-    return "E   Return the tray" if _offered else "E   Inspect the sample"
+    if _offered:
+        return "E   Return the tray"
+    if _trade in Local.STOCK:
+        return "E   Inspect " + Local.NAMES[Local.sample(_trade,_layout)]
+    return "E   Inspect the sample"
 
 func inspect_sample(eye: Vector3) -> void:
     if can_inspect(eye):
@@ -696,7 +744,9 @@ func _make_steam() -> void:
     fog.albedo_texture = texture
     card.material = fog
     _steam.mesh = card
-    _steam.position = _display[0]+(Vector3(-.45,.34,-.03) if _trade=="momo" else Vector3(-.30,.32,.06))
+    var side := 1. if _work_side(1) else -1.
+    var origin := Vector3(side*(_half-.52),0,-3.37)
+    _steam.position = origin + Basis(Vector3.UP,-side*PI*.5)*Dining.steam(_trade,_layout)
     _steam.emitting = false
     _steam.amount = 12
     _steam.lifetime = 1.72

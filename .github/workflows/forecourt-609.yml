@@ -22,7 +22,7 @@ jobs:
     if: github.repository == 'albalaeff/Everest-Game' && github.event.repository.private == false
     runs-on: windows-2025
     # Allow for a cold import, both bounded visits and the artifact upload.
-    timeout-minutes: 90
+    timeout-minutes: 115
     defaults:
       run:
         shell: pwsh
@@ -99,7 +99,7 @@ jobs:
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
 
       - name: Observe actual fresh visit and saved clearance reload
-        timeout-minutes: 80
+        timeout-minutes: 105
         run: |
           Add-Type -AssemblyName System.Windows.Forms
           $desktop=[System.Windows.Forms.SystemInformation]::VirtualScreen
@@ -125,7 +125,7 @@ jobs:
             # The full reload reached the open trunk at ~2,880 physics ticks in 24 min
             # on D3D12 software rendering. Loading, boarding and both drives still follow.
             # The fresh visit now walks beyond passport control through the interrupted stop.
-            $minutes = if ($visit -eq 'fresh') { 27 } else { 50 }
+            $minutes = if ($visit -eq 'fresh') { 35 } else { 65 }
             $elapsed = [Diagnostics.Stopwatch]::StartNew()
             $timeout = !$proc.WaitForExit($minutes * 60000)
             if ($timeout -and !$proc.HasExited) { $proc.Kill($true) }

@@ -16,12 +16,12 @@ internal sealed partial class StreetLife
     private int _stall609, _longest609, _dwell609, _look609;
     private Basis[]? _lastWheels609;
     private bool _rank609 = true, _safe609 = true;
-    private int _facing609, _braking609, _signals609;
-    private bool _lastSignal609, _released609;
+    private int _facing609, _braking609, _arrivalPulses609, _departurePulses609;
+    private bool _lastSignal609, _released609, _lamps609 = true;
     private Vector3? _heldAt609;
     private float _creep609;
     internal bool Interaction609 => _facing609 >= 15 && _released609 && _braking609 == _dwell609 &&
-        _signals609 >= 2 && _creep609 < .01f && _wait609 < 5.62;
+        _lamps609 && _arrivalPulses609 >= 2 && _departurePulses609 >= 2 && _creep609 < .01f && _wait609 < 5.62;
 
     // Detect a real loss of the active target before even the shortest scheduled look can end.
     private Vector3? _lastWatch609, _breakAt609;
@@ -43,7 +43,8 @@ internal sealed partial class StreetLife
         $"order={string.Join(",", _phases609)} rank={_rank609} safe={_safe609} gap={_nearest609:F3} " +
         $"path={_path609:F2} wheel={_turn609:F2} dwellTicks={_dwell609} wait={_wait609:F3} " +
         $"lookTicks={_look609} facingTicks={_facing609} released={_released609} brakes={_braking609} " +
-        $"signals={_signals609} creep={_creep609:F4} stall={_longest609} samples={Samples609} complete={Cycle609}";
+        $"signals={_arrivalPulses609}/{_departurePulses609} lamps={_lamps609} creep={_creep609:F4} " +
+        $"stall={_longest609} samples={Samples609} complete={Cycle609}";
 
     private bool Qa609CurrentRank(AnimatableBody3D taxi)
     {
@@ -91,8 +92,15 @@ internal sealed partial class StreetLife
         _longest609 = Math.Max(_stall609, _longest609);
         _path609 = path;
         _wait609 = taxi.Get("_wait").AsDouble();
-        bool signal = visual.Shell.GetInstanceShaderParameter("turn_signal").AsSingle() < -.5f;
-        if (signal && !_lastSignal609 && phase is 1 or 3) _signals609++;
+        float lamp = visual.Shell.GetInstanceShaderParameter("turn_signal").AsSingle();
+        bool signal = lamp < -.5f;
+        bool bend = phase == 1 || (phase == 3 && path < taxi.Get("_stop").AsDouble() + 4);
+        _lamps609 &= bend ? lamp <= 0 : Mathf.IsZeroApprox(lamp);
+        if (signal && !_lastSignal609)
+        {
+            if (phase == 1) _arrivalPulses609++;
+            if (phase == 3) _departurePulses609++;
+        }
         _lastSignal609 = signal;
         if (phase == 2)
         {
@@ -455,7 +463,7 @@ public partial class City
             Mark(ForecourtStage.TaxiWait);
             Look(.62f);
             var standing = _feet.Position;
-            int previous = -1, frames = 0;
+            int previous = -1;
             bool resumed = false;
             for (int i = 0; i < 3600 && _life.Samples609 < 3600; i++)
             {
@@ -463,11 +471,11 @@ public partial class City
                 Ground();
                 Need(_life.Id609 == id && _feet.Position.DistanceTo(standing) < .20f, "actor or observer moved unexpectedly");
                 int phase = _life.Phase609;
-                if (phase != previous || (phase is 1 or 2 or 3) && _life.Samples609 >= frames + 30)
+                // Save each rendered frame through the service for motion and lamp review.
+                if (phase != previous || phase is 1 or 2 or 3)
                 {
                     previous = phase;
-                    frames = _life.Samples609;
-                    await View($"{frames:D4}-{phase}");
+                    await View($"{_life.Samples609:D4}-{phase}");
                 }
                 if (phase == 2 && !resumed)
                 {

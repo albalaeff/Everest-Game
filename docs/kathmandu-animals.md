@@ -76,6 +76,7 @@ EVEREST_KTM_HERD=/tmp/herd EVEREST_KTM_HERD_DO="hour:10 near:Dog:0:2.5:30 until:
 | `go:20`, `stop` | Turns and walks on until told to stop, while the film runs |
 | `says:Pet`, `says:`, `page:Journal` | Fails unless the screen offers that, or nothing, or shows that page, and closes it |
 | `is:petted`, `not:petted`, `off:2.5`, `hand:on:15`, `hand:off` | Fails unless it is so: what it is about, how far off it is, whether the hand lies on it to within 15 mm |
+| `stroke` | Once settled on a dog, check a full stroke in first person. The brow and nose must stay on screen, and the palm must follow the coat within 8 mm until the lift. |
 | `who:3` | Prints the three nearest, what they do and what they think of you, and how far the hand is off |
 | `shot:name:own`, `shot:name:out` | A picture by the player's eyes, or from behind them |
 | `shot:name:2,.8,-1:0,.4,0:40` | From 2 m to its side, .8 up, 1 behind; to a point on it; 40° wide |

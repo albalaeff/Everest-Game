@@ -13,7 +13,7 @@ public partial class City
     private static bool CheckDharma(Node shrine)
     {
         var parts = shrine.GetChildren().OfType<MeshInstance3D>().ToArray();
-        var roof = parts.First(p => p.Name.ToString().StartsWith("Gompa") && p.Position.Z < 0);
+        var roof = shrine.GetNode<Node3D>("GuruLhakhang");
         var casts = parts.Where(p => p.Name.ToString().StartsWith("Dharma")).ToArray();
         var cap = shrine.GetNode<MeshInstance3D>("ParapetCap");
         var toRoof = roof.Transform.AffineInverse();
@@ -87,6 +87,13 @@ public partial class City
             }
             if (OS.GetEnvironment("EVEREST_KTM_DOOR") != "")
             {
+                // A scripted room on its own would miss a blank, closed or incorrectly named exterior.
+                var added = _valley.Stores.Skip(39).SkipLast(Streets.Shops.Length).ToArray();
+                Verify(added.Length == 15 && added.All(room =>
+                    _valley.Fronts.Exists(f => f.Open && f.Wall.DistanceSquaredTo(room.Position with { Y = 0 }) < .0001f
+                        && f.Normal.Dot(room.Basis.Z) > .999f
+                        && f.Sign.Equals(room.Call("store_name").AsString(), StringComparison.OrdinalIgnoreCase))),
+                    "all fifteen new shops have signed entrances matching their rooms");
                 // In the same run, since the city is up: what flies over it.
                 CheckBirds();
                 await CheckDoor(Frames, Stand, Verify);
@@ -165,7 +172,8 @@ public partial class City
                 var rail = room.ToLocal(panelContact.GlobalPosition);
                 Verify(shutter.CollisionLayer == 1 && Math.Abs(rail.Z - .221f) < .005f
                     && Math.Abs(panelBox.Size.Z - .057f) < .005f && panelBox.Size.Y > 2.45f
-                    && Math.Abs(capsule.Radius - .296f) < .002f, "closed panel and capsule match the fixture");
+                    && Math.Abs(capsule.Radius - StandingRadius) < .002f
+                    && Math.Abs(capsule.Height - StandingHeight) < .002f, "closed panel and capsule match the fixture");
                 var touchZ = rail.Z + panelBox.Size.Z * .5f + capsule.Radius;
                 float startZ = Along(), minClearance = float.PositiveInfinity;
                 bool hitPanel = false;
@@ -201,6 +209,13 @@ public partial class City
             Verify(Civic.ClearOfStreets(), "civic plot and approach setbacks");
             Verify(Valley.SacredClearOfStreets(), "sacred plot setbacks and kora clearance");
             Verify(_valley.CheckBuildings(), "district coverage and 100 built frontages");
+            if (OS.GetEnvironment("EVEREST_KTM_GURU") == "1")
+            {
+                Verify(CheckDharma(GetNode<Node3D>("Boudhanath")), "original Dharma placement over the Guru entrance");
+                await CheckGuru(Frames, DisplayServer.GetName() == "headless" ? null : SaveView, Verify);
+                GetTree().Quit();
+                return;
+            }
             if (OS.GetEnvironment("EVEREST_KTM_ARCHITECTURE") == "1") { await CheckArchitecture(); return; }
             if (OS.GetEnvironment("EVEREST_KTM_FACES") == "1") await Portraits();
             var signs = GD.Load<Texture2D>("res://textures/kt_signs.svg");
