@@ -39,7 +39,11 @@ jobs:
           last = src.index('            // Rising from a street', first)
           src = src[:first] + '''            if (Doing == Soaring.Patrol)
                       {
-                          for (int i = 0; i < 16; i++) _under = Max(_under, _sky.Under(At + Way(Yaw + i * PI / 8) * 32));
+                          for (int i = 0; i < 12; i++)
+                          {
+                              var bearing = Way(Yaw + i * PI / 6);
+                              _under = Max(_under, Max(_sky.Under(At + bearing * 16), _sky.Under(At + bearing * 32)));
+                          }
                           if (Since <= .25f || Since >= _hold || _under >= _roof)
                               (_roof, _hold) = (_under, Since + 4.5f);
                           _under = _roof;
@@ -52,6 +56,8 @@ jobs:
                           Rise = Max(-Sqrt(2 * 9 * room), Min(0, Rise + 9 * dt));
                       }''')
           file.write_text(src)
+          tests = Path('tests/Birds/KiteTests.cs')
+          tests.write_text(tests.read_text().replace('Enumerable.Range(1, 32)', 'Enumerable.Range(1, 96)').replace('on tick {i}', 'on tick {i} after {k.Since} s'))
           PY
           git diff
           dotnet test tests --filter FullyQualifiedName~KiteTests --logger "console;verbosity=normal" --nologo
