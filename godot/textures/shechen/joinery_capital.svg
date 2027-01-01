@@ -1,0 +1,84 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="2048" height="640" viewBox="0 0 1024 320">
+<defs>
+<linearGradient id="leaf" x1="0" y1="0" x2=".16" y2="1">
+  <stop stop-color="#ffdf72"/><stop offset=".28" stop-color="#ffce4d"/><stop offset=".45" stop-color="#de8d28"/><stop offset=".73" stop-color="#ffda68"/><stop offset="1" stop-color="#b4541e"/>
+</linearGradient>
+<linearGradient id="night" x2="0" y2="1">
+  <stop stop-color="#102347"/><stop offset=".4" stop-color="#203f6c"/><stop offset=".7" stop-color="#185675"/><stop offset="1" stop-color="#152348"/>
+</linearGradient>
+<linearGradient id="red" x2="0" y2="1">
+  <stop stop-color="#541732"/><stop offset=".22" stop-color="#8a1c36"/><stop offset=".68" stop-color="#b0273a"/><stop offset="1" stop-color="#8b1934"/>
+</linearGradient>
+<linearGradient id="green" x2="0" y2="1">
+  <stop stop-color="#acc885"/><stop offset=".35" stop-color="#2e9085"/><stop offset="1" stop-color="#174754"/>
+</linearGradient>
+<radialGradient id="coral" cx=".35" cy=".3" r=".76">
+  <stop stop-color="#ffe6a7"/><stop offset=".28" stop-color="#fc9353"/><stop offset=".72" stop-color="#d9362b"/><stop offset="1" stop-color="#8b1829"/>
+</radialGradient>
+<radialGradient id="turquoise" cx=".36" cy=".31" r=".73">
+  <stop stop-color="#e0e5bf"/><stop offset=".34" stop-color="#60b7ae"/><stop offset=".76" stop-color="#196979"/><stop offset="1" stop-color="#163756"/>
+</radialGradient>
+<g id="leaflet">
+  <path fill="url(#leaf)" stroke="#703521" stroke-width="2" d="M0 0C-15-21-3-44 17-56C25-61 29-68 28-77C41-68 39-55 31-46C45-52 58-41 52-29C47-19 35-20 38-29C40-33 45-29 44-27C43-43 21-29 19-21C34-25 40-16 33-10C25-6 24-17 15-11L0 0Z"/>
+  <path fill="none" stroke="#fff0a1" stroke-width="2.4" d="M1-6Q-8-26 16-47Q27-55 30-65M7-5Q19-17 30-14M12-22Q20-39 42-38"/>
+  <path fill="none" stroke="#b95a22" stroke-width="2" d="M1-3Q4-26 23-44Q35-54 34-63"/>
+</g>
+<g id="scroll">
+  <path fill="url(#leaf)" stroke="#64241c" stroke-width="2" d="M-4 48C-4 26-16 15-27 11C-43 5-56-10-52-29C-47-55-23-66-2-55C15-46 20-24 5-11C-8 0-28-6-27-20C-27-32-12-37-9-24C-16-26-18-17-11-16C2-14 5-34-9-41C-27-51-44-36-38-17C-32 0-8-5 6 11C9-3 25-16 39-10C55-3 46 16 35 12C49 36 22 48 13 31Q7 37 7 48Z"/>
+  <path stroke="#ffe895" stroke-width="3" fill="none" d="M-6 28C-9 11-45 12-47-19C-50-45-25-58-7-48C20-33 3-3-12-10M8 17C22-3 40-9 41 4M6 21Q23 13 27 21Q30 30 23 29"/>
+  <path fill="#98391d" d="M5 11C-5-9-36 1-36-27C-30-13-25 5-4-6Z"/>
+</g>
+<g id="peony">
+  <path fill="#b94538" stroke="#712636" stroke-width="1.2" d="M0 0Q-21-11-20-32C-20-45-8-42-5-49Q0-57 5-49C8-42 20-45 20-32Q21-11 0 0Z"/>
+  <path fill="#e97858" stroke="#fbb996" stroke-width="1.6" d="M0-5Q-23-30-9-37Q-3-38 0-44Q3-38 9-37Q23-30 0-5Z"/>
+  <path fill="#8f2935" d="M0-12Q-11-24-4-31Q0-28 4-31Q11-24 0-12Z"/>
+</g>
+<g id="blossom">
+  <use xlink:href="#peony" transform="rotate(0)"/><use xlink:href="#peony" transform="rotate(45)"/><use xlink:href="#peony" transform="rotate(90)"/><use xlink:href="#peony" transform="rotate(135)"/><use xlink:href="#peony" transform="rotate(180)"/><use xlink:href="#peony" transform="rotate(225)"/><use xlink:href="#peony" transform="rotate(270)"/><use xlink:href="#peony" transform="rotate(315)"/>
+  <use xlink:href="#peony" transform="rotate(22.5) scale(.57)"/><use xlink:href="#peony" transform="rotate(82.5) scale(.57)"/><use xlink:href="#peony" transform="rotate(142.5) scale(.57)"/><use xlink:href="#peony" transform="rotate(202.5) scale(.57)"/><use xlink:href="#peony" transform="rotate(262.5) scale(.57)"/><use xlink:href="#peony" transform="rotate(322.5) scale(.57)"/>
+  <circle r="14" stroke="#762928" stroke-width="2" fill="url(#leaf)"/><circle r="8" fill="url(#turquoise)" stroke="#ffe991" stroke-width="1.5"/>
+</g>
+<g id="spray">
+  <path fill="url(#green)" stroke="#87b99f" stroke-width="1.7" d="M-66 35Q-24 21-21-7Q-20-39 4-43Q32-48 52-70Q48-41 33-37Q51-34 56-48Q59-22 29-16Q39-10 49-17Q38 3 6 0Q-20 3-25 21L-66 35Z"/>
+  <path stroke="#f7cb8e" fill="none" stroke-width="2" d="M-55 31Q-25 21-9-12Q4-29 24-34Q37-42 46-59M-12-6Q-6-34 8-36M-6-12Q19-9 29-15"/>
+</g>
+<g id="sprig">
+ <path fill="url(#night)" stroke="#ffcc7e" stroke-width="3" d="M0 24C-31-26-76-1-60-60C-47-45-62-79-38-89Q-25-97-24-122Q-9-119 0-148Q9-119 24-122Q25-97 38-89C62-79 47-45 60-60C76-1 31-26 0 24Z"/>
+ <path fill="url(#green)" stroke="#85b699" stroke-width="2" d="M0 14Q-8-11-33-17C-58-22-60-39-39-63Q-50-85-28-80Q-7-96 0-129Q7-96 28-80Q50-85 39-63C60-39 58-22 33-17Q8-11 0 14Z"/>
+ <use xlink:href="#scroll" transform="translate(-23 -38) rotate(-29) scale(.31 .35)"/>
+ <use xlink:href="#scroll" transform="translate(23 -38) rotate(29) scale(-.31 .35)"/>
+ <use xlink:href="#blossom" transform="translate(0 -74) scale(.46)"/>
+ <ellipse fill="url(#coral)" cx="0" cy="-10" rx="9" ry="12" stroke="#502638" stroke-width="2"/>
+</g>
+<g id="end">
+ <path stroke="#ffdd8c" stroke-width="3" fill="none" d="M-2 52Q78 10 133 42Q188 79 212 46C238 14 263 43 257 61Q251 76 240 62"/>
+ <use xlink:href="#sprig" transform="translate(116 73) scale(.35)"/>
+ <use xlink:href="#sprig" transform="translate(178 103) scale(.48)"/>
+ <use xlink:href="#sprig" transform="translate(244 143) scale(.56)"/>
+ <use xlink:href="#sprig" transform="translate(311 181) scale(.94)"/>
+ <use xlink:href="#leaflet" transform="translate(366 183) rotate(-12) scale(-.45 .61)"/>
+</g>
+<g id="cartouche">
+ <use xlink:href="#spray" transform="translate(434 110) rotate(15) scale(.64 .58)"/>
+ <use xlink:href="#scroll" transform="translate(453 124) rotate(87) scale(.49 .47)"/>
+ <use xlink:href="#blossom" transform="translate(418 101) scale(.49)"/>
+ <ellipse cx="384" cy="112" rx="9" ry="11" fill="url(#turquoise)" stroke="#e6b862" stroke-width="2"/>
+</g>
+</defs>
+<rect width="1024" height="320" fill="url(#red)"/>
+<path d="M0 8H1024" fill="none" stroke="#541729" stroke-width="18"/>
+<path d="M0 11H1024" fill="none" stroke="#d98045" stroke-width="3"/>
+<use xlink:href="#end"/>
+<use xlink:href="#end" transform="translate(1024 0) scale(-1 1)"/>
+<path fill="url(#green)" stroke="#e8aa57" stroke-width="3" d="M354 186H670L628 315H396Z"/>
+<path fill="none" stroke="#f3e5ad" stroke-width="4" d="M359 194H665"/>
+<path fill="#101f43" stroke="#f3c667" stroke-width="5" d="M355 111C355 87 375 76 397 78Q399 44 435 45H589Q625 44 627 78C649 76 669 87 669 111C669 136 652 145 628 145Q624 174 595 174H429Q400 174 396 145C372 145 355 136 355 111Z"/>
+<path fill="none" stroke="#2c8487" stroke-width="5" d="M367 111Q368 84 405 87Q409 55 443 55H581Q615 55 619 87Q656 84 657 111Q656 138 619 134Q615 164 581 164H443Q409 164 405 134Q368 138 367 111Z"/>
+<use xlink:href="#cartouche"/>
+<use xlink:href="#cartouche" transform="translate(1024 0) scale(-1 1)"/>
+<use xlink:href="#blossom" transform="translate(512 109) scale(.89)"/>
+<path fill="#153259" stroke="#ecc373" stroke-width="4" d="M409 243Q409 225 430 222Q431 211 450 210H574Q593 211 594 222Q615 225 615 243Q615 261 594 264Q593 276 574 277H450Q431 276 430 264Q409 261 409 243Z"/>
+<use xlink:href="#scroll" transform="translate(458 243) rotate(-90) scale(.39)"/>
+<use xlink:href="#scroll" transform="translate(566 243) rotate(90) scale(-.39 .39)"/>
+<use xlink:href="#blossom" transform="translate(512 243) scale(.53)"/>
+</svg>

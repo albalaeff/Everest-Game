@@ -38,7 +38,7 @@ internal sealed partial class StreetLife : IThrong, IHosts
     internal void Dress(Troupe troupe, Passage among, CharacterBody3D player)
     {
         troupe.Weather = _day;
-        (_troupe, _among, _player, _under) = (troupe, among, player, _grade.Height);
+        (_troupe, _among, _player, _under) = (troupe, among, player, _grade.WalkHeight);
         foreach (var p in _people)
         {
             bool staff = p.Person.Job == Trade.Clerk || p.Person.Job == Trade.Runner && p.FloorTrim > 0;

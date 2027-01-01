@@ -42,7 +42,7 @@ public partial class City
     // The visual tile, zebra stripes and tarmac sit just above the airport datum.
     private float SurfaceY(Vector3 p)
     {
-        float y = _valley.Grade.Height(p);
+        float y = _valley.Grade.WalkHeight(p);
         if (p.X is > 665.5f and < 688.5f && Mathf.Abs(p.Z - 150) < 12)
             return y + .02f;
         if (p.X is > 603.5f and < 666.5f && Mathf.Abs(p.Z - 150) < 31)

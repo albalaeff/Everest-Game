@@ -52,8 +52,13 @@ internal sealed partial class Valley
             for (int i = -590; i < 590; i += 10)
                 Boundary(P(s * 758, i + 5), new(1, 0, 10));
             for (int i = -760; i < 760; i += 10)
-                Boundary(P(i + 5, s * 571), new(10, 0, 1));
+                if (s > 0 || i is < 440 or >= 600)
+                    Boundary(P(i + 5, s * 571), new(10, 0, 1));
         }
+        // Continue the perimeter around the two mapped Shechen blocks.
+        for (int x = 445; x < 600; x += 10) Boundary(P(x, -731), new(10, 0, 1));
+        for (int z = -576; z > -731; z -= 10)
+            foreach (int x in new[] { 440, 600 }) Boundary(P(x, z), new(1, 0, 10));
         foreach (var road in Roads)
             if (Redrawn(road) is { } draws)
             {
@@ -88,6 +93,8 @@ internal sealed partial class Valley
         Gaps();
         Leftovers();
         BoudhaLanes();
+        ShechenLane();
+        _shechen = new(_root, _m, Grade, Roofs);
         // Keep volunteer plants out of the brick court and off the ghat steps.
         for (int a = -18; a <= 18; a += 9)
             for (int b = -18; b <= 18; b += 9)
@@ -109,6 +116,9 @@ internal sealed partial class Valley
         GD.Print($"Kathmandu: {Roads.Count} links, {Roads.Sum(r => r.Length):F0} m, {_plots.Count} plots, {_m.Pieces} instances");
     }
 
+    private readonly Shechen.Precinct _shechen;
+    internal StaticBody3D ShechenSteps => _shechen.Treads;
+
     internal void Step(float dt, Vector3 camera)
     {
         // Populate tills before the keepers are submitted for this same view.
@@ -121,6 +131,7 @@ internal sealed partial class Valley
         StepSacredFlags(dt, camera);
         Boudhanath.Step(dt, camera, Day);
         BoudhaBirds.Step(dt, camera, Day);
+        _shechen.Step(camera, Day);
         foreach (var surface in new[] { _m.Surface, _parts.Surface })
         {
             surface.SetShaderParameter("dusk", 1f - Mathf.SmoothStep(.06f,.55f,Day.Daylight));
