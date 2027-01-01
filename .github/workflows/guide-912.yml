@@ -25,7 +25,7 @@ jobs:
     env:
       DOTNET_CLI_TELEMETRY_OPTOUT: "1"
       DOTNET_NOLOGO: "1"
-      CANDIDATE: 'c3ef96dccba425770c40dccf5f87797c9994778e'
+      CANDIDATE: '0f7837a31db61898a42748ec15952ea9a71500cd'
       SHECHEN: '7a9653be6b3f87ace9c4345ed3f9cbae82d39c99'
 
     steps:
