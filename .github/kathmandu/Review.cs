@@ -167,7 +167,7 @@ public partial class City
             // Keep a compact visual sample alongside the measurements even
             // after the one-day full-resolution artifacts have expired.
             if (name.StartsWith("sky", StringComparison.Ordinal) || name.StartsWith("taper", StringComparison.Ordinal) || name is "squareSun" or "squareFront" or "squareRain" or "squareAfter" or "wetStone"
-                or "poolRain" or "poolAfter" or "wetRings" or "wetStatue" or "afterStatue" or "dripline" or "underAwning" or "runFirst" or "runThird" or "hoodImpact")
+                or "guruRain" or "guruSteps" or "poolRain" or "poolAfter" or "wetRings" or "wetStatue" or "afterStatue" or "dripline" or "underAwning" or "runFirst" or "runThird" or "hoodImpact")
             {
                 image.Resize(704, 396, Image.Interpolation.Lanczos);
                 string jpg = Convert.ToBase64String(image.SaveJpgToBuffer(.80f));
@@ -250,7 +250,9 @@ public partial class City
                     Shelter(0, y + 1, z, true);
                 }
                 Shelter(0, upper, .32f, true);
-                Shelter(0, upper, .86f, false);
+                // The same column is dry on the stairs and open above the balcony.
+                Shelter(0, 1, .75f, true);
+                Shelter(0, upper, .75f, false);
                 foreach (float side in new[] { -1f, 1f })
                 {
                     Shelter(side * 4, 1, .68f, true);
@@ -386,6 +388,14 @@ public partial class City
                 _life.Contacts.PlayerSplash -= Count;
                 if (contacts != 1) throw new InvalidOperationException($"Hood contacts {contacts}");
                 await View("hoodImpact", bearing, -.32f, 2);
+
+                float portal = guru.Basis.GetEuler().Y;
+                StartAt(guru * new Vector3(0, 0, 3.62f), portal);
+                await View("guruRain", portal, .35f, 24);
+                await View("guruSteps", portal, -.44f);
+                var tread = guru * new Vector3(0, stairs.Rise, stairs.Z - stairs.Going / 2);
+                if (day.Rain < .99f || StreetWeather.CoverAt(tread) == 0 || StreetWeather.WaterAt(tread) > 0)
+                    throw new InvalidOperationException("Wet entrance under the Guru balcony");
 
                 StartAt(lens, 0);
                 await Ticks(22);
