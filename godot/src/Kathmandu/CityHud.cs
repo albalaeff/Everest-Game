@@ -13,6 +13,7 @@ public partial class CityHud : Node2D
     private readonly Color _dark = new("0e1b23ed"), _orange = new("ffae51"), _ice = new("b5d8e6"), _white = new("f5f4ec");
     private readonly Font _font = GD.Load<Font>("res://fonts/Inter.ttf"), _display = GD.Load<Font>("res://fonts/Jost.ttf");
     private float _scale, _width, _rowY;
+    private Vector2? _mapPointer;
     private float Row => Game.Panel == Page.Map ? 414f / Places.Length : 45;
     public int Count => Game.Panel switch { Page.Pause => Game.CanVisitSquare ? 4 : 3, Page.Journal => Notes.Length, Page.Map => Places.Length, Page.Checkout => Game.Shop!.Stock.Length, _ => 1 };
 
@@ -28,10 +29,23 @@ public partial class CityHud : Node2D
             GetViewport().SetInputAsHandled();
             return;
         }
+        if (Game.Panel != Page.Map) _mapPointer = null;
         Game.Handle(input);
         if (Game.Panel == Page.Play || _scale <= 0) return;
         if (input is InputEventMouse mouse)
         {
+            // Releasing mouse capture can report a restored cursor over a row
+            // a frame after M or an arrow key. Only a move or a click takes over.
+            if (Game.Panel == Page.Map)
+            {
+                if (mouse is InputEventMouseMotion motion)
+                {
+                    var previous = _mapPointer;
+                    _mapPointer = motion.Position;
+                    if (previous == null || previous == motion.Position || motion.Relative == Vector2.Zero) return;
+                }
+                else if (mouse is not InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left }) return;
+            }
             var p = mouse.Position / _scale;
             int row = (int)MathF.Floor((p.Y - _rowY) / Row);
             if (p.X < 55 || p.X > 495 || row < 0 || row >= Count) return;
