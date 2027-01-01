@@ -189,20 +189,22 @@ public partial class CityHud
         DrawRect(new(312,11,_width-324,697),new("b58d5b"),false,1);
         Compass(_width-62);
         KeyToGuide(map);
+        // Ason to Indra Chowk can fit entirely under the two drawings.
+        // Keep the route above the roofs and the names above the route.
+        for (int i=0; i<Places.Length; ++i)
+            DrawTextureRect(_woodcuts[i],map.Picture(i),false);
         Trace(path,map.At,null);
         for (int i=0; i<Places.Length; ++i)
         {
-            var picture = map.Picture(i);
             var label = map.Label(i);
             bool active = i == Game.Selection;
-            DrawTextureRect(_woodcuts[i],picture,false);
             if (active) DrawRect(label,RouteInk);
             GuideText(CityGuide.Entry(i).Title,label.GetCenter()+new Vector2(0,5),14,
                 active ? Cream : Ink,true,!active);
         }
         var player = map.At(Game.Player);
         if (!Game.Driving) Parked(map.At(Game.Vehicle.Position),player);
-        Locator(player,Game.Heading,14);
+        Locator(player,Game.Heading,12);
         Margin(path);
     }
 
@@ -237,13 +239,13 @@ public partial class CityHud
                 if (crop.HasValue && !Clip(ref a,ref b,crop.Value)) continue;
                 float length = a.DistanceTo(b);
                 if (length < .1f) continue;
-                float width = (pass == 0 ? 9 : 5) + (first ? _accent*3 : 0);
+                float width = (pass == 0 ? 7.5f : 4.5f) + (first ? _accent*2 : 0);
                 Color ink = pass == 0 ? Cream : RouteInk;
                 DrawLine(a,b,ink,width,true);
                 DrawCircle(a,width/2,ink,true,-1,true);
                 DrawCircle(b,width/2,ink,true,-1,true);
                 if (length > 13) first = false;
-                if (pass == 0 || length < 36) continue;
+                if (pass == 0 || length < 26) continue;
                 var f = a.DirectionTo(b);
                 var side = f.Orthogonal()*2.8f;
                 int count = 1+(int)(length/95);
@@ -269,7 +271,6 @@ public partial class CityHud
         DrawRect(box,Paper);
         Vector2 span = box.Size/scale;
         DrawTextureRectRegion(ground.Plate, box, new(GuideGround.Origin + here - span/2, span));
-        if (Game.Collected && !Game.OnWalk) Trace(Game.Route, At,box.Grow(-6));
         for (int i=0; i<Places.Length; ++i)
         {
             Vector2 p = At(Valley.GuideSites.Centre(i));
@@ -281,6 +282,7 @@ public partial class CityHud
             var ratio = print.GetSize()/size;
             DrawTextureRectRegion(print,crop,new((crop.Position-symbol.Position)*ratio,crop.Size*ratio));
         }
+        if (Game.Collected && !Game.OnWalk) Trace(Game.Route, At,box.Grow(-6));
         if (!Game.Driving)
             foreach (var (wall,normal) in ground.Doors)
             {

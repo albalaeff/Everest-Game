@@ -53,6 +53,19 @@ internal sealed class GuideGround
                 Print($"<path d='M{road.A.X:F1} {road.A.Z:F1}L{road.B.X:F1} {road.B.Z:F1}' stroke='{ink}' stroke-width='{wide:F1}'/>");
             }
 
+        // Same local origin and yaw as Precinct. Leave the 5 m passage
+        // through the south wing and the side opening in the garden wall.
+        var hall = Shechen.Site.Point(0,0);
+        Print($"<g transform='translate({hall.X:F1} {hall.Z:F1}) rotate({-Mathf.RadToDeg(Shechen.Site.Yaw):F2})'>");
+        svg.Append("""
+            <rect x="-20" y="-23" width="40" height="65.5" fill="#f5dcad"/>
+            <path fill="#d49c72" d="M-26-28.5H-20V42.5H-26ZM20-28.5H26V42.5H20ZM-20-30H20V-23H-20Z"/>
+            <path fill="#bf7951" d="M-20 35.5H-2.5V42.5H-20ZM2.5 35.5H20V42.5H2.5ZM-13.55-22H13.55V0H-13.55Z"/>
+            <path fill="none" stroke="#a27a51" stroke-width="1.4" d="M6.8 44.4V65.2M6.8 70.3V73H-7V44.4"/>
+            <path stroke="#8cab76" stroke-width="3.6" d="M-4 50V62M4 50V62"/>
+            <path stroke="#c69267" d="M-5.75 45H5.75M-5.75 47H5.75M-5.75 49H5.75M-7.5 6H7.5M-7.5 8H7.5"/>
+            </g>
+            """);
         // The four cuts through the ring of houses and the lane north to Shechen.
         Print($"<circle cx='{Stupa.X}' cy='{Stupa.Z}' r='{BoudhaPlan.Kora}' fill='none' stroke='#fff8d9' stroke-width='{BoudhaPlan.KoraOut-BoudhaPlan.KoraIn}'/>");
         void Walk(Vector3 a, Vector3 b, float wide)
