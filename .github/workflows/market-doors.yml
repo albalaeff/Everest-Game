@@ -1,18 +1,18 @@
-name: Asan market door approaches
+name: Asan court sound diagnostic
 on:
   push:
     branches: [qa/599-market-door-walk]
 permissions:
   contents: read
 jobs:
-  approaches:
+  court:
     if: github.event.repository.private == false
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
-        revision: [391f1f8e841470f9cc06e50769751479367c4602, 1db225d7b63e1a1c1bfaae0a7d49c7025fd4a9d3]
+        revision: [1db225d7b63e1a1c1bfaae0a7d49c7025fd4a9d3]
     defaults:
       run:
         working-directory: godot
@@ -40,104 +40,37 @@ jobs:
           ln -s "$PWD"/Godot_v*_mono_linux_x86_64/Godot_v*_mono_linux.x86_64 godot
           echo "$PWD" >> "$GITHUB_PATH"
       - uses: ./.github/actions/last-import
-      - name: Add only a disposable input and observation script
+      - name: Import and build
         run: |
           set -euo pipefail
           git rev-parse HEAD
-          python3 - <<'PY'
-          from pathlib import Path
-          p = Path('src/Kathmandu/City.Check.cs')
-          code = p.read_text()
-          marker = 'if (OS.GetEnvironment("EVEREST_KTM_BAG") != "")'
-          assert code.count(marker) == 1
-          p.write_text(code.replace(marker, '''if (OS.GetEnvironment("DOORS599") != "")
-                      {
-                          await VisitMarketDoors();
-                          return;
-                      }
-                      ''' + marker))
-          PY
-          cat > src/Kathmandu/City.ShopVisit.cs <<'CS'
-          using Godot;
-          using System;
-          using System.Threading.Tasks;
-
-          namespace Everest.Kathmandu;
-          public partial class City
-          {
-              private async Task VisitMarketDoors()
-              {
-                  async Task Ticks(int count)
-                  {
-                      for (int i=0; i<count; i++) await ToSignal(GetTree(),SceneTree.SignalName.PhysicsFrame);
-                  }
-                  void Press(Key key, bool held)
-                  {
-                      using var e = new InputEventKey { Keycode=key, PhysicalKeycode=key, Pressed=held };
-                      Input.ParseInputEvent(e);
-                      Input.FlushBufferedEvents();
-                  }
-                  _outsideView = false;
-                  _hud.Visible = false;
-                  await Ticks(10);
-                  if (!PrepareStairWalk()) throw new InvalidOperationException("Not on foot");
-                  _valley.Day.SkipHours(4);
-                  int cleared = 0;
-                  foreach (int id in new[]{34,35,36,37})
-                  {
-                      var room=GetNode<Node3D>($"ShopRoom{id}");
-                      Vector3 Here() => room.ToLocal(Player);
-                      var start = room.ToGlobal(new Vector3(0,0,3.1f));
-                      _feet.Position=start with { Y=_valley.Grade.Height(start)+.05f };
-                      _feet.Velocity=Vector3.Zero;
-                      _feet.ResetPhysicsInterpolation();
-                      ResetOnFootCamera();
-                      ResetFlight();
-                      _traveller.ResetStance();
-                      _yaw=room.GlobalRotation.Y;
-                      _pitch=-.07f;
-                      await Ticks(78);
-                      GD.Print($"DOOR {id} {room.Call("store_name")} at {room.Position} entry={Here()}");
-                      int lost=0, outside=0;
-                      float worst=0;
-                      async Task Leg(Key key, Func<bool> arrived)
-                      {
-                          Press(key,true);
-                          try
-                          {
-                              int steps=0;
-                              while (!arrived() && ++steps < 285)
-                              {
-                                  await Ticks(1);
-                                  if (!_feet.IsOnFloor()) lost++;
-                                  if (_showShoulder || !_camera.Current) outside++;
-                                  worst = Math.Max(worst,Math.Abs(Here().X));
-                              }
-                              GD.Print($"DOOR {id} {key} steps={steps} feet={Here()}");
-                          }
-                          finally { Press(key,false); }
-                          await Ticks(15);
-                      }
-                      await Leg(Key.W,()=>Here().Z < -1.15f);
-                      bool entered=Here().Z < -1 && _inShop;
-                      await Leg(Key.S,()=>Here().Z > 3);
-                      bool clear=entered && Here().Z > 2.9f && !_inShop && lost==0 && outside==0 && worst < .55f;
-                      GD.Print($"DOOR {id} clear={clear} entered={entered} floor_lost={lost} camera_changes={outside} max_side={worst:F3}");
-                      if (clear) cleared++;
-                  }
-                  GD.Print($"DOORS COMPLETE {cleared}/4");
-                  GetTree().Quit();
-              }
-          }
-          CS
-          git status --short
           godot --headless --path . --import > "$RUNNER_TEMP/import.log"
           dotnet build Everest.csproj -c Debug --nologo -warnaserror
-      - name: Walk straight into every shop then back out at normal speed
+      - name: Check the commercial street and yard on Linux
         run: |
           set -euo pipefail
-          log="$RUNNER_TEMP/visit.log"
-          DOORS599=1 EVEREST_KTM_CHECK="$(mktemp -d)" XDG_DATA_HOME="$(mktemp -d)" timeout 240s godot --headless --path . --fixed-fps 60 res://scenes/kathmandu.tscn -- --quality=medium 2>&1 | tee "$log" | grep -E '^(DOOR|ERROR|SCRIPT ERROR|.*Exception)'
-          grep '^DOORS COMPLETE' "$log"
-          if grep -E '^(SCRIPT )?ERROR:' "$log"; then exit 1; fi
-          if [[ "$(git rev-parse HEAD)" == "1db225d7b63e1a1c1bfaae0a7d49c7025fd4a9d3" ]]; then grep -Fx 'DOORS COMPLETE 4/4' "$log"; fi
+          export EVEREST_KTM_CHECK="$(mktemp -d)" XDG_DATA_HOME="$(mktemp -d)"
+          export EVEREST_KTM_ARCHITECTURE=1 EVEREST_KTM_COURT_SOUND=1
+          mkdir -p "$RUNNER_TEMP/sound"
+          log="$RUNNER_TEMP/sound/diagnostic.log"
+          timeout 300s godot --headless --fixed-fps 60 --path . res://scenes/kathmandu.tscn -- --quality=medium 2>&1 | tee "$log"
+          grep -Fx 'KTM ARCH SOUND COMPLETE' "$log"
+      - name: Record through Godot Movie Writer on software Vulkan
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends xvfb xauth mesa-vulkan-drivers libvulkan1 ffmpeg
+          export EVEREST_KTM_CHECK="$(mktemp -d)" XDG_DATA_HOME="$(mktemp -d)"
+          export EVEREST_KTM_ARCHITECTURE=1 EVEREST_KTM_COURT_SOUND=1
+          icds=(/usr/share/vulkan/icd.d/lvp_icd*.json)
+          export VK_DRIVER_FILES="${icds[0]}"
+          log="$RUNNER_TEMP/sound/movie.log"
+          timeout 360s xvfb-run -a -s "-screen 0 1280x720x24" godot --path . --display-driver x11 --rendering-method mobile --rendering-driver vulkan --windowed --resolution 256x144 --fixed-fps 60 --write-movie "$RUNNER_TEMP/passage.png" res://scenes/kathmandu.tscn -- --quality=medium 2>&1 | tee "$log"
+          grep -Fx 'KTM ARCH SOUND COMPLETE' "$log"
+          ffmpeg -v warning -i "$RUNNER_TEMP/passage.wav" -ar 24000 -ac 2 -c:a pcm_s16le "$RUNNER_TEMP/sound/passage.wav"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: asan-court-sound
+          path: ${{ runner.temp }}/sound
+          retention-days: 5
