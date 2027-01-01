@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Godot;
 using static System.MathF;
 using static Everest.Core.Kathmandu.GuruPlan;
@@ -7,6 +8,16 @@ namespace Everest.Kathmandu.Shrine;
 
 internal sealed partial class Precinct
 {
+    // Each continuous fascia closes the space back to the wall. Keep its
+    // own height so rain can still reach the top of the deeper balcony.
+    private readonly List<(Vector3 Edge, float Width)> _guruEaves = [];
+
+    private void Fascia(Vector3 at, Vector3 size, string colour, GuruJoinery.Finish finish)
+    {
+        _j.Box(at, size, colour, finish);
+        _guruEaves.Add((at + new Vector3(0, size.Y / 2, size.Z / 2), size.X));
+    }
+
     // Three bays of polychrome woodwork under the balcony, one wider bay
     // above. The scallops follow the stepped outline in the street photos.
     private void Arcade()
@@ -64,7 +75,7 @@ internal sealed partial class Precinct
             _j.Rim(new(x, RoofY - .573f, .248f), .452f, Indigo, Paint, Basis.Identity);
             _j.Turned(new(x, RoofY - .589f, .248f), .116f, .083f, Leaf);
         }
-        _j.Box(new(0, RoofY - .245f, .545f), new(9.96f, .49f, .12f), "de9133", Gold);
+        Fascia(new(0, RoofY - .245f, .545f), new(9.96f, .49f, .12f), "de9133", Gold);
         _j.Box(new(0, RoofY - .507f, .555f), new(10.07f, .086f, .13f), "f8c661", Gold);
         for (int i = -20; i <= 20; i++)
         {
@@ -94,7 +105,7 @@ internal sealed partial class Precinct
             float extent = y > 8 ? 8.16f : y > Balcony ? 4.2f : 5.4f;
             int count = (int)(extent * 2 / .202f);
             float z = y > 8 ? .517f : y > Balcony ? .117f : .916f;
-            _j.Box(new(0, y - .041f, z - .101f), new(2 * extent, .216f, .162f), "623123", Timber);
+            Fascia(new(0, y - .041f, z - .101f), new(2 * extent, .216f, .162f), "623123", Timber);
             for (int i = 0; i < count; i++)
             {
                 float x = extent * (2f * (i + .5f) / count - 1);

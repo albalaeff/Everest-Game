@@ -22,6 +22,17 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      - name: Check the Everest notice and both source archive formats
+        shell: bash
+        run: |
+          grep -Fq 'Aleksandr Balaev and other Everest contributors. All rights reserved.' LICENSE.md
+          git archive --format=zip HEAD > "$RUNNER_TEMP/source.zip"
+          git archive --format=tar.gz HEAD > "$RUNNER_TEMP/source.tar.gz"
+          test "$(unzip -Z1 "$RUNNER_TEMP/source.zip")" = LICENSE.md
+          test "$(tar -tzf "$RUNNER_TEMP/source.tar.gz")" = LICENSE.md
+          unzip -p "$RUNNER_TEMP/source.zip" LICENSE.md | cmp LICENSE.md -
+          tar -xOzf "$RUNNER_TEMP/source.tar.gz" LICENSE.md | cmp LICENSE.md -
+
       - uses: astral-sh/setup-uv@v7
         with:
           python-version: "3.14"
@@ -102,8 +113,7 @@ jobs:
 
   dependabot:
     # Every Dependabot PR (.github/dependabot.yml) merges itself once the rest has passed, by
-    # squash as anyone's (#382). main has no rule that makes a merge wait for CI, so this job,
-    # which needs the checks, is what waits. A merge by the workflow's own token starts no run,
+    # squash as anyone's (#382). Both required checks must pass first. A merge by the workflow's own token starts no run,
     # so the job then starts main's checks. That token may not change a workflow,
     # so a PR that bumps the actions in .github/workflows waits for a person to merge it.
     needs: [checks, secrets]
