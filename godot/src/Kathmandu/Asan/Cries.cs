@@ -86,10 +86,18 @@ internal sealed partial class Crowd
         Name = name, Stream = clip is null ? null : CityRecordings.Load(clip), VolumeDb = level, MaxDb = level + 2, UnitSize = size, MaxDistance = reach
     };
 
-    private AudioStreamPlayer3D[] Sources() => [.. _voices.Select(v => v.Player), _shrine, _ring, _take, _pan, _crate, _axle];
+    private AudioStreamPlayer3D[]? _sources;
+    private AudioStreamPlayer3D[] Sources() => _sources ??= [.. _voices.Select(v => v.Player), _shrine, _ring, _take, _pan, _crate, _axle];
 
-    /// <summary>Decibels lost to the walls of a shop or the windows of the car.</summary>
-    internal void Hear(bool inside, bool cabin) => _muffle = inside ? -13 : cabin ? -8 : 0;
+    // A call or bell may still be sounding as the player rounds the corner.
+    // Change its gain in place, keeping the take, pitch and lip timing.
+    internal void Hear(bool inside, bool cabin)
+    {
+        float level = inside ? -13 : cabin ? -8 : Mathf.LinearToDb(StreetDetail.MarketGain(_player));
+        if (level == _muffle) return;
+        foreach (var source in Sources()) source.VolumeDb += level - _muffle;
+        _muffle = level;
+    }
 
     internal void Pause(bool pause)
     {

@@ -34,7 +34,7 @@ public partial class CityHud
         {
             0 => ["Leave Durbar Square to the north.", "Look for a parcel on the wooden counter", "on the left, just before the turn."],
             1 => ["Go north past the palace and turn right.", "Follow the bend at Indra Chowk. Beyond the", "cloth stalls on your right, find a teal door", "under a carved diamond lattice."],
-            _ => ["Cross the street and head towards Asan.", "Duck under a low timber beam on your left.", "Turn left inside and greet the resident."]
+            _ => ["Cross the street and head towards Asan.", "Look left for a brass flower above a passage", "beside the sweet shop. Turn left at the lamps", "and speak to the resident."]
         };
         for (int i = 0; i < directions.Length; i++) Text(directions[i],60,502+25*i,17,_white);
         Text("↑ ↓   Browse         J   Close         E   Return to walk",59,640,15,_ice);

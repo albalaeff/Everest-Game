@@ -103,6 +103,13 @@ public partial class City
         if (!PrepareStairWalk()) throw new InvalidOperationException("Stair visit");
         CheckPublicRoutes();
         var day = _valley.Day;
+        if (OS.GetEnvironment("EVEREST_KTM_COURT_SOUND") == "1")
+        {
+            day.SkipHours(4);
+            await CheckOldTown(recordCourt: true);
+            GetTree().Quit();
+            return;
+        }
         _hud.Visible = false;
         var lens = new Camera3D { Near = _camera.Near, Far = _camera.Far, Fov = _camera.Fov };
         AddChild(lens);
@@ -228,6 +235,9 @@ public partial class City
         lens.MakeCurrent();
         day.Advance((float)((19.1 - day.LocalHour) * 300));
         await ThamelView("thamel-night");
+        var wick = GetNode<OmniLight3D>("CourtVotive").Position;
+        var turn = Valley.Market(22.36f,16.9f);
+        await Shot("votive-night", turn, Towards(turn,wick), -.14f);
         await Shot("closed-flowers", Valley.Market(16,0), Towards(Valley.Market(16,0),Valley.Market(14,-5)), -.04f);
         if (day.Outage || day.Daylight > 0) throw new InvalidOperationException("Expected a powered night");
         day.Advance(14 * 5); // 19:20, inside the day-zero outage.

@@ -23,13 +23,13 @@ internal sealed class NewarCourt(StreetMesh mesh, Vector3 along)
     private Vector3 At(float x, float y, float z) =>
         Ason + new Vector3(x, y, Rear + z).Rotated(Vector3.Up, _yaw);
 
-    internal static void Build(StreetMesh mesh, List<Vector3> plots)
+    internal static Lamps? Build(Node3D root, StreetMesh mesh, List<Vector3> plots)
     {
         var court = new NewarCourt(mesh, Ason.DirectionTo(Durbar));
         var lane = new NewarCourt(mesh, Chittadhar.DirectionTo(Ason));
         // Fail closed if a new street layout moves either jamb or the supporting houses.
         if (!court.Matches(plots, 25.612f, 32.028f) ||
-            !lane.Matches(plots, -14.350f, -20.624f, -26.862f)) return;
+            !lane.Matches(plots, -14.350f, -20.624f, -26.862f)) return null;
 
         // Join the angled lane to the court's west course, without overlapping
         // boxes or raised sides. Both finishes use the same render-only height.
@@ -40,6 +40,7 @@ internal sealed class NewarCourt(StreetMesh mesh, Vector3 along)
         court.Yard();
         court.Bay(25.612f);
         court.Bay(32.028f);
+        return new Lamps(root, lane.At(-26.862f, mesh.Offset + .676f, .113f), lane._yaw);
     }
 
     private bool Matches(List<Vector3> plots, params float[] centres)
@@ -191,8 +192,79 @@ internal sealed class NewarCourt(StreetMesh mesh, Vector3 along)
         foreach (int s in new[] { -1, 1 })
         {
             Block(x + s * .89f, 1.35f, .074f, .136f, 2.05f, .15f, Wood);
-            mesh.Drum(At(x + s * .65f, .6325f, .113f), .115f, .07f, Bronze, 2);
-            mesh.Ball(At(x + s * .65f, .693f, .113f), new(.038f, .078f, .038f), Gold, 2, Finish.Lamp);
+            float bowl = x + s * .65f;
+            mesh.Drum(At(bowl, .605f, .113f), .082f, .015f, Bronze, 2);
+            mesh.Drum(At(bowl, .633f, .113f), .048f, .041f, Bronze, 2);
+            mesh.Drum(At(bowl, .66f, .113f), .115f, .02f, Bronze, 2);
+            mesh.Drum(At(bowl, .671f, .113f), .096f, .004f, Sal, 2);
+            mesh.Drum(At(bowl, .674f, .113f), .009f, .009f, Ink, 2);
+        }
+    }
+
+    // Two sheltered wicks light only this recess. Both keep burning during
+    // a power cut. The flame mesh starts at its wick so the base never slides.
+    internal sealed class Lamps
+    {
+        private readonly OmniLight3D _glow = new()
+        {
+            Name = "CourtVotive", OmniRange = 1.9f, OmniAttenuation = 1.1f,
+            LightEnergy = .72f, LightColor = new("ffac54"), LightSpecular = .25f,
+            DistanceFadeEnabled = true, DistanceFadeBegin = 14, DistanceFadeLength = 5
+        };
+        private readonly MeshInstance3D[] _flames = [new(), new()];
+        private float _time;
+
+        internal Lamps(Node3D root, Vector3 centre, float yaw)
+        {
+            _glow.Position = centre + new Vector3(0,.12f,.28f).Rotated(Vector3.Up,yaw);
+            root.AddChild(_glow);
+            var flame = new SurfaceTool();
+            flame.Begin(Mesh.PrimitiveType.TriangleStrip);
+            // Short amber skirt, pale core, taper to a fine orange tip.
+            (float Y, float Radius, Color Tint)[] rings =
+            [
+                (0, .003f, new("ff7518")), (.016f, .016f, new("fffad1")),
+                (.032f, .012f, new("ffdb62")), (.077f, 0, new("ff740b"))
+            ];
+            for (int row = 0; row < rings.Length - 1; row++)
+                for (int i = 0; i <= 10; i++)
+                    for (int j = row; j <= row+1; j++)
+                    {
+                        var (y,r,tint) = rings[j];
+                        flame.SetColor(tint);
+                        flame.AddVertex(new Vector3(r,y,0).Rotated(Vector3.Up, i*Mathf.Tau/10));
+                    }
+            flame.SetMaterial(new StandardMaterial3D
+            {
+                VertexColorUseAsAlbedo = true, ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+                CullMode = BaseMaterial3D.CullModeEnum.Disabled
+            });
+            var mesh = flame.Commit();
+            for (int i = 0; i < _flames.Length; i++)
+            {
+                var wick = _flames[i];
+                wick.Position = centre + Vector3.Right.Rotated(Vector3.Up,yaw) * (i == 0 ? -.65f : .65f);
+                wick.Mesh = mesh;
+                wick.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
+                wick.VisibilityRangeEnd = 20;
+                root.AddChild(wick);
+            }
+        }
+
+        internal void Step(float dt, Vector3 eye)
+        {
+            if (_glow.Position.DistanceSquaredTo(eye) > 22*22) return;
+            _time = (_time + dt) % (Mathf.Tau * 10);
+            float light = 0;
+            for (int i = 0; i < _flames.Length; i++)
+            {
+                float t = _time + i * 1.7f;
+                float height = 1 + .09f * Mathf.Sin(9*t) + .045f * Mathf.Sin(17*t);
+                _flames[i].Scale = new(1,height,1);
+                _flames[i].Rotation = new(.05f * Mathf.Sin(6*t),0,.11f * Mathf.Sin(8*t));
+                light += height;
+            }
+            _glow.LightEnergy = .36f * light;
         }
     }
 }

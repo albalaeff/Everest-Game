@@ -30,6 +30,7 @@ internal sealed partial class Valley
     internal RoadGrade Grade { get; }
     internal RainCover Roofs => _parts.Roofs;
     internal Kathmandu.Asan.Tole Asan { get; }
+    private readonly NewarCourt.Lamps? _courtLamps;
     internal StaticBody3D GateDoor { get; private set; } = null!;
 
     public Valley(Node3D root, Graphics graphics)
@@ -80,7 +81,7 @@ internal sealed partial class Valley
         BoudhaRing();
         Asan = new Kathmandu.Asan.Tole(root, Grade, _m);
         _m.Level(Grade.Height(CityRelief.Court));
-        NewarCourt.Build(_m, _plots);
+        _courtLamps = NewarCourt.Build(root, _m, _plots);
         CourtPassage();
         _m.Level(0);
         Civic.Build(_m, Grade, _plots, _root);
@@ -116,6 +117,7 @@ internal sealed partial class Valley
         var lane = Geometry3D.GetClosestPointToSegment(camera, Ason, Indra) with { Y = camera.Y };
         Sky.Lanes = 1 - Mathf.SmoothStep(40, 110, lane.DistanceTo(camera));
         Asan.Step(dt, Day);
+        _courtLamps?.Step(dt, camera);
         Sky.Step(dt);
         UpdateShades(dt, camera);
         StepSacredFlags(dt, camera);

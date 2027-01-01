@@ -24,6 +24,23 @@ StreetLife adds the actors after the traffic and airport groups. Hari walks and 
 
 The sales and deliveries use appointment slots. A visit outside trading hours or during a shutdown can be quieter. For a fresh shift, leave the area until the actors are outside their normal visibility range. Crowd admission applies the new time of day without deleting a person on screen.
 
+## Following the walk
+
+Stow the suitcase and stay on foot. Choose **Esc → Locations → Old city walk**. Use **C** for the first-person view if the traveller is visible. The parcel is optional. At the north end of the palace, turn right through Makhan. Follow the cloth street towards Asan. The teal door on the right, under the projecting lattice, is the parcel address. The walk-in tailor and the parcel address are separate.
+
+Cross to the sweet shop and look for the little brass flower above the adjacent passage. Walk through the shade to the pair of oil lamps, turn left and step down into the yard. Return the same way and follow the stalls to the junction. The lamp table under the iron hood stands in front of Annapurna.
+
+### References and interpretation
+
+Checked 1 January 2027. [Kathmandu Metropolitan City](https://metronews.kathmandu.gov.np/news/detail/355) gives the names असन, इन्द्रचोक and हनुमानढोका along a route in the opposite direction. The [Nepal Tourism Board](https://ntb.gov.np/en/asan) describes the market. The [Kathmandu Valley Preservation Trust](https://www.kvptnepal.org/project/buddhist-kathmandu-campaign) describes narrow approaches to the old courts. Its [Itumbaha account](https://www.kvptnepal.org/project/itumbaha-monastery) describes the timber work and votive structures. This residential passage, the flower, the relief and the lamps are original designs. No photograph, map tile, sign or sound was imported for this pass.
+
+The [palace](kathmandu-palace-views.md), [outer square](kathmandu-outer-views.md), [market](kathmandu-asan.md) and [street references](kathmandu-street-photos.md) document the previous work. See the [sign artwork](../godot/textures/kt_signs.svg), [bazaar lettering](../godot/tools/paint-asan-signs.mjs) and [font credits](../godot/fonts/CREDITS.md). The existing boards include हस्तकरघा, सिलाइ केन्द्र and तरकारी बजार. From Durbar, the hill of [Swayambhu](https://ntb.gov.np/swayambhunath) is northwest and [Boudhanath](https://ntb.gov.np/en/boudha) east-northeast. Check the views from both ends of the street along the game bearings. Roofs, haze and draw distance can hide either landmark. The street and hill anchors stay fixed.
+
 ## Hosted checks
+
+Run [Kathmandu architecture review](../.github/workflows/kathmandu-architecture.yml) on the task revision. The first-person walk uses physical W at normal speed with 60 Hz physics. Intermediate 3D draws are suppressed on long stretches. Inspect the shop approaches, the consecutive lintel frames, the day and night votive, the four sightlines and the end of the walk in Asan. Each walk-in door on this row also gets three player-capsule sweeps from three metres outside to just over one metre inside. Check the sweet shop, walk-in tailor, produce shop and barber separately from the parcel recess.
+
+Listen to the separate 60 Hz recording in `court-audio/passage.wav`. The player starts in the lane, goes under the timber beam and around the corner, waits by the neighbours and walks out. Compare the market bed and the Asan bell settings at the entrance, inside and on return. Those decibel values are source gains before spatial mixing. The recording uses the game mixer. It does not measure the player's speakers or hardware performance.
+
 
 The [Kathmandu street life workflow](../.github/workflows/life645.yml) already observes the first 20 seconds at Mira’s stall in the game. It requires the buyer, vendor and supplier to remain supported, two successful exchanges, eight oranges left and the buyer more than three metres away. Its 10 fps images use the ordinary 60 Hz simulation. Inspect the hand contacts, crates, needle, walking and changes of direction there. Also approach the broom from the street, block and release the cart, talk to the resident, then return after closing. A passing economy check does not verify these gestures, rattle playback or target-machine frame times.
