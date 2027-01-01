@@ -33,6 +33,7 @@ internal sealed class DeviceCaptions
     {
         var layer = new CanvasLayer { Name = "DeviceCaptions", Layer = 2 };
         parent.AddChild(layer);
+        HudVisibility.Follow(layer, shown => layer.Visible = shown);
         _canvas = new Control { MouseFilter = Control.MouseFilterEnum.Ignore };
         layer.AddChild(_canvas);
         _canvas.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);

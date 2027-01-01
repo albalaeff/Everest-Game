@@ -167,6 +167,15 @@ internal sealed partial class StreetLife
         LeaveAsan();
         MarketPeople();
         Outings(valley.Walks);
+        // Append new arrivals after the monastery visitors so existing residents keep their IDs.
+        foreach (var (x, from, to) in new[] { (-10f, 12f, 31f), (11.5f, 26f, 15f), (7.4f, 32f, 32f) })
+        {
+            var a = Shechen.Site.Point(x, from);
+            var visitor = Person(a, Shechen.Site.Point(x, to), Shechen.Site.Yaw + Mathf.Pi,
+                NextStyle(a), Trade.Visitor);
+            visitor.Place = "Shechen Monastery";
+            visitor.Facing = -Shechen.Site.Axes.Z;
+        }
         // Beyond the glass on either side, clear of the exit, canopy walk and zebra.
         WaitingDriver(P(663.55f, 147.1f), P(663, 150), north: true);
         WaitingDriver(P(662.85f, 153.4f), P(661, 151), north: false);

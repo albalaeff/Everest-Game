@@ -10,7 +10,7 @@ namespace Everest.Kathmandu;
 
 internal sealed partial class StreetLife
 {
-    private Vector3 Ground(Vector3 point) => point with { Y = _grade.Height(point) };
+    private Vector3 Ground(Vector3 point) => point with { Y = _grade.WalkHeight(point) };
 
     private readonly CityDay _day;
     private readonly StreetWeather _weather;

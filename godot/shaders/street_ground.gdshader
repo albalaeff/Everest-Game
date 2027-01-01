@@ -159,7 +159,7 @@ void fragment() {
         relief = .35;
         rough = .94;
         // Paving between the houses, worn through to the earth in places: Valley.Lanes.cs.
-        vec2 yard = texture(lanes,(p+vec2(768.,576.))/vec2(1536.,1152.)).rg;
+        vec2 yard = texture(lanes,(p+vec2(768.,736.))/vec2(1536.,1472.)).rg;
         float laid = smoothstep(.36,.46,yard.r+.30*(drift.g-.5)+.16*(fleck.g-.5)+.10*(grit-.5));
         if (laid > .01) {
             bool clay = yard.g > .75;

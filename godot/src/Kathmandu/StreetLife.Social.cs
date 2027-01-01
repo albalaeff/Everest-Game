@@ -239,6 +239,8 @@ internal sealed partial class StreetLife
     private string Reply(Walker p)
     {
         if (p.Driver is { } driver) return driver.Offer();
+        if (p.Place == "Shechen Monastery")
+            return p.A == p.B ? "I’m waiting here for a friend." : "The assembly hall is across the courtyard.";
         if (p.Sheltering) return "I’ll wait under here until the rain eases.";
         if (_day.Bandh) return "It’s quiet today. I’ll try again this afternoon.";
         if (p.Person.Goal == Errand.Eat) return "I brought lunch. Time for a break.";

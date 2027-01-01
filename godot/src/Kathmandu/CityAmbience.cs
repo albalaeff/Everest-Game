@@ -91,6 +91,7 @@ internal sealed class CityAmbience
         bool canopy = RoadContacts.Canopy(p);
         float courtyard = Mathf.SmoothStep(-4, 0, StreetDetail.Inset(StreetDetail.Yard(p)));
         float outside = (inside ? .14f : cabin ? .34f : 1) * (1 - .79f * courtyard);
+        outside *= 1 - .86f * Shechen.Site.Inside(p);
         float rain = _rainSound.Step(dt, inside, cabin, day, player, car);
 
         // The hall spills out of the doors under the canopy. Crossfade between

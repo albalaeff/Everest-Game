@@ -81,6 +81,7 @@ internal sealed class CityRelief
         {
             (Park, 39, 46), (Stupa, 75, 72), (Durbar, 46, 43), (Court, 24, 23),
             (Thamel + P(-13, 15), 12, 12),
+            (P(493, -674), 52, 58), // Shechen podium and entrance garden
             (Shops[0].Inside, 16, 16), (Shops[1].Inside, 16, 16), (Shops[2].Inside, 16, 16)
         };
         var levels = Array.ConvertAll(pads, pad => Relief(pad.At));
