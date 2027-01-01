@@ -54,7 +54,8 @@ internal sealed class RainSound
     {
         float cover = inside ? 1 : cabin ? .84f : StreetWeather.CoverAt(player + Vector3.Up);
         _under = float.Lerp(_under, cover, 1 - Exp(-6 * dt));
-        float cutoff = 17500 * Exp(-2.75f * _under);
+        float hall = Shechen.Site.Inside(player);
+        float cutoff = 17500 * Exp(-2.75f * _under - .72f * hall);
         if (Abs(cutoff - _cutoff) > 4) _filter.CutoffHz = _cutoff = cutoff;
 
         if (_echo.Advance(dt, day.Flash, day.ThunderDistance))
@@ -96,7 +97,7 @@ internal sealed class RainSound
                 break;
             }
         }
-        return rain * (1 - .75f * _under) * (inside ? .56f : cabin ? 1.1f : 1);
+        return rain * (1 - .65f * hall) * (1 - .75f * _under) * (inside ? .56f : cabin ? 1.1f : 1);
     }
 
     private void Drip(AudioStreamPlayer3D voice, Vector3 at, float strength, float gain)

@@ -235,6 +235,10 @@ public partial class City
             await Walk(Valley.Market(7,0));
             await Frame("walk-asan");
             await Walk(Ason + P(-2.5f,2.65f));
+            // Round the fish shrine along the open lane, clear of the
+            // customers facing the offerings stall south of the crossing.
+            await Walk(Ason + P(-1.2f,.4f));
+            await Walk(Ason + P(1.6f,.4f));
             await Walk(Ason + P(1.6f,1.2f));
             await Face("walk-annapurna",Ason + Asan.Plan.Annapurna,.16f,4);
             await Face("asan-west", P(-703,-154));

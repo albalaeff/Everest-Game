@@ -18,6 +18,8 @@ internal sealed class RoadGrade
     private readonly List<Face>[] _cells = new List<Face>[Nx * Nz];
     private static float Cross(Vector3 a, Vector3 b) => a.X * b.Z - a.Z * b.X;
 
+    internal float WalkHeight(Vector3 p) => Height(p) + Shechen.Site.Raised(p);
+
     internal float Height(Vector3 p)
     {
         int i = (int)Floor(p.X / Step) + East / Step, j = (int)Floor(p.Z / Step) + SouthEdge / Step;

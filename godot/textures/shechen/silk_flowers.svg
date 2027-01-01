@@ -1,0 +1,93 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1024" height="1024" viewBox="0 0 512 512">
+  <!-- Transparent ground lets the same figured silk be woven on several warps. -->
+  <defs>
+    <g id="leaf" stroke="#e5c775" stroke-linejoin="round">
+      <path fill="#25775a" stroke-width="2.8" d="M0 0Q-16-11-16-25L-11-22Q-21-41-12-43Q-11-55 9-71Q5-58 13-52L11-46Q24-39 16-28L23-32Q21-13 0 0Z"/>
+      <path fill="#91a44e" stroke-width="1.4" d="M0 0Q-3-32 8-63Q-3-49-7-34L-13-39L-6-22L-12-25Z"/>
+      <path fill="none" stroke-width="1.6" d="M1-12Q7-21 16-23M1-22L11-33M5-38Q11-43 10-49"/>
+    </g>
+    <g id="cane" fill="none" stroke-linecap="round">
+      <path stroke="#8c491e" stroke-width="5" d="M-76 0Q-56-49-12-32Q28-12 44-44Q58-65 34-72Q19-74 17-60Q18-49 27-54M-29-37Q-14-60-31-68M-2-28Q47-13 78 0"/>
+      <path stroke="#e3b45b" stroke-width="2.6" d="M-76-1Q-56-50-12-33Q28-13 44-45Q58-66 34-73Q19-75 17-61Q18-50 27-55M-29-38Q-14-61-31-69M-2-29Q47-14 78-1"/>
+      <circle cx="27" cy="-55" r="4" fill="#ffdb82"/>
+      <use xlink:href="#leaf" transform="translate(-31 -37) rotate(-55) scale(.67)"/>
+      <use xlink:href="#leaf" transform="translate(-28 -37) rotate(3) scale(.8)"/>
+      <use xlink:href="#leaf" transform="translate(-27 -37) rotate(147) scale(.54)"/>
+      <use xlink:href="#leaf" transform="translate(26 -20) rotate(113) scale(.66)"/>
+      <use xlink:href="#leaf" transform="translate(42 -41) rotate(60) scale(.51)"/>
+    </g>
+    <g id="petal" stroke-linecap="round">
+      <path stroke="#69252c" stroke-width="3.4" d="M-11-13Q-29-23-27-44Q-28-53-22-51Q-32-70-13-64Q-5-83 6-66Q25-74 20-56Q38-55 24-31Q21-17 9-13Z"/>
+      <path fill="none" stroke="#ffe3a4" stroke-width="3.5" d="M-13-20Q-29-37-20-53Q-26-65-11-60Q-4-76 5-62Q20-69 16-53Q33-53 20-33Q14-18 8-19"/>
+      <path fill="none" stroke="#fcc99a" stroke-width="1.8" d="M-4-21Q-16-42-11-57M1-22Q7-35 3-59M8-25L16-46"/>
+    </g>
+    <g id="petals">
+      <use xlink:href="#petal"/>
+      <use xlink:href="#petal" transform="rotate(44) scale(.96 1.07)"/>
+      <use xlink:href="#petal" transform="rotate(91)"/>
+      <use xlink:href="#petal" transform="rotate(138) scale(1 .91)"/>
+      <use xlink:href="#petal" transform="rotate(181)"/>
+      <use xlink:href="#petal" transform="rotate(226) scale(.97 1.03)"/>
+      <use xlink:href="#petal" transform="rotate(271)"/>
+      <use xlink:href="#petal" transform="rotate(317) scale(1 .92)"/>
+    </g>
+    <g id="seed">
+      <circle r="18" fill="#803229" stroke="#ffc559" stroke-width="3"/>
+      <circle r="13" fill="#d48235" stroke="#ffe7a8" stroke-width="4" stroke-dasharray="3 4"/>
+      <circle r="8" fill="#e7b53d" stroke="#842820" stroke-width="2"/>
+      <circle cy="-2" cx="-2" r="3" fill="#fff2ce"/>
+    </g>
+    <g id="rose">
+      <use xlink:href="#petals" fill="#b71d3b"/>
+      <use xlink:href="#petals" fill="#ef6173" transform="rotate(24) scale(.66)"/>
+      <use xlink:href="#petals" fill="#a92230" transform="scale(.41)"/>
+      <use xlink:href="#seed"/>
+    </g>
+    <g id="ice">
+      <use xlink:href="#petals" fill="#89cdc3"/>
+      <use xlink:href="#petals" fill="#f8ebcb" transform="rotate(22) scale(.68)"/>
+      <use xlink:href="#petals" fill="#1e8e95" transform="scale(.39)"/>
+      <use xlink:href="#seed"/>
+    </g>
+    <g id="bud">
+      <path stroke="#ffd777" stroke-width="2.6" fill="#b62c3f" d="M0 0Q-23-9-13-24Q-3-21-2-35Q4-23 14-25Q23-10 0 0Z"/>
+      <path fill="#fac663" d="M-7-20L0-13L8-20L2-4L-2-4Z"/>
+      <path stroke="#e5c775" stroke-width="2" fill="#50a692" d="M0 4Q-12-8-23-10L-5-9L1-2Q9-12 21-11Q11-7 0 4Z"/>
+    </g>
+    <g id="spray">
+      <path fill="none" stroke="#e0ab50" stroke-width="3.3" d="M-27-20Q-13-9 0 8Q8-11 25-20M0-26L0 20"/>
+      <use xlink:href="#bud" transform="translate(0 -21) scale(.85)"/>
+      <use xlink:href="#bud" transform="translate(-25 -19) rotate(-53) scale(.67)"/>
+      <use xlink:href="#bud" transform="translate(23 -17) rotate(51) scale(.57)"/>
+      <use xlink:href="#seed" transform="scale(.51)"/>
+    </g>
+    <g id="pair">
+      <use xlink:href="#cane" transform="translate(230 150) rotate(19)"/>
+      <use xlink:href="#cane" transform="translate(378 260) rotate(118) scale(.97)"/>
+      <use xlink:href="#cane" transform="translate(261 383) rotate(192)"/>
+      <use xlink:href="#cane" transform="translate(137 264) rotate(273) scale(.96)"/>
+      <use xlink:href="#leaf" transform="translate(131 120) rotate(-34) scale(.98)"/>
+      <use xlink:href="#leaf" transform="translate(114 141) rotate(-103) scale(1.16)"/>
+      <use xlink:href="#leaf" transform="translate(380 385) rotate(133) scale(1.21)"/>
+      <use xlink:href="#leaf" transform="translate(389 377) rotate(63) scale(.95)"/>
+      <use xlink:href="#rose" transform="translate(127 145) rotate(17) scale(1.06 .93)"/>
+      <use xlink:href="#rose" transform="translate(367 358) rotate(-22) scale(1 .9)"/>
+      <use xlink:href="#ice" transform="translate(364 165) rotate(-16) scale(.82 .71)"/>
+      <use xlink:href="#ice" transform="translate(163 339) rotate(38) scale(.9 .81)"/>
+      <use xlink:href="#spray" transform="translate(201 219) rotate(156) scale(.63)"/>
+      <use xlink:href="#spray" transform="translate(322 286) rotate(-23) scale(.63)"/>
+      <use xlink:href="#spray" transform="translate(444 102) rotate(45) scale(.91)"/>
+      <use xlink:href="#spray" transform="translate(74 391) rotate(-133) scale(.88)"/>
+    </g>
+    <g id="knot">
+      <use xlink:href="#petals" fill="#d17720" transform="rotate(26) scale(.56)"/>
+      <use xlink:href="#seed" transform="scale(.73)"/>
+    </g>
+  </defs>
+  <use xlink:href="#pair"/>
+  <use xlink:href="#knot" transform="translate(256 256) scale(.86)"/>
+  <use xlink:href="#knot"/>
+  <use xlink:href="#knot" x="512"/>
+  <use xlink:href="#knot" y="512"/>
+  <use xlink:href="#knot" x="512" y="512"/>
+</svg>

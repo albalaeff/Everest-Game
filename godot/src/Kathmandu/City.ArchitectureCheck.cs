@@ -107,7 +107,12 @@ public partial class City
         {
             day.SkipHours(4);
             await CheckOldTown(recordCourt: true);
-            GetTree().Quit();
+            // Movie Writer mixes once per draw. Let the last playing streams
+            // drain after the scene releases them, before closing the recording.
+            var tree = GetTree();
+            QueueFree();
+            for (int i = 0; i < 12; ++i) await tree.ToSignal(tree, SceneTree.SignalName.ProcessFrame);
+            tree.Quit();
             return;
         }
         _hud.Visible = false;

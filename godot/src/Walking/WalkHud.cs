@@ -182,6 +182,7 @@ public sealed partial class WalkHud : CanvasLayer
     /// each opens its sheet, or closes it when it's the one open.</summary>
     public override void _Input(InputEvent input)
     {
+        if (HudVisibility.Handle(this, input)) return;
         if (input is not InputEventKey { Pressed: true, Echo: false, AltPressed: false, CtrlPressed: false } key)
         {
             return;

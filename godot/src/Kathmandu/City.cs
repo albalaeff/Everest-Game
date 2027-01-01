@@ -92,12 +92,14 @@ public partial class City : Node3D
         ReadNotes();
         if (Trip.Cleared) _valley.GateDoor.QueueFree();
         AddChild(_feet);
+        // The capsule follows the ramp while vertical support rays see each stone.
+        _feet.AddCollisionExceptionWith(_valley.ShechenSteps);
         var capsule = new CapsuleShape3D { Radius = StandingRadius, Height = StandingHeight };
         _feet.AddChild(new CollisionShape3D { Position = Vector3.Up * (CentreHeight + .005f), Shape = capsule });
         _feet.AddCollisionExceptionWith(_valley.Boudhanath.Treads);
         _passage = new(_feet, capsule)
         {
-            Height = p => Shrine.Precinct.InHouse(_valley.Boudhanath.InGuru(p)) ? p.Y : _valley.Grade.Height(p)
+            Height = p => Shrine.Precinct.InHouse(_valley.Boudhanath.InGuru(p)) ? p.Y : _valley.Grade.WalkHeight(p)
         };
         ReturnToArrivals();
         if (AtTemple) FromTemple();

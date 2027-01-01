@@ -27,7 +27,8 @@ public sealed partial class PauseScreen : Screen
         Item(lines, "main-menu", Words.Screens.Say("main-menu"), null, Host.ToMainMenu);
         Item(lines, "quit", Words.Screens.Say("quit"), null, Host.Quit);
         Gap(GameTheme.GapSmall);
-        var note = Text(Group(GameTheme.Heading), GameTheme.LineNote, Words.Screens.Say("pause.controls"));
-        note.AutowrapMode = Godot.TextServer.AutowrapMode.WordSmart;
+        var notes = Group(GameTheme.Heading);
+        Text(notes, GameTheme.LineNote, Words.Screens.Say("pause.controls")).AutowrapMode = Godot.TextServer.AutowrapMode.WordSmart;
+        Text(notes, GameTheme.LineNote, Words.Screens.Say("pause.hud")).AutowrapMode = Godot.TextServer.AutowrapMode.WordSmart;
     }
 }

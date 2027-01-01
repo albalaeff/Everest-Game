@@ -24,7 +24,12 @@ internal sealed partial class StreetLife
         if (along.Dot(delta) < 0) along = -along;
         var left = LeftOf(along);
         // Posts and trees stand at the kerb, steps and goods before the houses.
-        float want = p.Held > 0 ? p.Line * Sign(left.Dot(p.Wall)) : left.Dot(p.Wall) > 0 ? .28f : .17f, off = (p.Body.Position - p.A).Dot(left);
+        float side = left.Dot(p.Wall), off = (p.Body.Position - p.A).Dot(left);
+        float want = p.Held > 0 ? p.Line * Sign(side) : side > 0 ? .28f : .17f;
+        // A parked bike can leave just .33 m from the pavement centre to
+        // its edge. Distant walkers have a .24 m radius but skip Round and
+        // MoveAndSlide. Steer back to centre before they enter the near set.
+        if (!p.Body.Visible && side * want > 0) want = 0;
         return (along * ahead + left * (want - off)).Normalized();
     }
 
@@ -160,7 +165,9 @@ internal sealed partial class StreetLife
         float now = (p.Body.Position - p.A).Dot(p.Wall), want = far - now;
         if (Abs(want) < .05f) return;
         var way = p.Wall * Sign(want);
-        float room = p.Body.Visible ? Space(p, way, Abs(want), Vector3.Zero) : Abs(want);
+        // Check the whole sidestep once, including for distant figures
+        // whose individual steps omit collision queries.
+        float room = Space(p, way, Abs(want), Vector3.Zero);
         p.Nook = p.Body.Position + way * Max(0, room - (room < Abs(want) ? .07f : 0));
     }
 
