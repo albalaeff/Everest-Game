@@ -65,6 +65,32 @@ public class KiteTests(ITestOutputHelper output)
     }
 
     [Fact]
+    public void Patrols_clear_roofs_at_the_edge_of_the_river()
+    {
+        // Twelve-metre houses on both banks, with gaps between them. A kite
+        // following the open channel can turn across a roof at short notice.
+        static float Riverfront(Vector3 at)
+        {
+            float across = MathF.Abs(at.X - Bagmati.X);
+            return Bagmati.Water + (across is >= 15 and <= 27 && MathF.Abs(at.Z % 40) < 8 ? 12 : 0);
+        }
+        var sky = new Airspace([new(505, 25, 87), new(420, 25, -43), new(455, 25, 106)], [], Bagmati, Riverfront, 11);
+        int crossings = 0;
+        for (int i = 0; i < 900 * 60; i++)
+        {
+            sky.Step(Dt);
+            foreach (var k in sky.Kites)
+            {
+                if (k.Doing != Soaring.Patrol || Riverfront(k.At) == Bagmati.Water) continue;
+                float over = k.At.Y - Riverfront(k.At);
+                Assert.True(over >= 2, $"Patrol {over:F2} m above roof at {k.At} on tick {i}");
+                crossings++;
+            }
+        }
+        Assert.True(crossings > 0);
+    }
+
+    [Fact]
     public void They_live_a_day_over_the_city()
     {
         var sky = Over(4);
