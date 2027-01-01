@@ -26,8 +26,8 @@ internal static class ShechenPlots
         return [
             Facing(Neighbour.Annex, garden + east * 16.4f - south * 6.3f, south, 14.8f, 7.6f),
             Facing(Neighbour.GuestHouse, garden + east * 13.8f + south * 6.4f, -south, 9.6f, 7.8f),
-            Facing(Neighbour.Balcony, corner + east * 3.9f - south * 3.35f, -east, 9, 7.7f),
-            Facing(Neighbour.Loggia, corner + east * 4.5f - south * 16, -east, 11.6f, 8.8f)
+            Facing(Neighbour.Balcony, corner + east * 5.45f - south * 5.25f, -east, 9, 7.7f),
+            Facing(Neighbour.Loggia, corner + east * 4.5f - south * 17.7f, -east, 11.6f, 8.8f)
         ];
     }
 
