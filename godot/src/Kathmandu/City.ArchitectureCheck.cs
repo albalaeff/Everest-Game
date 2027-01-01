@@ -71,6 +71,15 @@ public partial class City
         Path("east stair", 104, i => summit + P(36-i*.25f,0), true);
         Path("hill gallery", 144, i => summit + Vector3.Right.Rotated(Vector3.Up,-i*Mathf.Tau/144)*9.15f,true);
         Path("Boudha ring", 240, i => Stupa + Vector3.Right.Rotated(Vector3.Up,-i*Mathf.Tau/240)*BoudhaPlan.Kora,false);
+        // Annapurna faces north. Its lamp table is 4.2 metres out from the
+        // sanctuary. Check the actual emission site, including the ground pad.
+        var temple = Ason + Asan.Plan.Annapurna;
+        var lamps = temple + P(0,-4.2f) + Vector3.Up * (_valley.Grade.Height(temple) + 1);
+        float error = _valley.Asan.Smoke.Min(at => at.DistanceTo(lamps));
+        var votive = GetNodeOrNull<OmniLight3D>("CourtVotive");
+        GD.Print($"KTM ARCH lamp smoke error={error:F3} m courtyard light={votive?.Position}");
+        if (error > .1f || votive is null || votive.LightEnergy <= 0 || !votive.Visible)
+            throw new InvalidOperationException("Missing court light or misplaced Annapurna smoke");
         GD.Print($"KTM ARCH routes={Places.Length} east_stair=clear hill_gallery=clear boudha_ring=clear");
     }
 
