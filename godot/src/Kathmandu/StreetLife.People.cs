@@ -481,6 +481,12 @@ internal sealed partial class StreetLife : IThrong, IHosts
             return;
         }
         if (p.Heeds && p.Chat <= 0) { (s.Minds, p.Glance) = (_seen + Vector3.Up * 1.6f, 1); return; }
+        if (p == _curbWalker && _taxiWindow is { } window && p.Chat <= 0)
+        {
+            // Keep the eyes on the driver as the planted turn catches up. Release on departure.
+            (s.Minds, p.Glance) = (window, 0);
+            return;
+        }
         if (s.Live is null && p.Chat <= 0) { s.Minds = null; return; }
         if (p.Chat > 0)
         {

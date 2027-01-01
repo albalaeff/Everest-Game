@@ -133,6 +133,9 @@ internal sealed partial class StreetLife
         }
     }
 
+    // The forecourt has one watcher. Crossing priority is independent of the glance.
+    private Vector3? _taxiWindow;
+
     private void Pedestrians(float dt, Vector3 viewer, Vector3 car)
     {
         _near.Clear();
@@ -179,6 +182,9 @@ internal sealed partial class StreetLife
         // The taxi follows its own clearance envelope, including when off camera.
         bool watch = _curbWalker != null && _rankTaxi != null &&
             _rankTaxi.Call("advance", dt, viewer, viewer == car, _curbWalker.Body, _curbWalker.Back).AsBool();
+        // Eye height over the Rank's front right seat (tools/fleet/taxi.py).
+        _taxiWindow = watch && _rankTaxi is { } cab && cab.Get("watching").AsBool()
+            ? cab.ToGlobal(new Vector3(.335f, 1.15f, .02f)) : null;
         bool headOnHold = watch && _rankTaxi!.Call("is_head_on_holding").AsBool();
         foreach (var p in _near)
         {
@@ -314,7 +320,8 @@ internal sealed partial class StreetLife
         }
         if (watch || p.Chat > 0)
         {
-            Stand(p, dt, watch ? Vector3.Zero : (p.With?.Here ?? p.Look) - p.Here, coast: !headOnHold);
+            var look = watch ? (_taxiWindow ?? p.Here) - p.Here : (p.With?.Here ?? p.Look) - p.Here;
+            Stand(p, dt, look, coast: !headOnHold);
             return;
         }
         if (p.Depart > 0 && !p.Sheltering)
