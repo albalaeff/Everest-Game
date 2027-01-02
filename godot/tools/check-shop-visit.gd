@@ -38,7 +38,14 @@ func tour():
     detail.near = .025
     detail.cull_mask = camera.cull_mask
     current_scene.add_child(detail)
-    for i in [42,43,44,45,46,47,48,49,50,51,52,53,54,55,56,11,12,13,24,25,26,37,38,39,14,9,15,59,62]:
+    # For the gallery hide only the CityHud overlay. Keep all 3D labels, people and props.
+    for layer in current_scene.get_children():
+        if layer is CanvasLayer:
+            for node in layer.get_children():
+                if node is Node2D and node.get_script() and node.get_script().resource_path.ends_with("CityHud.cs"):
+                    node.visible = false
+                    print("SHOP GALLERY HUD hidden")
+    for i in [42,43,44,45,46,47,48,49,50,51,52,53,54,55,56,11,12,13,24,25,26,37,38,39,14,9,15,59,62,0,1,2,57,58,60,61]:
         var room = current_scene.get_node("ShopRoom%d"%i)
         var label := "%02d-%s-%d" % [i,room._trade,room._layout]
         var start: Vector3 = room.to_global(Vector3(.11,0,-4.58))
@@ -50,6 +57,8 @@ func tour():
             await physics_frame
         var s := -1. if room._layout == 1 else 1.
         var bay: float = s * (room.half_width()-.52)
+        if i in [0,1,2,57,58,59,60,61,62]:
+            await close_look(detail,room,Vector3(.23,1.59,-3.69),Vector3(1.16,1.43,-7.16),48.,label+"-reserve")
         if i in [42,43,44,45,46,13,14,59]:
             await close_look(detail,room,Vector3(0,1.61,.73),Vector3(0,1.1,-4.35),68.,label+"-entrance")
         if i >= 42 and i <= 56:
@@ -59,23 +68,35 @@ func tour():
             await look(room,0.,-.72)
             key(KEY_E,true)
             key(KEY_E,false)
-            for tick in 33:
+            for tick in 90:
                 await physics_frame
+                if room._offered and room._slide == 1.:
+                    break
             if not room._offered or room._slide < .99:
                 fail("Tray failed "+label,feet.position)
-            await close_look(detail,room,Vector3(.25,1.321,-5.072),Vector3(.126,1.137,-5.466),38.,label+"-item")
+            var tall: bool = i in [42,43,46]
+            var eye := Vector3(.27,1.46,-4.93) if tall else Vector3(.25,1.365,-5.044)
+            var target := Vector3(.126,1.205 if tall else (1.147 if i in [45,50,51,48] else 1.108),-5.466)
+            if i in [47,49,52,53,54,55,56]:
+                eye.y += .125
+            await close_look(detail,room,eye,target,44. if tall else 41.,label+"-item")
             camera.make_current()
             key(KEY_E,true)
             key(KEY_E,false)
-            for tick in 30:
+            for tick in 90:
                 await physics_frame
+                if not room._offered and room._slide == 0.:
+                    break
+            print("SHOP RETURN ",label," slide=",room._slide," out=",room._offered)
             if room._offered or room._slide > .01:
                 fail("Tray return "+label,feet.position)
-        else:
+        elif i not in [0,1,2,57,58,60,61]:
             await close_look(detail,room,Vector3(-s*.33,1.61,-3.34),Vector3(bay,1.13,-3.37),45.,label+"-bench")
         if i in [43,45,11,12,13,59,62,14,15]:
-            var x: float = 1.60-room.half_width()+.19
-            await close_look(detail,room,Vector3(x+.22,1.37,-4.96),Vector3(x,1.162,-5.51),46.,label+"-pack")
+            var half: float = room.half_width()-1.60
+            var amount := clampi(floori((half-.765)/.181),1,6)
+            var x: float = -half+.045+amount*.0905
+            await close_look(detail,room,Vector3(x+.21,1.41,-4.74),Vector3(x,1.162,-5.51),48.,label+"-pack")
         camera.make_current()
         await physics_frame
     detail.queue_free()
