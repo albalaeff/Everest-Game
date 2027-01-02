@@ -44,27 +44,27 @@ public partial class City
             Toast = 0;
             var view = new Camera3D { Far = _camera.Far, Near = .04f };
             AddChild(view);
-            async Task Photo(string name, Vector3 from, Vector3 target, float lens)
+            async Task Photo(string name, Vector3 eyePoint, Vector3 target, float lens)
             {
                 view.Fov = lens;
-                view.LookAtFromPosition(from, target, Vector3.Up);
+                view.LookAtFromPosition(eyePoint, target, Vector3.Up);
                 view.MakeCurrent();
                 await Wait(7);
                 await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
                 using var frame = GetViewport().GetTexture().GetImage();
                 if (frame.SavePng(Path.Combine(_probe, name + ".png")) != Error.Ok) throw new IOException(name);
-                GD.Print($"SIGN VIEW {name} eye={from} fov={lens} target={target} camera={view.Current}");
+                GD.Print($"SIGN VIEW {name} eye={eyePoint} fov={lens} target={target} camera={view.Current}");
             }
             async Task Inspect(MeshInstance3D face, string name, float distance, float lens, float h = 1.62f)
             {
                 var basis = face.GlobalBasis.Orthonormalized();
                 var at = face.GlobalPosition;
-                var from = at + basis.Z * distance;
-                if (h > 0) from.Y = _valley.Grade.Height(from) + h;
-                Stand(from with { Y = _valley.Grade.Height(from) + .08f }, basis.GetEuler().Y, 0);
+                var eyePoint = at + basis.Z * distance;
+                if (h > 0) eyePoint.Y = _valley.Grade.Height(eyePoint) + h;
+                Stand(eyePoint with { Y = _valley.Grade.Height(eyePoint) + .08f }, basis.GetEuler().Y, 0);
                 await Wait(10);
                 if (!face.IsVisibleInTree()) throw new InvalidOperationException("Invisible "+name);
-                await Photo(name,from,at,lens);
+                await Photo(name,eyePoint,at,lens);
             }
             await Inspect(GetNode<MeshInstance3D>("Terminal_en"),"terminal",22,41);
             await Inspect(GetNode<MeshInstance3D>("ToCity"),"to-city",14,49);
@@ -96,8 +96,8 @@ public partial class City
                     var z = face.GlobalBasis.Z.Normalized();
                     var x = face.GlobalBasis.X.Normalized();
                     if (!face.IsVisibleInTree()) throw new InvalidOperationException("Invisible "+visit);
-                    var from = (at+2.1f*z+.18f*x) with {Y=room.GlobalPosition.Y+1.62f};
-                    await Photo(visit,from,at,53);
+                    var eyePoint = (at+2.1f*z+.18f*x) with {Y=room.GlobalPosition.Y+1.62f};
+                    await Photo(visit,eyePoint,at,53);
                     if (trade is "pharmacy" or "textile" || visit == "butcher1" || visit == "produce0")
                     {
                         view.Fov = 48;
