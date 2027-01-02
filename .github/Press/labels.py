@@ -106,12 +106,12 @@ def medallion(d, kind, ink):
             p.append((cx + x * cs - y * sn, cy + x * sn + y * cs))
         d.polygon(p, c)
 
-    disc(256, 284, 116, GILT)
-    disc(256, 284, 111, ink)
-    disc(256, 284, 102, PAPER)
+    disc(256, 284, 104, GILT)
+    disc(256, 284, 100, ink)
+    disc(256, 284, 95, PAPER)
     for i in range(48):
         a = i * math.pi / 24
-        disc(256 + 106 * math.cos(a), 284 + 106 * math.sin(a), 2, GILT)
+        disc(256 + 98 * math.cos(a), 284 + 98 * math.sin(a), 2, GILT)
     for i in range(11):
         y = 330 + 4 * i
         dx = math.sqrt(95**2 - (y - 284) ** 2)
@@ -215,36 +215,93 @@ def panel(index, reverse):
     rng = random.Random(655 + index)
     base = Image.new("RGB", (512, 640), ink)
     d = ImageDraw.Draw(base)
+    tea = maker in ("ILAM", "CHIYA", "HILL")
+    paper = maker in ("LOKTA", "SIYO", "ASAN", "THIMI")
+    provisions = maker in ("KHAJA", "BAZAR", "MARPHA", "ASON")
     if technical:
-        for x in (9, 497):
-            for y in range(15, 630, 23):
-                d.line((x, y, x + 6, y + 7), GILT, 3)
-    for y in range(14, 640, 30) if not technical else ():
-        for x in range(0, 520, 32):
-            if (y // 30) % 2:
-                x += 16
-            d.polygon([(x, y - 8), (x + 7, y), (x, y + 8), (x - 7, y)], outline=GILT, width=2)
-    d.rounded_rectangle((23, 36, 489, 604), radius=5 if technical else 33, fill=ink, outline=PAPER, width=4)
-    d.rounded_rectangle((31, 44, 481, 596), radius=2 if technical else 26, outline=GILT, width=2)
-    for y in (111, 542):
-        d.line((56, y, 456, y), GILT, 3)
-        d.polygon([(235, y), (256, y - 8), (277, y), (256, y + 8)], GILT)
-    type_line(d, 81, brand, 36, GILT, 750, logo)
+        # Folded retail carton. Keep the model spec larger than the brand.
+        d.rectangle((0, 0, 511, 114), fill="#f6f7ef")
+        d.rectangle((0, 114, 511, 122), fill="#80dacc")
+        type_line(d, 65, maker, 56, ink, 820, logo)
+        for x in range(-24, 540, 32):
+            d.polygon([(x, 579), (x+13, 579), (x+42, 616), (x+29, 616)], "#80dacc")
+        if not reverse:
+            d.rectangle((0, 251, 511, 314), fill="#d1e1e1")
+            type_line(d, 173, title, 42, PAPER, 700, nepali)
+            type_line(d, 427, name, 66, "#ffffff", 850, latin)
+            type_line(d, 514, amount, 37, "#80dacc", 700, "RobotoMono")
+    elif paper:
+        # A two-ink wrap printed on uneven buff stock.
+        d.rectangle((0, 0, 511, 639), fill="#f4d7aa")
+        for _ in range(2100):
+            x, y = rng.randrange(512), rng.randrange(640)
+            d.line((x, y, x+2, y+1), "#e8c697")
+        for x in (36, 476):
+            d.line((x, 16, x, 625), ink, 3)
+            for y in range(13, 640, 23):
+                d.ellipse((x-5, y, x+5, y+10), fill=ink)
+        type_line(d, 81, maker.title(), 70, ink, 700, logo)
+        if not reverse:
+            type_line(d, 154, title, 38, ink, 710, nepali)
+            type_line(d, 414, name, 56, ink, 760, latin)
+            d.rectangle((120, 455, 392, 512), fill=ink)
+            type_line(d, 482, amount, 31, PAPER, 680)
+        type_line(d, 566, "Kathmandu, Nepal", 32, ink, 680, "Kalam")
+    elif tea:
+        # A foil-stamped landscape spanning the tin, with the blend above it.
+        for y in (23, 581, 591):
+            d.line((0, y, 511, y), GILT, 4)
+        type_line(d, 71, brand, 46, GILT, 750, logo)
+        if not reverse:
+            type_line(d, 149, name, 58, PAPER, 720, latin)
+            d.polygon([(0, 309),(75, 242),(103, 255),(150, 205),(300, 331),
+                (411, 219),(511, 309),(511, 464),(0, 464)], GILT)
+            d.polygon([(0, 370),(110, 280),(224, 346),(388, 279),(511, 354),
+                (511, 483),(0, 483)], PAPER)
+            type_line(d, 438, title, 44, ink, 750, nepali)
+            type_line(d, 535, amount, 30, PAPER, 630)
+    elif provisions:
+        # Bright heat-sealed packet with a curved contrast band.
+        for y in range(10, 42, 8):
+            for r in (y, 639-y):
+                d.line((0, r, 511, r), GILT, 2)
+        type_line(d, 86, maker, 51, PAPER, 770, logo)
+        if not reverse:
+            d.ellipse((-187, 275, 699, 753), fill=PAPER)
+            d.arc((-194, 265, 706, 744), 180, 359, fill=GILT, width=4)
+            type_line(d, 144, title, 38, PAPER, 700, nepali)
+            type_line(d, 445, name, 65, ink, 845, latin)
+            type_line(d, 511, amount, 31, ink, 680)
+            type_line(d, 565, "KATHMANDU    •    NEPAL", 22, ink)
+    else:
+        for y in range(14, 640, 30):
+            for x in range(0, 520, 32):
+                if (y // 30) % 2:
+                    x += 16
+                d.polygon([(x, y - 8), (x + 7, y), (x, y + 8), (x - 7, y)], outline=GILT, width=2)
+        d.rounded_rectangle((23, 36, 489, 604), radius=33, fill=ink, outline=PAPER, width=4)
+        d.rounded_rectangle((31, 44, 481, 596), radius=26, outline=GILT, width=2)
+        for y in (111, 542):
+            d.line((56, y, 456, y), GILT, 3)
+            d.polygon([(235, y), (256, y - 8), (277, y), (256, y + 8)], GILT)
+        type_line(d, 81, brand, 36, GILT, 750, logo)
+        if not reverse:
+            # Three different fronts: full ink, an ivory ticket, or a split belt.
+            if index % 3 == 1:
+                d.rounded_rectangle((43, 122, 469, 531), radius=22, fill=PAPER)
+            if index % 3 == 2:
+                d.rectangle((33, 409, 479, 475), fill=PAPER)
+            type_line(d, 147, title, 33, ink if index % 3 == 1 else PAPER, 740, nepali)
+            type_line(d, 439, name, 51, ink if index % 3 else PAPER, 820, latin)
+            type_line(d, 502, amount, 32, ink if index % 3 == 1 else GILT, 650)
+            for x in range(70, 451, 30):
+                for side in (-1, 1):
+                    y = 281 + side * 26 * math.sin(math.pi * x / 60)
+                    if abs(x - 256) > 135:
+                        d.polygon([(x, y - 10), (x + 7, y), (x, y + 10), (x - 7, y)], GILT)
+        type_line(d, 566, "K A T H M A N D U    •    N E P A L", 21, PAPER)
     if not reverse:
-        # Three different fronts: full ink, an ivory ticket, or a split belt.
-        if index % 3 == 1:
-            d.rounded_rectangle((43, 122, 469, 531), radius=22, fill=PAPER)
-        if index % 3 == 2:
-            d.rectangle((33, 409, 479, 475), fill=PAPER)
-        type_line(d, 147, title, 33, ink if index % 3 == 1 else PAPER, 740, nepali)
         medallion(d, kind, ink)
-        type_line(d, 439, name, 51, ink if index % 3 else PAPER, 820, latin)
-        type_line(d, 502, amount, 32, ink if index % 3 == 1 else GILT, 650)
-        for x in range(70, 451, 30):
-            for side in (-1, 1):
-                y = 281 + side * 26 * math.sin(math.pi * x / 60)
-                if abs(x - 256) > 135:
-                    d.polygon([(x, y - 10), (x + 7, y), (x, y + 10), (x - 7, y)], GILT)
     else:
         d.rounded_rectangle((48, 125, 464, 520), radius=12, fill=PAPER)
         type_line(d, 174, title, 41, ink, 780, nepali)
@@ -260,7 +317,6 @@ def panel(index, reverse):
             d.rectangle((x, 414, x + w, 465), BLACK)
             x += w + rng.randint(2, 6)
         type_line(d, 488, f"0 1 4    {15743 + index * 148}    {index + 14} 6", 20, BLACK, face="RobotoMono")
-    type_line(d, 566, "K A T H M A N D U    •    N E P A L", 21, PAPER)
     return base
 
 
