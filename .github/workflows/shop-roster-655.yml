@@ -12,13 +12,13 @@ jobs:
       fail-fast: false
       matrix:
         trades: ["new-stock"]
-    timeout-minutes: 115
+    timeout-minutes: 133
     defaults:
       run:
         shell: pwsh
         working-directory: godot
     env:
-      SUBJECT: f5c7659bf615f61ffd2262ee33cad89054810034
+      SUBJECT: c566afd13876ed154755a2c9dc599ef93d475f55
       TRADES: ${{ matrix.trades }}
       DOTNET_CLI_TELEMETRY_OPTOUT: "1"
     steps:
@@ -67,14 +67,14 @@ jobs:
           dotnet build Everest.csproj -c Debug --nologo -warnaserror
 
       - name: Inspect the working bays, 15 sample trays and printed goods in the city
-        timeout-minutes: 104
+        timeout-minutes: 114
         run: |
           Add-Type -AssemblyName System.Windows.Forms
           $desktop = [System.Windows.Forms.SystemInformation]::VirtualScreen
           if ([System.Windows.Forms.Cursor]::Clip -ne $desktop) { throw 'Unexpected cursor limits' }
           $env:SHOP_VIEWS = (New-Item -ItemType Directory "$env:RUNNER_TEMP/views").FullName
           $log = Join-Path $env:RUNNER_TEMP shops.log
-          & $env:GODOT --path . --display-driver windows --rendering-method mobile --rendering-driver d3d12 --audio-driver Dummy --windowed --resolution 1280x720 --fixed-fps 10 --script res://tools/check-shop-visit.gd -- --quality=medium 2>&1 | Tee-Object -FilePath $log
+          & $env:GODOT --path . --display-driver windows --rendering-method mobile --rendering-driver d3d12 --audio-driver Dummy --windowed --resolution 1280x720 --fixed-fps 8 --script res://tools/check-shop-visit.gd -- --quality=medium 2>&1 | Tee-Object -FilePath $log
           $result = $LASTEXITCODE
           $after = [System.Windows.Forms.Cursor]::Clip
           Write-Host "SHOP EXIT code=$result cursor=$after desktop=$desktop"

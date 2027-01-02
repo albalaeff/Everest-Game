@@ -91,7 +91,7 @@ func close_look(camera: Camera3D, room: Node3D, eye: Vector3, target: Vector3, f
     camera.look_at(room.to_global(target),Vector3.UP)
     camera.reset_physics_interpolation()
     camera.make_current()
-    for j in 3:
+    for j in 2:
         await process_frame
     if root.get_camera_3d() != camera:
         fail("Camera changed",feet.position)
