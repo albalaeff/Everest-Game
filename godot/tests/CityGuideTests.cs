@@ -12,6 +12,25 @@ public class CityGuideTests
     private static readonly CityGuide.Sites Sites = new(P(-370,130),P(-45,112),P(-265,-315),
         P(-49,-318),P(-703,-154),P(453,-113),P(-55,412));
 
+    [Fact]
+    public void Each_landmark_has_a_distinct_small_symbol_and_a_detailed_print()
+    {
+        var symbols = new HashSet<string>();
+        var prints = new HashSet<string>();
+        // Include the Shechen hall even on the guide branch before the gate route lands.
+        for (int i = 0; i < Math.Max(19, Places.Length); ++i)
+        {
+            var symbol = System.Xml.Linq.XElement.Parse(GuideArt.Svg(i, compact: true));
+            var print = System.Xml.Linq.XElement.Parse(GuideArt.Svg(i, compact: false));
+            Assert.Equal("0 0 120 100", (string?)symbol.Attribute("viewBox"));
+            Assert.Equal("0 0 120 100", (string?)print.Attribute("viewBox"));
+            Assert.True(symbols.Add(symbol.ToString()), CityGuide.Entry(i).Title);
+            Assert.True(prints.Add(print.ToString()), CityGuide.Entry(i).Title);
+            Assert.True(symbol.Descendants().Count() < print.Descendants().Count(),
+                $"{CityGuide.Entry(i).Title} needs a simpler silhouette at street scale");
+        }
+    }
+
     [Theory]
     [InlineData(1100)]
     [InlineData(1140)]

@@ -55,37 +55,20 @@ public partial class CityHud
         DrawString(_font, at, s, HorizontalAlignment.Left, -1, size, color);
     }
 
-    private void Illustration(int i, Vector2 center, float width)
+    private void Illustration(Texture2D texture, Vector2 center, float width)
     {
         Vector2 size = new(width, width * 5/6);
-        DrawTextureRect(_woodcuts[i], new Rect2(center - size/2, size), false);
+        DrawTextureRect(texture, new Rect2(center - size/2, size), false);
     }
 
     private void Locator(Vector2 at, float heading, float r)
     {
-        DrawCircle(at, r + 4, new("13495560"), true, -1, true);
+        DrawCircle(at, r + 3, new("13495560"), true, -1, true);
         DrawCircle(at, r + 2, Cream, true, -1, true);
         DrawCircle(at, r, Lake, true, -1, true);
         var f = Vector2.Up.Rotated(-heading) * r;
         var s = f.Orthogonal();
-        DrawColoredPolygon([at+f*.85f, at-f*.52f+s*.57f, at-f*.25f, at-f*.52f-s*.57f], Cream);
-    }
-
-    private void VehicleMark(Vector2 p)
-    {
-        DrawRect(new Rect2(p.X-10,p.Y-10,20,20), Cream);
-        DrawRect(new Rect2(p.X-8,p.Y-8,16,16), Ink);
-        GuideText("P", p+new Vector2(0,5), 13, Saffron, true);
-    }
-
-    private void Parked(Vector2 park, Vector2 player)
-    {
-        if (park.DistanceSquaredTo(player) < 28*28)
-        {
-            var badge = player + new Vector2(park.X < player.X ? -31 : 31, 0);
-            park = badge;
-        }
-        VehicleMark(park);
+        DrawColoredPolygon([at+f*.9f, at-f*.59f+s*.66f, at-f*.31f, at-f*.59f-s*.66f], Cream);
     }
 
     private void Margin(Vector3[] path, bool arrived)
@@ -101,8 +84,8 @@ public partial class CityHud
         DrawColoredPolygon([new(253,32),new(277,48),new(253,48)],Saffron);
         DrawColoredPolygon([new(253,45),new(281,65),new(253,65)],Saffron);
         Rect(22,102,256,141,new("f6e5bc"));
-        DrawTextureRect(_woodcuts[-1],new Rect2(23,116,254,68),false);
-        Illustration(n,new(150,168),148);
+        DrawTextureRect(_woodcuts.Skyline,new Rect2(23,116,254,68),false,new Color(1,1,1,.52f));
+        Illustration(_woodcuts.Portrait(n),new(150,168),148);
         DrawRect(new(26,106,248,133),new("ad784d"),false,1);
         Text($"DESTINATION   {n+1:00} / {Places.Length}",24,271,13,Saffron,true);
         string length = arrived ? "Arrived" : (n == 18 ? "Gate  " : "") + Metres(CityGuide.Length(path));
@@ -120,7 +103,7 @@ public partial class CityHud
         {
             float y = 429 + 54*k++;
             if (i == n) Rect(21,y,257,52,new("2b5350"));
-            Illustration(i,new(48,y+25),47);
+            Illustration(_woodcuts.Symbol(i),new(48,y+25),47);
             Text(i == 18 ? "Shechen hall" : CityGuide.Entry(i).Title,80,y+32,17,Cream,true);
             string distance = Metres(Flat(Game.Player).DistanceTo(Flat(Valley.GuideSites.Centre(i))));
             Text(distance,270-_font.GetStringSize(distance,fontSize:14).X,y+32,14,new("d4e7db"));
@@ -163,8 +146,6 @@ public partial class CityHud
         GuideText("Route",new(x+284,y+5),15,Ink);
         for (int j = 0; j < 5; ++j) DrawCircle(new(x+356+j*7,y),2,new("966a45"));
         GuideText("On foot",new(x+393,y+5),15,Ink);
-        VehicleMark(new(x+493,y));
-        GuideText("Parked 4×4",new(x+510,y+5),15,Ink);
         float w = map.Scale * 200;
         float end = _width-40;
         Rect(end-w,686,w,4,Ink);
@@ -183,7 +164,7 @@ public partial class CityHud
         _pageOffset = new(0,(viewport.Y/_scale-720)/2);
         DrawSetTransform(_pageOffset*_scale,0,Vector2.One*_scale);
         Rect(300,0,_width-300,720,Paper);
-        DrawTextureRect(_woodcuts[-1],new Rect2(322,23,Math.Min(488,(_width-300)*.49f),87),false);
+        DrawTextureRect(_woodcuts.Skyline,new Rect2(322,23,Math.Min(488,(_width-300)*.49f),87),false);
         var plate = _ground!.Plate;
         DrawTextureRect(plate,new Rect2(map.At(Vector3.Zero) - GuideGround.Origin*map.Scale, plate.GetSize()*map.Scale),false);
         DrawRect(new(312,11,_width-324,697),new("b58d5b"),false,1);
@@ -192,7 +173,7 @@ public partial class CityHud
         // Ason to Indra Chowk can fit entirely under the two drawings.
         // Keep the route above the roofs and the names above the route.
         for (int i=0; i<Places.Length; ++i)
-            DrawTextureRect(_woodcuts[i],map.Picture(i),false);
+            DrawTextureRect(_woodcuts.Symbol(i),map.Picture(i),false);
         Trace(path,map.At,null);
         for (int i=0; i<Places.Length; ++i)
         {
@@ -203,8 +184,7 @@ public partial class CityHud
                 active ? Cream : Ink,true,!active);
         }
         var player = map.At(Game.Player);
-        if (!Game.Driving) Parked(map.At(Game.Vehicle.Position),player);
-        Locator(player,Game.Heading,12);
+        Locator(player,Game.Heading,9);
         Margin(path, arrived);
     }
 
@@ -279,7 +259,7 @@ public partial class CityHud
             var symbol = new Rect2(p-size/2, size);
             var crop = box.Intersection(symbol);
             if (!crop.HasArea()) continue;
-            var print = _woodcuts[i];
+            var print = _woodcuts.Symbol(i);
             var ratio = print.GetSize()/size;
             DrawTextureRectRegion(print,crop,new((crop.Position-symbol.Position)*ratio,crop.Size*ratio));
         }
@@ -293,8 +273,6 @@ public partial class CityHud
                 DrawLine(p-d,p+d,Ink,4,true);
                 DrawLine(p-d,p+d,Saffron,2,true);
             }
-        var car = At(Game.Vehicle.Position);
-        if (!Game.Driving && box.Grow(-10).HasPoint(car)) Parked(car,center);
         Locator(center,Game.Heading,13);
         GuideText("N",new(222,481),14,Ink,true,true);
     }
