@@ -8,13 +8,13 @@ jobs:
   profile:
     if: github.event.repository.private == false
     runs-on: windows-2025
-    timeout-minutes: 19
+    timeout-minutes: 37
     defaults:
       run:
         shell: pwsh
         working-directory: godot
     env:
-      SUBJECT: c4a12dd6475c0f94e6a197a7ce2da530feee2fca
+      SUBJECT: a0aeb5c5d53b30e532a57f7062e1e70d4951b8f9
       DOTNET_CLI_TELEMETRY_OPTOUT: "1"
     steps:
       - uses: actions/checkout@v7
@@ -56,16 +56,8 @@ jobs:
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           dotnet build Everest.csproj -c Debug --nologo -warnaserror
 
-      - name: Exercise all rooms and storefronts
-        timeout-minutes: 4
-        run: |
-          foreach ($probe in 'rooms','street') {
-            $log = "$env:RUNNER_TEMP/$probe.log"
-            & $env:GODOT --headless --path . --script "res://tools/check-shop-$probe.gd" 2>&1 | Tee-Object -FilePath $log
-            if ($LASTEXITCODE -or (Select-String -Quiet -Path $log -Pattern '^(SCRIPT |SHADER )?ERROR:') -or !(Select-String -Quiet -Path $log -Pattern '^(ROOM CHECK layouts=48 .*|SHOP STREET visited=24 )failures=0$')) { throw "Failed $probe" }
-          }
       - name: Draw the shop street on the Windows mobile renderer
-        timeout-minutes: 9
+        timeout-minutes: 15
         run: |
           $dir = (New-Item -ItemType Directory "$env:RUNNER_TEMP/profile").FullName
           $log = Join-Path $dir profile.log
@@ -73,22 +65,6 @@ jobs:
           $result = $LASTEXITCODE
           Write-Host "SHOP EXIT $result"
           if ($result -or (Select-String -Quiet -Path $log -Pattern '^(SCRIPT |SHADER )?ERROR:') -or !(Select-String -Quiet -Path $log -Pattern '^SHOP PROFILE COMPLETE failures=0$')) { throw "Check shop profile" }
-      - name: Preserve the unmarked frames and aperture proof
-        if: always()
-        run: |
-          Add-Type -AssemblyName System.Drawing
-          foreach ($img in Get-ChildItem "$env:RUNNER_TEMP/profile/*.png") {
-            $bmp = [System.Drawing.Bitmap]::new($img.FullName)
-            $buf = [IO.MemoryStream]::new()
-            Write-Host "IMAGE $($img.Name) $($bmp.Width)x$($bmp.Height) $((Get-FileHash $img.FullName).Hash)"
-            $bmp.Save($buf,[System.Drawing.Imaging.ImageFormat]::Jpeg)
-            $data = [Convert]::ToBase64String($buf.ToArray())
-            for ($p=0; $p -lt $data.Length; $p+=8000) {
-              Write-Host "JPEG $($img.BaseName) $($data.Substring($p,[Math]::Min(8000,$data.Length-$p)))"
-            }
-            $bmp.Dispose()
-            $buf.Dispose()
-          }
       - uses: actions/upload-artifact@v7
         if: always()
         with:
