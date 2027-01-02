@@ -264,7 +264,7 @@ func inside(room: AABB) -> Array[AABB]:
     return all
 
 # One shared mesh per round fitting batch. Only walk-in rooms opt in. Keep
-# small hardware (including whole walls of phone-card pegs) on a lighter cut.
+# batches containing only small hardware on a lighter cut.
 static var _round_meshes := {}
 
 static func _round_fitting(index: int, pieces: Array) -> Mesh:

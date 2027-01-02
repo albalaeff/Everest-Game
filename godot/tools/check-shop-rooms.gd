@@ -300,6 +300,12 @@ func check_local(room: ROOM, trade: String, layout: int) -> void:
     for good in Local.STOCK[trade]:
         check(present.has(good),"Missing %s in %s" % [good,label])
         check(Kit._goods[good].mesh.get_faces().size() >= 7500, "Missing close detail "+good)
+    var expected: Mesh = Kit._goods[Local.sample(trade,layout)+"_fine"].mesh
+    var has_fine := false
+    for child in room._sample.get_children():
+        if child is MultiMeshInstance3D and child.multimesh.mesh == expected:
+            has_fine = true
+    check(has_fine and expected.get_faces().size() >= 30000,"Missing detailed tray model "+label)
     var tray := Kit.new(parent,19.)
     stock.tray(tray,trade,layout)
     var sample: Array = tray.placed()[0]
@@ -308,6 +314,42 @@ func check_local(room: ROOM, trade: String, layout: int) -> void:
     check(AABB(Vector3(-.279,.035,-.21),Vector3(.558,.46,.40)).encloses(sample[1]),"Off tray "+label)
     check(absf(sample[1].position.y-.036)<.0002,"Floating sample "+label)
     print("SHOP LOCAL ",label," items=",goods.size()," sample=",sample[0])
+    parent.free()
+
+# Test real package extents including foil seams, custom scaling and yaw. The counter
+# varies with the room width, so check both its narrow and fully stocked ends.
+func check_parcels(trade: String, layout: int) -> void:
+    var label := "%s #%d" % [trade,layout]
+    var parent := Node3D.new()
+    for half in [0.,1.10,2.47]:
+        var kit := ROOM.Kit.new(parent,66.)
+        var space: AABB
+        if half == 0.:
+            ROOM.Parcels.shelf(kit,trade,Vector3.ZERO,layout)
+            space = AABB(Vector3(-.257,-.001,-.21),Vector3(.514,.424,.41))
+        else:
+            ROOM.Parcels.counter(kit,trade,layout,half)
+            space = AABB(Vector3(-half,1.019,-6.17),Vector3(half-.65,.44,.94))
+        var all := kit.placed()
+        var packages: Array[AABB] = []
+        for part in all:
+            var item: AABB = part[1]
+            check(space.encloses(item),"Display outside shelf or till clearance "+label)
+            if part[0] == "":
+                continue
+            var foot := item.get_center()
+            foot.y = item.position.y
+            var supported := false
+            for piece in all:
+                var below: AABB = piece[1]
+                if piece[0] == "" and absf(below.end.y-foot.y) < .001 and below.grow(.001).has_point(foot):
+                    supported = true
+                    break
+            check(supported,"Floating package "+label)
+            for other in packages:
+                check(not item.intersects(other),"Overlapping packages "+label)
+            packages.append(item)
+        check(packages.size() >= (2 if half == 1.10 else 3),"Missing stock "+label)
     parent.free()
 
 func check_sample(room: ROOM, label: String) -> void:
@@ -373,6 +415,7 @@ func run() -> void:
     var samples := 0
     for trade in ROOM.TRADES:
         for layout in 3:
+            check_parcels(trade,layout)
             var room = ROOM.new()
             var anchor: bool = trade in ["trek", "oxygen", "kirana"]
             room.build(trade, layout, 9.0 if anchor else 5.4, anchor)
@@ -381,6 +424,7 @@ func run() -> void:
             var tris := 0
             var instances := 0
             var batches := 0
+            var parcels := 0
             for batch in room.find_children("*", "MultiMeshInstance3D", true, false):
                 if batch.visibility_range_begin > 0.:
                     continue
@@ -388,10 +432,13 @@ func run() -> void:
                 if not room.get_node("Fittings").is_ancestor_of(batch):
                     continue
                 var multi: MultiMesh = batch.multimesh
+                if multi.mesh == ROOM.Kit._goods["folded_carton"].mesh or multi.mesh == ROOM.Kit._goods["gusset_pouch"].mesh:
+                    parcels += multi.instance_count
                 tris += multi.instance_count * (multi.mesh.get_faces().size() / 3)
                 instances += multi.instance_count
             print(trade," #",layout,": ",instances," pieces, ",tris," triangles, ",batches," batches")
             check(instances > 300 and tris < MOST_TRIANGLES, "%s #%d: %d pieces, %d tris" % [trade,layout,instances,tris])
+            check(parcels >= 3, "No printed stock on the shelves of "+trade)
             check(batches < MOST_BATCHES, "%s #%d: %d batches" % [trade,layout,batches])
             peak = maxi(peak, tris)
             check(room.find_children("*","OmniLight3D",true,false).size() == 1, "Light count")

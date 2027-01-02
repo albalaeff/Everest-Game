@@ -48,7 +48,7 @@ void fragment() {
         if (family == PRINT_CLOTH) {
             vec3 ground = (dyed ? dye : c) * ink.r * 2.;
             c = mix(mix(ground, vec3(.93, .89, .79), ink.g), vec3(.79, .6, .24), ink.b);
-        } else if (family >= PRINT_CELL.length() + WALL_CELL.length()) {
+        } else if (family >= PARCEL_FRONT) {
             // The card stock is dyed. Its printed faces already carry their full ink colour.
             c = ink.rgb;
         } else c = dyed ? ink.rgb * dye : ink.rgb;

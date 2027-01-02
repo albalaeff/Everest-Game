@@ -5,6 +5,7 @@ import sys
 import numpy as np
 from bake import model, write
 from form import Good, fbm, rgb, soften
+from parcels import carton, pouch
 
 BRONZE = "e4b768"
 CLAY = "b46141"
@@ -30,10 +31,15 @@ def turn(g, points, colour, stuff, **kw):
 
 def bead(g, radius, height, thick, colour, stuff="brass", waves=0):
     """Rolled edges and the raised slip bands the potter trails while turning the vessel."""
-    a = np.linspace(0, 2 * np.pi, 129 if g.fine else 65)
-    y = height + 2.4 * np.sin(a * waves)
-    path = np.stack((radius * np.sin(a), y, radius * np.cos(a)), axis=1) / 1000
-    g.tube(path, thick / 1000, colour, stuff, sides=18 if g.fine else 10, caps=False)
+    # A periodic section, including the last ring of a scalloped band. A swept
+    # tube can accumulate twist and leave a hairline crack where its ends meet.
+    a, b = np.meshgrid(
+        np.linspace(0, 2 * np.pi, 129 if g.fine else 65),
+        np.linspace(0, 2 * np.pi, 19 if g.fine else 11),
+    )
+    r = radius + thick * np.cos(b)
+    y = height + 2.4 * np.sin(a * waves) + thick * np.sin(b)
+    g.grid(np.stack((r * np.sin(a), y, r * np.cos(a)), axis=2) / 1000, colour, stuff, wrap=True)
 
 
 def ghaito(fine):
@@ -135,7 +141,8 @@ def diyo(fine):
     )
     # Small stamped dots around the inside of the broad rim.
     for a in np.linspace(0.45, 2 * np.pi - 0.45, 19):
-        g.at(0.0525 * np.sin(a), 0.034, 0.0525 * np.cos(a)).ball(
+        r = 0.0525 * tip(a, 0.0348)
+        g.at(r * np.sin(a), 0.0348, r * np.cos(a)).ball(
             0.002, 0.0014, 0.002, "da9068", "food", 28 if fine else 14, 14 if fine else 7
         )
     return g
@@ -491,7 +498,7 @@ def lokta_lamp(fine):
                 (84, y + 20),
                 (72, y + 20),
                 (72, y + 8),
-                (0 if not y else 72, y + 8),
+                (0, y + 8) if not y else (72, y),
             ],
             "75422e",
             "wood",
@@ -674,8 +681,6 @@ def dhau(fine):
 
 def main():
     library = {}
-    from parcels import carton, pouch
-
     objects = (
         ghaito,
         thimi,
@@ -705,7 +710,13 @@ def main():
         assert np.isfinite(points).all() and abs(points[:, 1].min()) < 0.001
         if name == "karahi":
             assert abs(points[:, 0].min() + points[:, 0].max()) < 0.0001
-        assert 2500 <= count <= (80000 if g.fine else 22000)
+        if g.fine:
+            regular = library[name.removesuffix("_fine")]
+            assert count > sum(len(s[-1]) for s in regular)
+            original = np.vstack([s[1] for s in regular])
+            np.testing.assert_allclose(points.min(0), original.min(0), atol=0.002)
+            np.testing.assert_allclose(points.max(0), original.max(0), atol=0.002)
+        assert (10000 if g.fine else 2500) <= count <= (80000 if g.fine else 22000)
         library[name] = surfaces
     write(sys.argv[1], library)
 

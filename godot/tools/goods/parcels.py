@@ -44,7 +44,8 @@ def pouch():
     # two heat-sealed lips. Split at the two side seams for independent artwork.
     for side, face in ((1, "parcel"), (-1, "parcel_back")):
         a, t = np.meshgrid(np.linspace(-np.pi / 2, np.pi / 2, 81), np.linspace(0, 1, 57))
-        s, c = np.sin(a), np.maximum(0, np.cos(a))
+        s, c = np.sin(a), np.cos(a)
+        c[:, (0, -1)] = 0
         # Sample the broad face as well as the rounded shoulders.
         x = 0.072 * s * (1 - 0.055 * np.sin(t * np.pi) ** 2)
         y = 0.192 * t
@@ -56,7 +57,7 @@ def pouch():
         z = np.sqrt(c) * (0.001 + (depth + crease) * fold)
         # A pressed zip line and raised ribs across the foil.
         z += np.sqrt(c) * np.exp(-(((t - 0.89) * 90) ** 2)) * 0.0016
-        z += np.sqrt(c) * (t > 0.946) * 0.00055 * (1 + np.cos(s * 45 * np.pi))
+        z += np.sqrt(c) * (t > 0.946) * 0.00055 * (1 + np.cos(s * 24 * np.pi))
         uv = np.stack((0.5 + s * 0.5, 1 - t), 2)
         g.grid(np.stack((x * side, y, z * side), 2), "fff8d8", "film", uv=uv, print_=face)
         # Close the top and bottom with an inset fold running along the centre.

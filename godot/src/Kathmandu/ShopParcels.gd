@@ -7,7 +7,7 @@ const EDITIONS := {
     "butcher":[13], "produce":[14], "mithai":[15], "books":[16,18], "pottery":[17],
     "lokta":[18,16], "khaja":[19], "leaf":[4,7,23], "utensils":[20], "cafe":[21]
 }
-const FOIL := [2,5,6,13,14,19,21,22,23]
+const FOIL := [5,6,13,14,19,21,23]
 const EDGE := "cc9d52"
 const WALNUT := "5f3829"
 const IVORY := "f1deae"

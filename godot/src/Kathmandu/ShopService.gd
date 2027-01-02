@@ -420,8 +420,10 @@ func _dispensary(f, k, x: float, layout: int) -> void:
     _drawers(f, p, 1.054, 4, .2, green)
     f.box(p + Vector3.UP * .875, Vector3(1.079, .05, .783), green, "tile")
     f.box(p + Vector3(0, 1.538, -.348), Vector3(1.054, 1.276, .081), IVORY, "tile")
-    f.box(p + Vector3(0, 1.877, -.28), Vector3(.951, .248, .092), "135047", "paint")
-    f.label(p + Vector3(0, 1.877, -.231), "औषधि पसल", .107, IVORY)
+    # Mount the name on the public side of the grille at the collection window.
+    var sign_at := p + Vector3(.035 if layout == 2 else 0., 1.877, .426 if layout == 1 else -.28)
+    f.box(sign_at, Vector3(.951, .248, .092), "135047", "paint")
+    f.label(sign_at + Vector3.BACK * .049, "औषधि पसल", .107, IVORY)
     var pad := p + Vector3(0, .9, .131)
     k.box(pad + Vector3.UP * .011, Vector3(.485, .022, .285), IVORY, "paper")
     k.box(pad + Vector3.UP * .024, Vector3(.374, .006, .076), "d7c8a9", "paper")
