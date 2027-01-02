@@ -8,7 +8,9 @@ public class ShopSignTests
     [Fact]
     public void PrintedFrontsHaveMatchingProjectingBoardsWithoutDependingOnInstalledFonts()
     {
-        var atlas = XElement.Parse(Repository.Text("godot/textures/kt_signs.svg"));
+        string artwork = Repository.Text("godot/textures/kt_signs.svg");
+        Assert.DoesNotContain("/ inter -->", artwork, StringComparison.OrdinalIgnoreCase);
+        var atlas = XElement.Parse(artwork);
         XNamespace svg = atlas.Name.Namespace;
         Assert.Equal("0 0 4096 2048", (string?)atlas.Attribute("viewBox"));
         Assert.Empty(atlas.Descendants(svg + "text"));

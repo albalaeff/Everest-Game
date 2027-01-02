@@ -6,7 +6,7 @@ const IRON := "343434"
 const STEEL := "b0bcb9"
 const CREAM := "efe0bd"
 const BRASS := "c89a51"
-const LIGHTS := {"momo":"fff2d6", "tea":"ffd297", "mithai":"ffe3bc"}
+const LIGHTS := {"momo":"fff2d6", "tea":"ffd297", "mithai":"ffe3bc", "cafe":"ffcf98"}
 const KETTLE := Vector3(-.235,1.044,.205)
 const STEAMER := Vector3(-.247,1.203,.19)
 var goods := Stock.new()
@@ -42,17 +42,13 @@ func furnish(frame, k, trade: String, layout: int) -> void:
             _sweets(frame,k,a,layout)
             _packing(frame,k,b,layout)
             _sweets(frame,k,c,layout+3)
-
-func cafe(k, layout: int) -> void:
-    var a := (layout - 1) * 1.12
-    var b := ((layout + 1) % 3 - 1) * 1.12
-    var c := ((layout + 2) % 3 - 1) * 1.12
-    _bar(k, a)
-    _grinder(k, b)
-    _cabinet(k, c, "674030", OAK)
-    _board(k, c, "ESPRESSO\nFLAT WHITE\nFILTER COFFEE")
-    goods.put(k, "espresso", Vector3(c,.91,.12), 0, 0, 1.05)
-    goods.fill(k, "cup_dry", Vector3(c+.46,.91,.15), Vector2(.16,.5), {"deep":3,"gap":.02,"hues":["efeae0"]})
+        "cafe":
+            if layout == 1:
+                _bakery(frame,k,a)
+            else:
+                _bar(frame,k,a,layout == 2)
+            _espresso(frame,k,b,layout)
+            _grinder(frame,k,c,layout)
 
 func _cooler(f, k, x: float) -> void:
     var red := "973932"
@@ -300,26 +296,80 @@ func _packing(f, k, x: float, layout: int) -> void:
     k.label(Vector3(x,2.157,-.094),"GIFT BOXES",.103,CREAM)
     k.box(Vector3(x,2.006,-.167),Vector3(.973,.041,.084),LIGHTS.mithai,"light")
 
-func _bar(k, x: float) -> void:
-    k.box(Vector3(x,1.004,.051),Vector3(1.112,.084,.582),OAK,"wood")
-    k.box(Vector3(x,.972,.331),Vector3(1.112,.033,.036),"c59d50","brass")
+# A reading ledge, a bakery pass or a pair of places by the radio.
+# Only the espresso station stays shallow enough to step into.
+func _bar(f,k,x: float,pair: bool) -> void:
+    f.box(Vector3(x,1.004,.051),Vector3(1.112,.084,.582),OAK,"wood")
+    f.box(Vector3(x,.972,.331),Vector3(1.112,.033,.036),BRASS,"brass")
     for s in [-1,1]:
-        var leg := Vector3(x+s*.446,.481,.028)
-        k.box(leg,Vector3(.073,.962,.432),IRON,"metal")
-    var foot := Vector3(x,0,.662)
-    k.tube(foot+Vector3.UP*.033,Vector3(.451,.066,.451),IRON,"metal")
-    k.tube(foot+Vector3.UP*.372,Vector3(.066,.63,.066),STEEL,"metal")
-    k.tube(foot+Vector3.UP*.235,Vector3(.318,.03,.318),IRON,"metal")
-    k.tube(foot+Vector3.UP*.713,Vector3(.398,.073,.398),OAK,"wood")
-    k.tube(foot+Vector3.UP*.765,Vector3(.376,.057,.376),"773b36","fabric")
-    goods.put(k, "cup", Vector3(x+.146,1.046,.16), 40)
-    goods._pile(k, Vector3(x-.2,1.046,.1), 9, 2)
+        f.box(Vector3(x+s*.446,.484,.028),Vector3(.073,.956,.432),IRON,"metal")
+    _shelf(f,x,1.596)
+    if pair:
+        goods.put(k,"radio",Vector3(x,1.596,-.117),0,1,1.18)
+    else:
+        for i in 12:
+            goods.put(k,"book",Vector3(x-.274+i*.047,1.596,-.084),0,i,1.27)
+        goods.put(k,"tray_cake",Vector3(x-.281,1.046,.068))
+    for offset in ([-.273,.273] if pair else [.136]):
+        var foot := Vector3(x+offset,.006,.674 if pair else .751)
+        f.tube(foot+Vector3.UP*.033,Vector3(.451,.066,.451),IRON,"metal")
+        f.tube(foot+Vector3.UP*.372,Vector3(.066,.63,.066),STEEL,"metal")
+        f.tube(foot+Vector3.UP*.235,Vector3(.318,.03,.318),IRON,"metal")
+        f.tube(foot+Vector3.UP*.713,Vector3(.398,.073,.398),OAK,"wood")
+        f.tube(foot+Vector3.UP*.765,Vector3(.376,.057,.376),"773b36","fabric")
+        goods.put(k,"cup",Vector3(foot.x,1.046,.163),40)
+        k.rod(Vector3(foot.x+.126,1.051,.087),Vector3(foot.x+.126,1.051,.222),.009,STEEL,"metal")
+        k.oval(Vector3(foot.x+.126,1.054,.092),Vector3(.027,.014,.043),STEEL,"metal")
 
-func _grinder(k, x: float) -> void:
-    _cabinet(k, x, "674030", OAK)
-    var p := Vector3(x+.246,.91,.114)
-    goods.put(k, "grinder", p, 0, 0, 1.12)
-    goods.fill(k, "jar_big", Vector3(x-.3,.91,-.02), Vector2(.34,.2), {"deep":1,"gap":.03,"lack":0.,"hues":["3a2115","4b2d1a"]})
-    goods.fill(k, "coffee_bag", Vector3(x-.24,.91,.24), Vector2(.36,.18), {"each":1,"deep":2,"prints":[0,1]})
-    k.box(Vector3(x,1.764,-.036),Vector3(1.04,.046,.414),OAK,"wood")
-    goods.fill(k, "cup_dry", Vector3(x,1.787,-.03), Vector2(1.,.34), {"gap":.025,"deep":2,"hues":["efeae0","8a3a2a"]})
+func _bakery(f,k,x: float) -> void:
+    _cabinet(f,x,"814535",OAK)
+    for side in [-1,1]:
+        for z in [.075,.492]:
+            f.box(Vector3(x+side*.506,1.301,z),Vector3(.038,.782,.038),BRASS,"brass")
+    for row in 2:
+        var y := .966+row*.356
+        var z := .479-.183*row
+        f.box(Vector3(x,y-.028,z),Vector3(1.071,.056,.87),OAK,"wood")
+        k.box(Vector3(x,y-.013,z+.439),Vector3(1.071,.022,.01),BRASS,"brass")
+        for col in 2:
+            var p := Vector3(x+(col-.5)*.455,y,z+.128)
+            goods.put(k,"tray_cake" if row == col else "tray_croissant",p,0,0,1.27)
+            goods.price(k,p+Vector3(.118,0,.255),row+col)
+    f.box(Vector3(x,1.708,.305),Vector3(1.09,.126,.652),"673523","wood")
+    k.label(Vector3(x,1.708,.634),"FRESH BAKES",.071,CREAM)
+    k.box(Vector3(x,1.632,.549),Vector3(.932,.026,.043),LIGHTS.cafe,"light")
+
+func _espresso(f,k,x: float,layout: int) -> void:
+    _cabinet(f,x,"674030",OAK)
+    f.box(Vector3(x,1.98,-.2965),Vector3(.96,.72,.105),OAK,"wood")
+    _board(k,x,"NEPALI ARABICA\nESPRESSO\nFILTER COFFEE")
+    goods.put(k,"espresso",Vector3(x,.91,.103),0,layout,1.05)
+    for s in [-1,1]:
+        for j in 3:
+            goods.put(k,"cup_dry",Vector3(x+s*.465,.91,.377-j*.184),0,0)
+    f.box(Vector3(x,1.589,-.054),Vector3(1.016,.036,.586),OAK,"wood")
+    k.box(Vector3(x,1.553,.16),Vector3(.947,.036,.052),LIGHTS.cafe,"light")
+
+func _grinder(f,k,x: float,layout: int) -> void:
+    _cabinet(f,x,"674030",OAK)
+    goods.put(k,"grinder",Vector3(x+.246,.91,.114),0,layout,1.12)
+    for i in 3:
+        k.thing("jar_big",Vector3(x-.423+i*.172,.91,-.02),Vector3.ZERO,0,"432517")
+    # Stepped bags lead from the tasting jars to the take-home roast.
+    f.box(Vector3(x-.202,.884,.654),Vector3(.646,.052,.209),OAK,"wood")
+    for side in [-1,1]:
+        var brace := Vector3(x-.202+side*.18,.858,.733)
+        f.rod(brace,brace-Vector3(0,.127,.242),.029,BRASS,"brass")
+    for row in 2:
+        var p := Vector3(x-.202,1.076-.112*row,.277+.314*row)
+        var depth := .303 if row == 0 else .325
+        var h := p.y-.91
+        f.box(p-Vector3.UP*h*.5,Vector3(.643,h,depth),"703f2f","wood")
+        for i in 4:
+            goods.put(k,"coffee_bag",p+Vector3((i-1.5)*.151,0,.059),0,i/2+row,1.2)
+        k.box(p+Vector3(0,-.026,depth*.5+.004),Vector3(.638,.012,.008),BRASS,"brass")
+    _shelf(f,x,1.782)
+    for j in 6:
+        goods.put(k,"cup_dry",Vector3(x+(j-2.5)*.171,1.782,-.018),0,j)
+    f.box(Vector3(x,2.142,-.271),Vector3(1.064,.277,.151),"355849","wood")
+    k.label(Vector3(x,2.142,-.192),"NUWAKOT",.105,CREAM)

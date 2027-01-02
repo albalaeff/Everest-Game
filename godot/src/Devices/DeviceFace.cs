@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using Everest.Core;
 using Everest.Core.Devices;
+using Everest.Simulation;
 using Godot;
 
 namespace Everest.Devices;
@@ -26,8 +27,8 @@ internal abstract class DeviceFace
     private const double LightSeconds = 8;
     private const float Glow = 0.85f;
 
-    private static readonly FontFile InterFile = GD.Load<FontFile>("res://fonts/Inter.ttf");
-    private static readonly Dictionary<int, FontVariation> Faces = [];
+    private readonly FontFile _lettering;
+    private readonly Dictionary<int, FontVariation> _faces = [];
 
     private readonly SubViewport _port;
     private readonly StandardMaterial3D _material;
@@ -38,6 +39,8 @@ internal abstract class DeviceFace
     protected DeviceFace(DeviceModel model, Node3D root, double pixelsAMillimetre, double lightFor = LightSeconds)
     {
         Model = model;
+        _lettering = GD.Load<FontFile>(model.Kind == HandDevice.Radio
+            ? "res://fonts/RobotoMono.ttf" : "res://fonts/Roboto.ttf");
         _lightFor = lightFor;
         Scale = (float)pixelsAMillimetre;
         var plane = model.Plane;
@@ -194,17 +197,37 @@ internal abstract class DeviceFace
 
     protected Vector2 P(double x, double y) => new(P(x), P(y));
 
-    /// <summary>Inter at <paramref name="weight"/>.</summary>
-    protected static Font Face(int weight)
+    /// <summary>Fixed cells on the radio, narrow annunciators on the meter and
+    /// tabular figures that hold their columns as the watch and tracker update.</summary>
+    protected Font Face(int weight)
     {
-        if (!Faces.TryGetValue(weight, out var face))
+        if (!_faces.TryGetValue(weight, out var face))
         {
+            bool radio = Model.Kind == HandDevice.Radio;
+            var server = TextServerManager.GetPrimaryInterface();
+            var axes = new Godot.Collections.Dictionary
+            {
+                [server.NameToTag("wght")] = radio ? Math.Min(700, weight) : weight,
+            };
+            if (!radio)
+            {
+                axes[server.NameToTag("wdth")] = Model.Kind switch
+                {
+                    HandDevice.Wind => 75,
+                    HandDevice.Gps => 88,
+                    _ => 100,
+                };
+            }
             face = new FontVariation
             {
-                BaseFont = InterFile,
-                VariationOpentype = new Godot.Collections.Dictionary { [TextServerManager.GetPrimaryInterface().NameToTag("wght")] = weight },
+                BaseFont = _lettering,
+                VariationOpentype = axes,
             };
-            Faces[weight] = face;
+            if (Model.Kind is HandDevice.Gps or HandDevice.Tracker)
+            {
+                face.OpentypeFeatures = new Godot.Collections.Dictionary { [server.NameToTag("tnum")] = 1 };
+            }
+            _faces[weight] = face;
         }
         return face;
     }

@@ -18,7 +18,9 @@ jobs:
   architecture:
     if: github.event.repository.private == false
     runs-on: windows-2025
-    timeout-minutes: 30
+    # A cold import can take ten minutes. Include the player-eye shop
+    # approaches and the continuous passage sequence on software D3D12.
+    timeout-minutes: 60
     defaults:
       run:
         shell: pwsh
@@ -56,6 +58,7 @@ jobs:
           git rev-parse HEAD
 
       - name: Import assets and build debug on Windows
+        id: import
         run: |
           & $env:GODOT --headless --path . --import
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
@@ -68,8 +71,25 @@ jobs:
           & $env:GODOT --headless --path . --script res://tools/check-kathmandu-stairs.gd -- --quality=medium 2>&1 | Tee-Object -FilePath $log
           if ($LASTEXITCODE -ne 0 -or !(Select-String -Quiet -Path $log -Pattern '^KTM EAST STAIR COMPLETE')) { throw 'Incomplete east stair' }
 
+      - name: Record the market and the quiet court through the player's ears
+        timeout-minutes: 6
+        run: |
+          $folder = (New-Item -ItemType Directory "$env:RUNNER_TEMP\court-audio").FullName
+          $env:EVEREST_KTM_CHECK = $folder
+          $env:EVEREST_KTM_ARCHITECTURE = '1'
+          $env:EVEREST_KTM_COURT_SOUND = '1'
+          # Movie Writer synchronizes the mixer with the physics clock. The
+          # walking probe suppresses 3D draws and the HUD for this pass.
+          & $env:GODOT --path . --display-driver windows --rendering-method mobile --rendering-driver d3d12 --windowed --resolution 160x90 --fixed-fps 60 --write-movie "$folder\passage.png" res://scenes/kathmandu.tscn -- --quality=medium 2>&1 |
+            Tee-Object -FilePath "$folder\sound.log"
+          $result = $LASTEXITCODE
+          $lines = Get-Content "$folder\sound.log"
+          if ($result -ne 0 -or $lines -cnotcontains 'KTM ARCH SOUND COMPLETE' -or $lines -match '^(SCRIPT )?ERROR:') { throw "Incomplete courtyard walk, exit $result" }
+          if ((Get-Item "$folder\passage.wav").Length -lt 100000) { throw 'Missing courtyard audio' }
+
       - name: Capture the districts and verify clean exit
-        timeout-minutes: 20
+        if: ${{ !cancelled() && steps.import.outcome == 'success' }}
+        timeout-minutes: 38
         run: |
           $env:EVEREST_KTM_CHECK = (New-Item -ItemType Directory "$env:RUNNER_TEMP\architecture").FullName
           $env:EVEREST_KTM_ARCHITECTURE = '1'
@@ -84,12 +104,22 @@ jobs:
           if ($lines -match '^(SCRIPT )?ERROR:') { throw 'Engine or script error' }
 
       - name: Check dimensions, image samples and view logs
+        if: ${{ !cancelled() && steps.import.outcome == 'success' }}
         run: |
           Add-Type -AssemblyName System.Drawing
           $folder = Join-Path $env:RUNNER_TEMP architecture
-          $names = 'thamel basantapur asan indra boudha boudha-outward swayambhu pashupati patan bhaktapur lazimpat baluwatar baneshwor new-road residential singha dharahara aerial thamel-night thamel-outage'
+          $names = 'thamel basantapur asan indra boudha boudha-outward swayambhu pashupati patan bhaktapur lazimpat baluwatar baneshwor new-road residential singha dharahara aerial thamel-night thamel-outage votive-night'
+          $walk = 'start-walk durbar-west durbar-east walk-timber walk-kumari walk-gateway walk-makhan walk-indra walking-cloth walk-loom walk-shop-tailor walk-barber walk-parcel walk-sweets walk-produce walk-passage walk-court walk-asan asan-west asan-east'
+          $walk += ' ' + ((1..9 | ForEach-Object { 'lintel-{0:D2}' -f $_ }) -join ' ')
+          $walk += ' ' + ((0..4 | ForEach-Object { 'walk-votive-{0:D2}' -f $_ }) -join ' ')
+          $walk += ' ' + ((0..3 | ForEach-Object { 'walk-annapurna-{0:D2}' -f $_ }) -join ' ')
           foreach ($name in $names.Split(' ')) {
             if (!(Select-String -Quiet -Path "$folder\samples.txt" -SimpleMatch "view=$name ")) { throw "No sample for $name" }
+          }
+          foreach ($name in $walk.Split(' ')) {
+            if (!(Select-String -Quiet -Path "$folder\samples.txt" -SimpleMatch "eye=$name ")) { throw "No walking sample for $name" }
+          }
+          foreach ($name in ($names + ' ' + $walk).Split(' ')) {
             $frame = [System.Drawing.Bitmap]::new("$folder\$name.png")
             try {
               if ($frame.Width -ne 960 -or $frame.Height -ne 540) { throw "Unexpected size for $name" }
@@ -102,7 +132,7 @@ jobs:
               if ($colors.Count -lt 8) { throw "Blank or incomplete frame $name" }
             } finally { $frame.Dispose() }
           }
-          "20 debug views at $(git rev-parse HEAD), fixed simulation at 10 fps. Wall times are diagnostic only." >> $env:GITHUB_STEP_SUMMARY
+          "District and first-person views at $(git rev-parse HEAD), fixed simulation at 10 fps. Wall times are diagnostic only." >> $env:GITHUB_STEP_SUMMARY
 
       # Preserve partial captures on failure, excluding the debug save folder.
       - uses: actions/upload-artifact@v7
@@ -112,5 +142,7 @@ jobs:
           path: |
             ${{ runner.temp }}/architecture/*.png
             ${{ runner.temp }}/architecture/samples.txt
+            ${{ runner.temp }}/court-audio/passage.wav
+            ${{ runner.temp }}/court-audio/sound.log
           retention-days: 7
           if-no-files-found: warn

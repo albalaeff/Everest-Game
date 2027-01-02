@@ -296,7 +296,8 @@ internal sealed partial class Tole
             _c.Level = 1;
             for (int i = 0; i < 40; i++)
                 Diyo(-.65f + i % 10 * .145f + _c.R(-.02f, .02f), .766f, -.24f + i / 10 * .1f, _c.Random.Next(4) > 0);
-            _smoke.Add(_c.Frame * new Vector3(x, 1, z));
+            // Within already moved the origin to the table under the hood.
+            _smoke.Add(_c.Frame * Vector3.Up);
             _c.Level = 0;
         });
         Solid(_c.Frame, new(x, .5f, z), new(1.5f, 1, .66f));
@@ -443,11 +444,13 @@ internal sealed partial class Tole
         {
             (13.4f, 2.75f, 'p', 1.6f), (18.4f, 2.75f, 't', 2), (24, 2.75f, 'v', 2), (30, 2.75f, 's', 2), (13.6f, -3.7f, 'v', 2.4f), (18.6f, -3.8f, 'b', 2.2f), (24, -3.7f, 'v', 2.4f), (30.4f, -3.7f, 'f', 1.9f), (36, -3.7f, 'v', 2.2f)
         }) Along(P(-110, -60), station, side, kind, w);
-        // The market lane to Indra Chowk. Leave the tailor's door, the court passage and Mira's stall free.
+        // Keep the four walk-in doors clear along with the parcel and the court.
+        // On the negative side the shawl seller's table extends another metre
+        // towards Indra beyond the end of the rail. Keep the seeded stall order.
         foreach (var (station, side, kind, w) in new (float, float, char, float)[]
         {
-            (25.6f, 4.05f, 'p', 1.6f), (30.2f, 4.05f, 't', 2.2f), (35.4f, 4.05f, 'v', 2.4f), (40.4f, 4.05f, 'b', 2.2f), (46, 4.05f, 'u', 1.6f),
-            (25.4f, -4.1f, 'm', 1.8f), (34, -4.1f, 't', 2.2f), (38, -4.1f, 'p', 1.6f), (50.4f, -4.1f, 't', 2.4f), (55.4f, -4.1f, 'u', 1.6f), (59.8f, -4.1f, 'v', 2.2f)
+            (23.6f, 4.05f, 'p', 1.6f), (30.2f, 4.05f, 't', 2.2f), (35.4f, 4.05f, 'v', 2.4f), (41.8f, 4.05f, 'b', 2.2f), (46, 4.05f, 'u', 1.6f),
+            (25.4f, -4.1f, 'm', 1.8f), (32.25f, -4.1f, 't', 2.2f), (38, -4.1f, 'p', 1.6f), (50.4f, -4.1f, 't', 2.4f), (55.4f, -4.1f, 'u', 1.6f), (59.8f, -4.1f, 'v', 2.2f)
         }) Along(StreetDetail.Axis, station, side, kind, w);
         Along(StreetDetail.Axis, 17.9f, 4.9f, 'o', 1.8f);
         Umbrella(7.3f, 7.4f, 1.35f, 5, Colors.White);
@@ -475,7 +478,7 @@ internal sealed partial class Tole
     {
         _c.Level = 0;
         // Leaning poles at the corners with a crow's nest of cable, spliced by hand for decades.
-        (float X, float Z, float High)[] poles = [(-3.1f, -8.4f, 8.4f), (12.4f, 3.1f, 8.8f), (5.9f, 13.6f, 8), (-11.3f, -2.2f, 8.2f), (-3.05f, -24, 8), (4, -34, 8), (-10.6f, 13.3f, 8), (-24.6f, 27, 8), (-22, -8.2f, 8), (24.8f, -3, 8.6f), (15.4f, -13.1f, 7.8f), (15, 24.4f, 7.8f)];
+        (float X, float Z, float High)[] poles = [(-3.1f, -8.4f, 8.4f), (12.4f, 3.1f, 8.8f), (5.9f, 13.6f, 8), (-11.3f, -2.2f, 8.2f), (-3.05f, -24, 8), (4, -34, 8), (-10.6f, 13.3f, 8), (-25.05f, 27.39f, 8), (-22, -8.2f, 8), (24.8f, -3, 8.6f), (15.4f, -13.1f, 7.8f), (15, 24.4f, 7.8f)];
         var tops = new List<Vector3>();
         Span<Vector3> loop = stackalloc Vector3[15];
         foreach (var (x, z, high) in poles)

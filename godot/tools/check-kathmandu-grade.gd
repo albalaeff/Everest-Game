@@ -656,11 +656,36 @@ func check_storefronts():
     var route := PhysicsShapeQueryParameters3D.new()
     route.shape = feet.get_child(0).shape
     route.collision_mask = 1
-    var names := {}
+    var layouts := {}
     var n := 0
     for room in current_scene.find_children("ShopRoom*", "Node3D", false, false):
         var trade: String = room.store_name()
-        names[trade] = names.get(trade,0)+1
+        var seen: Array = layouts.get_or_add(room._trade,[])
+        if room._layout not in [0,1,2] or room._layout in seen:
+            fail("Duplicate or invalid layout " + trade,room.position)
+        seen.append(room._layout)
+        if not room._anchor:
+            # Checking just the central aisle missed a neighbouring house
+            # cutting through the left-hand stock and the shopkeeper's sign.
+            var interior := BoxShape3D.new()
+            interior.size = Vector3(room.half_width()*2-.58,2.26,7.41)
+            var volume := PhysicsShapeQueryParameters3D.new()
+            volume.shape = interior
+            volume.collision_mask = 1
+            volume.transform = room.global_transform * Transform3D(Basis.IDENTITY,Vector3(0,1.43,-4.))
+            volume.exclude = [room._solid.get_rid()]
+            if not space.intersect_shape(volume,1).is_empty():
+                fail("External obstruction inside " + trade,room.position)
+            # The old rotated sill exposed its almost vertical end just 27 mm
+            # inside the doorway. Probe the join even when a stride skips it.
+            for x in [-.53,.103256,.53]:
+                var previous := 0.
+                for z in [-.05,-.027069,-.026962,-.025,0.,.015,.02,.04]:
+                    var point: Vector3 = room.to_global(Vector3(x,0,z))
+                    var height := floor_at(point)-point.y
+                    if absf(height-previous) > .004 or absf(height) > .005:
+                        fail("Uneven shop sill " + trade,point)
+                    previous = height
         var here: Vector3 = room.to_global(Vector3(0,.965,.35))
         var back: Vector3 = room.to_global(Vector3(0,.965,-4.75))
         for reverse in [false,true]:
@@ -686,8 +711,8 @@ func check_storefronts():
         if absf(floor_at(at)-at.y) > .016:
             fail("Missing shop floor " + trade,at)
         n += 1
-    print("KTM SHOP rooms=", n, " trades=", names.size())
-    if n != 57 or names.size() != 21 or names.values().count(3) != 18 or names.values().count(1) != 3:
+    print("KTM SHOP rooms=", n, " trades=", layouts.size())
+    if n != 63 or layouts.size() != 21:
         fail("Missing shop family",GATE)
 
 func shop_walk(index: int, expected_receipt: String):

@@ -45,6 +45,7 @@ internal sealed partial class StreetLife : IThrong, IHosts
             if (staff || p == _vendor || p == _sweeper || p == _resident || p == _courier || p.Person.Job == Trade.Buyer) continue;
             Clothe(p);
         }
+        RememberDoors();
         among.Throngs.Add(this);
         GD.Print($"Street life: {_people.Count(p => p.Shape is not null)} of them from the wardrobe");
     }
@@ -129,6 +130,8 @@ internal sealed partial class StreetLife : IThrong, IHosts
         if (_own == 0) return;
         foreach (var p in _people.Skip(_own))
         {
+            FinishVisit(p);
+            _nextShop.Remove(p);
             if (p.Shown) { Show(p, false); p.Afar = false; }
             // A portrait check can pause physics before the next street tick
             // rebuilds these lists. Never retain a dismissed test pedestrian.
@@ -182,6 +185,7 @@ internal sealed partial class StreetLife : IThrong, IHosts
     // Out of sight: whatever they were at is over.
     private void Rest(Walker p)
     {
+        FinishVisit(p, unseen: true);
         p.Over?.Leave(p.Body);
         if (p == _guest) _guest = null;
         (p.With, p.Chat, p.Nook, p.Past, p.Dodge, p.Aside, p.Slow) = (null, 0, null, null, 0, 0, 1);
@@ -244,7 +248,7 @@ internal sealed partial class StreetLife : IThrong, IHosts
     /// <summary>Everybody in sight, for the troupe to draw.</summary>
     internal void Draw()
     {
-        foreach (var p in _near) if (p.Shape is { } s) _troupe!.Show(s, ground: p.FloorTrim > 0 ? null : _under);
+        foreach (var p in _near) if (p.Shape is { } s) _troupe!.Show(s, ground: p.FloorTrim > 0 || s.Sheltered && _shopping.ContainsKey(p) ? null : _under);
         foreach (var p in _afar) _troupe!.Show(p.Shape!);
     }
 
@@ -297,6 +301,12 @@ internal sealed partial class StreetLife : IThrong, IHosts
         if (p.Person.Job != Trade.Keeper) return;
         var customer = p.Body.ToLocal(viewer);
         p.Heeds = customer.Z is < -.55f and > -4.7f && Abs(customer.X) < 3.2f;
+        if (!p.Heeds && _serving.TryGetValue(p, out var guest) && _shopping[guest].Browsing)
+        {
+            p.Heeds = true;
+            p.Look = guest.Here;
+        }
+        else if (p.Heeds) p.Look = viewer;
     }
 
     // ---- what they do with themselves
@@ -393,10 +403,11 @@ internal sealed partial class StreetLife : IThrong, IHosts
         p.Whim = s.Clip == Clip.Stand ? 2 + 5 * _whim.NextSingle() : float.PositiveInfinity;
     }
 
-    private static Purpose Purposeful(Walker p) => p.Chat > 0 ? p.Hears ? Purpose.Answer : p.Telling ? Purpose.Talk : Purpose.Listen
+    private Purpose Purposeful(Walker p) => p.Chat > 0 ? p.Hears ? Purpose.Answer : p.Telling ? Purpose.Talk : Purpose.Listen
         : p.Person.Job switch
         {
             Trade.Keeper => Purpose.Sell,
+            _ when _shopping.TryGetValue(p, out var visit) && visit.Browsing => Purpose.Window,
             _ => AtWindow(p) ? Purpose.Window : Purpose.Wait
         };
 
@@ -459,6 +470,16 @@ internal sealed partial class StreetLife : IThrong, IHosts
     private void Watch(Walker p, float dt)
     {
         var s = p.Shape!;
+        if (p.Person.Job == Trade.Keeper && p.Heeds && p.Chat <= 0)
+        {
+            (s.Minds, p.Glance) = (p.Look + Vector3.Up * 1.6f, 1);
+            return;
+        }
+        if (!p.Heeds && p.Chat <= 0 && _shopping.TryGetValue(p, out var visit) && visit.Browsing)
+        {
+            s.Minds = visit.Focus;
+            return;
+        }
         if (p.Heeds && p.Chat <= 0) { (s.Minds, p.Glance) = (_seen + Vector3.Up * 1.6f, 1); return; }
         if (p == _curbWalker && _taxiWindow is { } window && p.Chat <= 0)
         {
