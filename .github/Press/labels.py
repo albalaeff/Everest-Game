@@ -106,12 +106,15 @@ def medallion(d, kind, ink):
             p.append((cx + x * cs - y * sn, cy + x * sn + y * cs))
         d.polygon(p, c)
 
-    disc(256, 284, 104, GILT)
-    disc(256, 284, 100, ink)
-    disc(256, 284, 95, PAPER)
-    for i in range(48):
-        a = i * math.pi / 24
-        disc(256 + 98 * math.cos(a), 284 + 98 * math.sin(a), 2, GILT)
+    if kind in ("cord", "rings", "cross"):
+        d.rounded_rectangle((152, 180, 360, 388), radius=16, fill=PAPER, outline=ink, width=8)
+    else:
+        disc(256, 284, 104, GILT)
+        disc(256, 284, 100, ink)
+        disc(256, 284, 95, PAPER)
+        for i in range(48):
+            a = i * math.pi / 24
+            disc(256 + 98 * math.cos(a), 284 + 98 * math.sin(a), 2, GILT)
     for i in range(11):
         y = 330 + 4 * i
         dx = math.sqrt(95**2 - (y - 284) ** 2)
@@ -227,7 +230,7 @@ def panel(index, reverse):
             d.polygon([(x, 579), (x+13, 579), (x+42, 616), (x+29, 616)], "#80dacc")
         if not reverse:
             d.rectangle((0, 251, 511, 314), fill="#d1e1e1")
-            type_line(d, 173, title, 42, PAPER, 700, nepali)
+            type_line(d, 150, title, 34, PAPER, 700, nepali)
             type_line(d, 427, name, 66, "#ffffff", 850, latin)
             type_line(d, 514, amount, 37, "#80dacc", 700, "RobotoMono")
     elif paper:
@@ -242,8 +245,8 @@ def panel(index, reverse):
                 d.ellipse((x-5, y, x+5, y+10), fill=ink)
         type_line(d, 81, maker.title(), 70, ink, 700, logo)
         if not reverse:
-            type_line(d, 154, title, 38, ink, 710, nepali)
-            type_line(d, 414, name, 56, ink, 760, latin)
+            type_line(d, 146, title, 35, ink, 710, nepali)
+            type_line(d, 418, name, 51, ink, 760, latin)
             d.rectangle((120, 455, 392, 512), fill=ink)
             type_line(d, 482, amount, 31, PAPER, 680)
         type_line(d, 566, "Kathmandu, Nepal", 32, ink, 680, "Kalam")
@@ -253,7 +256,7 @@ def panel(index, reverse):
             d.line((0, y, 511, y), GILT, 4)
         type_line(d, 71, brand, 46, GILT, 750, logo)
         if not reverse:
-            type_line(d, 149, name, 58, PAPER, 720, latin)
+            type_line(d, 137, name, 53, PAPER, 720, latin)
             d.polygon([(0, 309),(75, 242),(103, 255),(150, 205),(300, 331),
                 (411, 219),(511, 309),(511, 464),(0, 464)], GILT)
             d.polygon([(0, 370),(110, 280),(224, 346),(388, 279),(511, 354),
@@ -291,7 +294,7 @@ def panel(index, reverse):
                 d.rounded_rectangle((43, 122, 469, 531), radius=22, fill=PAPER)
             if index % 3 == 2:
                 d.rectangle((33, 409, 479, 475), fill=PAPER)
-            type_line(d, 147, title, 33, ink if index % 3 == 1 else PAPER, 740, nepali)
+            type_line(d, 143, title, 32, ink if index % 3 == 1 else PAPER, 740, nepali)
             type_line(d, 439, name, 51, ink if index % 3 else PAPER, 820, latin)
             type_line(d, 502, amount, 32, ink if index % 3 == 1 else GILT, 650)
             for x in range(70, 451, 30):
