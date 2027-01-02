@@ -197,6 +197,7 @@ def cup(fine):
 
 
 def karuwa(fine):
+    # Burnished metal. A punched cell pattern breaks the highlight into flat polygons.
     g = ValleyGood("karuwa", fine)
     turn(
         g,
@@ -228,7 +229,6 @@ def karuwa(fine):
         ],
         BRONZE,
         "brass",
-        value=0.008,
     )
     for r, y in [(50, 6), (79, 71), (79, 82), (26, 144), (25, 151), (31, 194), (55, 216)]:
         bead(g, r, y, 2.4, "f2ce86")
@@ -251,7 +251,6 @@ def karuwa(fine):
         ],
         BRONZE,
         "brass",
-        value=0.006,
     )
     bead(g, 12, 26, 2.5, "f4d69e")
     return g
@@ -283,7 +282,6 @@ def lota(fine):
         ],
         "d6855c",
         "brass",
-        value=0.009,
     )
     for r, y in [(43, 99), (43, 108), (57, 127)]:
         bead(g, r, y, 1.8, BRONZE)
@@ -397,22 +395,31 @@ def leaves(fine):
         "ffffff",
         "grain",
         dye=True,
-        value=0.003,
+        value=0.0013,
     )
     rng = np.random.default_rng(888)
     for i in range(102):
         a = i * 2.39996
         r = 0.054 * np.sqrt(i / 102)
         g.at(r * np.sin(a), 0.053 - 0.012 * (r / 0.054) ** 2, r * np.cos(a), ry=rng.uniform(0, 360))
+        # Mix tightly rolled tips with broader folded leaves, tapered to a stem.
+        length = rng.uniform(0.72, 1.18)
+        curl = rng.uniform(-0.002, 0.002)
+        broad = i % 3 != 1
         g.tube(
-            [(-0.006, 0, 0), (-0.002, 0.002, 0.002), (0.003, 0.001, 0.001), (0.007, 0.002, 0)],
-            [0.0004, 0.0018, 0.0014, 0.0003],
+            [
+                (-0.007 * length, 0, 0),
+                (-0.002, 0.002, curl),
+                (0.003, 0.001, 0.7 * curl),
+                (0.008 * length, 0.0018, 0),
+            ],
+            [0.0002, 0.0011, 0.0009, 0.00012] if broad else [0.0003, 0.0016, 0.0013, 0.0002],
             "ffffff" if i % 4 else "b9a37e",
             "food",
             dye=True,
             sides=18 if fine else 10,
             n=8 if fine else None,
-            flat=0.55,
+            flat=rng.uniform(1.45, 2.2) if broad else 0.65,
         )
     return g
 
@@ -687,6 +694,9 @@ def dhau(fine):
             g.at(r * np.sin(a), 0.066 + r / 46, r * np.cos(a)).ball(
                 w, w * 0.48, w, "f7eac5", "food", 16, 8, value=0.82
             )
+            # The translucent skin receives light but should not shade a whole
+            # wedge of curd when a tiny bubble covers one baked vertex.
+            g.parts[-1]["thin"] = True
     return g
 
 
