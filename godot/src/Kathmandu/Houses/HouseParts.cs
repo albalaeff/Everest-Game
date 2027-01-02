@@ -82,6 +82,9 @@ internal sealed class HouseParts
         // Rails, tanks and slabs less than a metre across: the shells, roofs and big blocks carry the skyline.
         float middle = size.X + size.Y + size.Z - size[(int)size.MaxAxisIndex()] - size[(int)size.MinAxisIndex()];
         if (reach == Always && (part == Part.Block ? middle < 1 : part is not (Part.Shell or Part.Gable or Part.Hip))) reach = Skyline;
+        // The sloping tiled roofs complete the shell on the square. Keep
+        // their plain distant cut, but leave the little gate caps local.
+        if (part is Part.PentCorner or Part.Cheek || part == Part.Pent && size.Z >= 2) reach = Always;
         float block = Blocks[reach];
         var key = ((int)MathF.Floor(p.X / block), (int)MathF.Floor(p.Z / block), part, reach);
         if (!_cells.TryGetValue(key, out var cell)) _cells.Add(key, cell = []);

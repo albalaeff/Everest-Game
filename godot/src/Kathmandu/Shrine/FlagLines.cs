@@ -87,6 +87,7 @@ internal sealed class FlagLines(Kit kit, Node3D under)
                 if (level > 0 || high) node.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
                 under.AddChild(node);
             }
+            Kit.Align(under, reach.Length);
             under.AddChild(Shade(high ? hung[..1] : hung, (float)from / count, (float)(from + n) / count, middle, high ? 0 : reach[0]));
         }
         if (_ropes == null) (_ropes = new()).Begin(Mesh.PrimitiveType.Triangles);

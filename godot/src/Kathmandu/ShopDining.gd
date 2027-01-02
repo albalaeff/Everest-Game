@@ -1,4 +1,5 @@
 extends RefCounted
+const Kit := preload("res://src/Kathmandu/ShopKit.gd")
 ## Room-local service wall. The caller owns the wall transform and collision.
 const Stock := preload("res://src/Kathmandu/ShopStock.gd")
 const OAK := "935c38"
@@ -69,7 +70,7 @@ func _cooler(f, k, x: float) -> void:
 func _board(k, x: float, words: String) -> void:
     k.box(Vector3(x,1.98,-.21), Vector3(1.02,.746,.068), OAK, "wood")
     k.box(Vector3(x,1.98,-.17), Vector3(.94,.666,.018), "243931")
-    k.label(Vector3(x,1.98,-.157), words, .076, CREAM)
+    k.label(Vector3(x,1.98,-.157), words, .076, CREAM, Kit.Lettering.CHALK, .87)
     k.box(Vector3(x,1.627,-.131), Vector3(.94,.026,.09), OAK, "wood")
     k.rod(Vector3(x+.24,1.649,-.11),Vector3(x+.329,1.649,-.11),.017,CREAM)
 
@@ -229,7 +230,7 @@ func _snacks(f, k, x: float, layout: int) -> void:
         goods.fill(k,"biscuits",Vector3(x,top,-.064),Vector2(1.014,.31),
             {"i":j+layout,"deep":2,"gap":.014,"lack":.06})
     k.box(Vector3(x,2.289,-.2155),Vector3(1.078,.193,.267),"305b52","wood")
-    k.label(Vector3(x,2.289,-.077),"CHIYA PASAL",.096,CREAM)
+    k.label(Vector3(x,2.289,-.077),"CHIYA PASAL",.096,CREAM,Kit.Lettering.SERIF,.98)
 
 # Glazed counters flank the packing recess or run together at one end.
 # Step the trays back on each rise so the names and lower rows stay in view.
@@ -263,14 +264,14 @@ func _sweets(f, k, x: float, offset: int) -> void:
             goods.put(k,"tray_"+TRAYS[index],p)
             goods.price(k,p+Vector3(.109,0,.192),index)
             k.box(p+Vector3(-.027,.031,.177),Vector3(.178,.062,.01),CREAM,"paper")
-            k.label(p+Vector3(-.027,.032,.184),TRAYS[index].to_upper(),.029,"7b2021")
+            k.label(p+Vector3(-.027,.032,.184),TRAYS[index].to_upper(),.029,"7b2021",Kit.Lettering.TICKET,.163)
     f.box(Vector3(x,1.485,.292),Vector3(1.107,.094,1.127),"6d231e","wood")
     k.box(Vector3(x,1.489,.861),Vector3(1.107,.036,.014),BRASS,"brass")
     _shelf(f,x,1.842)
     for i in 4:
         goods.put(k,"sweet_box",Vector3(x+(i-1.5)*.247,1.842,-.024),0,i+offset,1.12)
     f.box(Vector3(x,2.141,-.2815),Vector3(1.063,.226,.135),"762a26","wood")
-    k.label(Vector3(x,2.141,-.208),"LADDU  •  PEDA" if offset < 3 else "BARFI  •  JALEBI",.093,"ffe2a1")
+    k.label(Vector3(x,2.141,-.208),"LADDU  •  PEDA" if offset < 3 else "BARFI  •  JALEBI",.093,"ffe2a1",Kit.Lettering.PAINT,.98)
 
 func _packing(f, k, x: float, layout: int) -> void:
     _cabinet(f,x,"812f24",OAK)

@@ -4,11 +4,18 @@ using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 using Godot;
+using Everest.Kathmandu.Asan;
+using Everest.Kathmandu.Crowds;
 
 namespace Everest.Kathmandu;
 
 internal sealed partial class StreetLife
 {
+    // Identify the two people by their actual posts, independent of the behaviour under test.
+    internal (Vector3 At, Figure Shape, float Chat, float Cooldown)[] Drivers609() =>
+        _near.Where(p => p.A == p.B && p.A.X is > 661 and < 665 && Math.Abs(p.A.Z - 150) < 4)
+            .OrderBy(p => p.A.Z).Select(p => (p.Here, p.Shape!, p.Chat, p.Cooldown)).ToArray();
+
     private readonly System.Collections.Generic.List<int> _phases609 = [];
     private ulong _actor609;
     private float _nearest609 = float.PositiveInfinity, _turn609;
@@ -95,7 +102,8 @@ internal sealed partial class StreetLife
         _longest609 = Math.Max(_stall609, _longest609);
         _path609 = path;
         _wait609 = taxi.Get("_wait").AsDouble();
-        float lamp = visual.Shell.GetInstanceShaderParameter("turn_signal").AsSingle();
+        bool rendered = DisplayServer.GetName() != "headless";
+        float lamp = rendered ? visual.Shell.GetInstanceShaderParameter("turn_signal").AsSingle() : 0;
         bool signal = lamp < -.5f;
         bool bend = phase == 1 || (phase == 3 && path < taxi.Get("_stop").AsDouble() + 4);
         _lamps609 &= bend ? lamp <= 0 : Mathf.IsZeroApprox(lamp);
@@ -105,7 +113,7 @@ internal sealed partial class StreetLife
             if (phase == 3) _departurePulses609++;
         }
         _lastSignal609 = signal;
-        bool brake = visual.Shell.GetInstanceShaderParameter("brake").AsSingle() > .5f;
+        bool brake = rendered ? visual.Shell.GetInstanceShaderParameter("brake").AsSingle() > .5f : taxi.Get("braking").AsBool();
         double speed = taxi.Get("_speed").AsDouble();
         if (phase == 1 && speed < _lastSpeed609)
         {
@@ -155,7 +163,7 @@ internal sealed partial class StreetLife
         float Gap(Vector3 at, float radius)
         {
             var local = taxi.ToLocal(at);
-            var outside = new Vector2(Math.Max(Math.Abs(local.X) - kind.Wide / 2, 0),
+            var outside = new Vector2(Math.Max(Math.Abs(local.X) - Math.Max(.88f, kind.Wide / 2), 0),
                 Math.Max(Math.Abs(local.Z - kind.Centre) - kind.Length / 2, 0));
             return outside.Length() - radius;
         }
@@ -190,7 +198,7 @@ public partial class City
     private enum ForecourtStage
     {
         Enter, Runtime, Scratch, GroundAndActor, Spawn, Walk, Prompt, Panel, Presentation,
-        Handback, Saved, Reload, TaxiWait, SignedCycle, Return, Trunk, Board, Drive
+        Handback, Saved, Reload, TaxiWait, SignedCycle, Return, Trunk, Board, Drive, Block, Offer
     }
 
     private enum ForecourtFailure
@@ -204,7 +212,8 @@ public partial class City
     {
         int exit = 1;
         string visit = OS.GetEnvironment("EVEREST_FORECOURT_OBSERVE");
-        Key[] keys = [Key.W, Key.A, Key.S, Key.D, Key.E, Key.Space, Key.M, Key.Escape];
+        bool block = visit == "block";
+        Key[] keys = [Key.W, Key.A, Key.S, Key.D, Key.E, Key.C, Key.Space, Key.M, Key.Escape];
         var tree = GetTree();
         ulong id = 0;
         var stage = ForecourtStage.Enter;
@@ -228,7 +237,7 @@ public partial class City
             Input.FlushBufferedEvents();
         }
         async Task Tick() => await ToSignal(tree, SceneTree.SignalName.PhysicsFrame);
-        bool Focus() => GetWindow().HasFocus() && Engine.TimeScale == 1;
+        bool Focus() => (block || GetWindow().HasFocus()) && Engine.TimeScale == 1;
 
         async Task Tap(Key k)
         {
@@ -246,7 +255,7 @@ public partial class City
 
         void Ground()
         {
-            Need(Focus() && !Driving && Panel == Page.Play && Input.MouseMode == Input.MouseModeEnum.Captured,
+            Need(Focus() && !Driving && Panel == Page.Play && (block || Input.MouseMode == Input.MouseModeEnum.Captured),
                 "normal foot play lost", ForecourtFailure.FocusOrMode);
             Need(_feet.IsOnFloor(), "lost floor", ForecourtFailure.Ground);
             for (int i = 0; i < _feet.GetSlideCollisionCount(); i++)
@@ -380,6 +389,43 @@ public partial class City
             Need(_life.Id609 == id && _life.Phase609 == 4, "taxi service replayed");
         }
 
+        async Task Offer(int index)
+        {
+            Mark(ForecourtStage.Offer);
+            var driver = _life.Drivers609()[index];
+            var toward = driver.At - Player;
+            Need(toward.Length() is > 1 and < 2.4f && driver.Chat == 0 && driver.Cooldown == 0,
+                $"unsolicited offer or out of reach {toward}", ForecourtFailure.Alignment);
+            int cash = Trip.Cash;
+            string before = Trip.Write();
+            bool shoulder = _outsideView;
+            if (shoulder) await Tap(Key.C);
+            Look(Mathf.Atan2(-toward.X, -toward.Z));
+            await Until(() => Prompt.Contains("Say hello", StringComparison.Ordinal), 90, "optional greeting");
+            await View("driver-ready");
+            await Tap(Key.E);
+            var takes = new System.Collections.Generic.HashSet<Clip>();
+            for (int i = 0; i < 38; i++)
+            {
+                await View($"driver-{i:D2}");
+                Ground();
+                takes.Add(driver.Shape.Clip);
+            }
+            GD.Print($"KTM609 OFFER post={index} gap={toward.Length():F2} clips={string.Join(",", takes)} line={Notice}");
+            Need(Toast > 0 && Notice.Contains("taxi", StringComparison.OrdinalIgnoreCase) &&
+                driver.Shape.Line is { } line && Notice.Contains(line, StringComparison.Ordinal) &&
+                takes.Contains(index == 0 ? Clip.SweepRight : Clip.DrawLeft),
+                "missing driver line or gesture", ForecourtFailure.Alignment);
+            Look(Mathf.Pi / 2);
+            if (index == 0) await Walk(Key.A, p => p.Z >= 151.35f, 180);
+            else await Walk(Key.D, p => p.Z <= 149.95f, 180);
+            await Until(() => _life.Drivers609()[index].Chat <= 0, 60, "driver released");
+            Need(_life.Drivers609()[index].Cooldown > 0 && driver.Shape.Line == null &&
+                !ConversationBeat.Expressive(driver.Shape.Clip) && Trip.Cash == cash && Trip.Write() == before &&
+                Everest.Core.Kathmandu.Arrival.Load(SaveFolder).Write() == before, "offer persisted or changed trip");
+            if (shoulder) await Tap(Key.C);
+        }
+
         async Task View(string tag)
         {
             await ToSignal(RenderingServer.Singleton, RenderingServer.SignalName.FramePostDraw);
@@ -392,8 +438,8 @@ public partial class City
         try
         {
             Mark(ForecourtStage.Enter);
-            Need((visit is "fresh" or "reload") && !_checking && OS.IsDebugBuild() && Engine.PhysicsTicksPerSecond == 60
-                && DisplayServer.GetName() != "headless", "not normal City test", ForecourtFailure.Runtime);
+            Need((visit is "fresh" or "block" or "reload") && !_checking && OS.IsDebugBuild() && Engine.PhysicsTicksPerSecond == 60
+                && (DisplayServer.GetName() == "headless") == block, "not normal City test", ForecourtFailure.Runtime);
             Mark(ForecourtStage.Runtime);
             string expected=OS.GetEnvironment("EVEREST_FORECOURT_PROFILE_NAME");
             string actual = Path.TrimEndingDirectorySeparator(Path.GetFullPath(ProjectSettings.GlobalizePath("user://")));
@@ -412,6 +458,10 @@ public partial class City
             Ground();
             id = _life.Id609;
             Need(id != 0, "actual taxi binding absent", ForecourtFailure.Actor);
+            var drivers = _life.Drivers609();
+            Need(drivers.Length == 2 && drivers[0].Shape.Look.Rig != drivers[1].Shape.Look.Rig &&
+                drivers.All(d => Math.Abs(d.At.Z - 150) >= 2.7f && d.Chat == 0),
+                "expected two distinct waiting drivers outside the through path", ForecourtFailure.Actor);
             Mark(ForecourtStage.GroundAndActor);
             if (visit == "fresh")
             {
@@ -460,6 +510,9 @@ public partial class City
                     "clearance missing after rereading the disposable save", ForecourtFailure.Save);
                 Mark(ForecourtStage.Saved);
                 await InterruptGlance();
+                Look(-Mathf.Pi / 2);
+                await Walk(Key.W, p => p.X >= 663.35f);
+                await Offer(0);
                 GD.Print("KTM609 COMPLETE fresh");
                 exit = 0;
                 return;
@@ -471,6 +524,14 @@ public partial class City
                 Need(Everest.Core.Kathmandu.Arrival.Load(SaveFolder).Cleared,
                     "reload save missing", ForecourtFailure.Save);
                 Mark(ForecourtStage.Reload);
+            }
+            if (block)
+            {
+                Mark(ForecourtStage.Block);
+                await BlockForecourt609(Walk, Tick, Ground);
+                GD.Print("KTM609 COMPLETE block");
+                exit = 0;
+                return;
             }
             // From the exit centre the pillar obscures the cab. Step south to see the bend.
             await Walk(Key.W, p => p.X <= 661.25f);
@@ -509,6 +570,7 @@ public partial class City
             Need(_life.Cycle609 && _life.Id609 == id, "service incomplete", ForecourtFailure.SignedCycle);
             Mark(ForecourtStage.SignedCycle);
             Need(resumed && _life.Interaction609, "glance, release or lamp failure", ForecourtFailure.Alignment);
+            await Offer(1);
             await ReturnAndDrive();
             GD.Print("KTM609 COMPLETE reload");
             exit = 0;

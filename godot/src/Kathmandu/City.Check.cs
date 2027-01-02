@@ -9,6 +9,28 @@ namespace Everest.Kathmandu;
 
 public partial class City
 {
+    // The range test uses each instance's world bounds centre. Matching distances
+    // alone leave holes if a simplified mesh has a different centre.
+    private static bool ContinuousLandmarks(Node shrine)
+    {
+        var parts = shrine.GetChildren().OfType<MeshInstance3D>()
+            .Where(n => n.CastShadow != GeometryInstance3D.ShadowCastingSetting.ShadowsOnly).ToArray();
+        foreach (string name in new[] { "Plinths", "Dome", "Harmika", "Spire", "Parasol", "Gompa", "Dharma" })
+        {
+            var chain = parts.Where(n => n.Name.ToString().StartsWith(name, StringComparison.Ordinal))
+                .OrderBy(n => n.VisibilityRangeBegin).ToArray();
+            if (chain.Length != 3 || chain[0].VisibilityRangeBegin != 0) return false;
+            if (name is not ("Gompa" or "Dharma") && chain[^1].VisibilityRangeEnd != 0) return false;
+            for (int i = 1; i < chain.Length; i++)
+                if (chain[i].VisibilityRangeBegin != chain[i - 1].VisibilityRangeEnd ||
+                    !Centre(chain[i]).IsEqualApprox(Centre(chain[0]))) return false;
+        }
+        return true;
+
+        static Vector3 Centre(MeshInstance3D node) =>
+            node.Transform * (node.CustomAabb.Size == Vector3.Zero ? node.GetAabb() : node.CustomAabb).GetCenter();
+    }
+
     // Check the assembled scene. The same casting at three distances must have just one home.
     private static bool CheckDharma(Node shrine)
     {
@@ -229,6 +251,21 @@ public partial class City
             if (OS.GetEnvironment("EVEREST_KTM_FACES") == "1") await Portraits();
             var signs = GD.Load<Texture2D>("res://textures/kt_signs.svg");
             Verify(signs.GetWidth() == 4096 && signs.GetHeight() == 2048, "shop artwork imported");
+            foreach (string language in new[] { "ne", "en" })
+            {
+                var name = GetNode<MeshInstance3D>("Terminal_" + language);
+                var box = name.Transform * name.GetAabb();
+                Verify(name.Mesh is TextMesh && name.Basis.Z.X < -.99f &&
+                    box.Position.Y > 5.44f && box.End.Y < 7.915f && box.Size.Y > .58f &&
+                    box.Size.Z > 9 && box.Position.Z > 137.5f && box.End.Z < 162.5f &&
+                    Math.Abs(box.End.X - 656.70f) < .002f, $"raised terminal letters {language} fit the brick fascia");
+            }
+            var cityFace = GetNode<MeshInstance3D>("ToCity");
+            var airportFace = GetNode<MeshInstance3D>("ToAirport");
+            Verify(cityFace.Basis.Z.X > .99f && airportFace.Basis.Z.X < -.99f &&
+                cityFace.Position.X > 583.20f && airportFace.Position.X < 582.80f &&
+                GD.Load<Texture2D>("res://textures/wayfinding.svg").GetSize() == new Vector2(2048, 2048),
+                "outbound and inbound panels clear the gantry and face approaching players");
             await Capture("arrival");
             // Deliver to this node only. Closing the root window would end the probe.
             if (OS.GetEnvironment("EVEREST_KTM_CURSOR") == "1")
@@ -384,6 +421,7 @@ public partial class City
             _pitch = .36f;
             await Capture("boudha");
             var shrine = FindChild("Boudhanath", true, false);
+            Verify(ContinuousLandmarks(shrine), "one continuous level of detail per Boudha landmark");
             Verify(CheckDharma(shrine), "one Dharma wheel and deer above the northern monastery entrance at every distance");
             var gate = shrine.GetChildren().OfType<Label3D>().ToArray();
             foreach (var (language, side) in new[] { ("ne", 1), ("en", -1) })

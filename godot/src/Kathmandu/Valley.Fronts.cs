@@ -14,6 +14,7 @@ internal sealed partial class Valley
     // Stock before the visible band, including side streets around a corner.
     private const float SetOut = 94, Display = 78, Retain = 84, Cleared = 106;
     private const int Quarter = 48;
+    private (ShopFront Front, Node3D Shop)? _staging;
     // Only the nearest shops' tubes throw light on what is round them.
     private const int Lamps = 4;
     private const float Lamplit = 17;
@@ -25,8 +26,8 @@ internal sealed partial class Valley
     private readonly Dictionary<ShopFront, Node3D> _setOut = [];
     private readonly Dictionary<ShopFront, Till> _tills = [];
     private readonly List<ShopFront> _leaving = [];
-    private readonly List<(float Distance, ShopFront Front)> _pendingFronts = [];
-    // Measured per pass for the hosted approach. One in-flight shop may finish over budget.
+    private readonly List<(float Priority, ShopFront Front)> _pendingFronts = [];
+    // Measured per pass. One stage may run over budget.
     internal (int Built, double Milliseconds, bool Jump) LastFrontPass { get; private set; }
     // The market lane's counters (MarketShop) and the tables round the stupa, which stay set out.
     private readonly List<(Node3D Stall, float Yaw)> _stalls = [];
@@ -62,11 +63,16 @@ internal sealed partial class Valley
     private static float InFront(in ShopFront front, Vector3 eye) =>
         (eye - front.At).Dot(new(MathF.Sin(front.Yaw), 0, MathF.Cos(front.Yaw)));
 
-    private static bool Displayed(in ShopFront front, Vector3 eye, float range = Display) =>
-        front.At.DistanceSquaredTo(eye) < range * range &&
+    private static bool FacesStreet(in ShopFront front, Vector3 eye) =>
         InFront(front, eye) > (front.Outside >= 0 ? -4 : -.3f);
 
-    private void VisitFronts(Vector3 eye)
+    private static bool Displayed(in ShopFront front, Vector3 eye, float range = Display) =>
+        front.At.DistanceSquaredTo(eye) < range * range &&
+        (FacesStreet(front, eye) ||
+         // Pots and hanging stock can be seen from beside a doorway.
+         front.Outside >= 0 && front.At.DistanceSquaredTo(eye) < (range == Display ? 24 * 24 : 30 * 30));
+
+    private void VisitFronts(Vector3 eye, Vector3 lead)
     {
         _leaving.Clear();
         foreach (var (front, shop) in _setOut)
@@ -85,18 +91,31 @@ internal sealed partial class Valley
         bool arrived = eye.DistanceSquaredTo(_frontEye) > 20 * 20;
         _frontEye = eye;
         var watch = Stopwatch.StartNew();
-        NearbyFronts(eye);
         int built = 0;
-        foreach (var (distance, front) in _pendingFronts)
+        if (_staging is { } pending)
+        {
+            _staging = null;
+            if (pending.Front.At.DistanceSquaredTo(eye) > Cleared * Cleared) pending.Shop.QueueFree();
+            else
+            {
+                FinishShop(pending.Front, pending.Shop, Displayed(pending.Front, eye));
+                built++;
+            }
+        }
+        NearbyFronts(eye, lead);
+        foreach (var (_, front) in _pendingFronts)
         {
             bool visible = Displayed(front, eye);
-            if (built != 0 && distance > 24 * 24 && watch.Elapsed.TotalMilliseconds >= Spare)
+            if (arrived ? !visible : built > 0 && watch.Elapsed.TotalMilliseconds >= Spare) break;
+            var shop = ArrangeShop(front);
+            // While approaching, separate the layout and mesh work by a
+            // frame. A newly loaded view still gets every exposed shop.
+            if (!visible)
             {
-                if (!arrived) break;
-                if (!visible) continue;
+                _staging = (front, shop);
+                break;
             }
-            if (_setOut.ContainsKey(front)) continue;
-            SetOutShop(front, visible);
+            FinishShop(front, shop, true);
             built++;
         }
         LastFrontPass = (built, watch.Elapsed.TotalMilliseconds, arrived);
@@ -109,7 +128,7 @@ internal sealed partial class Valley
         near.Fill((Lamplit, default));
         foreach (var (front, shop) in _setOut)
         {
-            if (!shop.Visible) continue;
+            if (!shop.Visible || !FacesStreet(front, eye)) continue;
             float far = front.At.DistanceTo(eye);
             for (int i = 0; i < Lamps; i++)
             {
@@ -138,9 +157,12 @@ internal sealed partial class Valley
         }
     }
 
-    private void NearbyFronts(Vector3 eye)
+    private void NearbyFronts(Vector3 eye, Vector3 lead)
     {
         _pendingFronts.Clear();
+        var ahead = eye + lead;
+        // Turning back must not enqueue a new crescent of shops at full speed.
+        // The existing 16 m buffer covers all sides. Travel only sets the order.
         int right = Mathf.FloorToInt((eye.X + SetOut) / Quarter);
         int bottom = Mathf.FloorToInt((eye.Z + SetOut) / Quarter);
         for (int x = Mathf.FloorToInt((eye.X - SetOut) / Quarter); x <= right; x++)
@@ -150,22 +172,33 @@ internal sealed partial class Valley
                 foreach (var front in here)
                 {
                     float far = front.At.DistanceSquaredTo(eye);
-                    if (far >= SetOut * SetOut || _setOut.ContainsKey(front) || InFront(front, eye) < -16) continue;
-                    _pendingFronts.Add((far, front));
+                    if (far >= SetOut * SetOut || _setOut.ContainsKey(front)) continue;
+                    // Even from the rear, have pots ready 16 m before the side view opens.
+                    if (InFront(front, eye) < -16 && (front.Outside < 0 || far >= 40 * 40)) continue;
+                    float priority = Math.Min(far, front.At.DistanceSquaredTo(ahead));
+                    // Visible work always sorts ahead of speculative work.
+                    _pendingFronts.Add((Displayed(front, eye) ? far - Display * Display : priority, front));
                 }
             }
-        _pendingFronts.Sort(static (a, b) => a.Distance.CompareTo(b.Distance));
+        _pendingFronts.Sort(static (a, b) => a.Priority.CompareTo(b.Priority));
     }
 
-    private void SetOutShop(in ShopFront front, bool visible)
+    private Node3D ArrangeShop(in ShopFront front)
     {
         var shop = _frontScript.New().As<Node3D>();
-        shop.Visible = visible;
+        shop.Visible = false;
         shop.Position = front.At;
         shop.Rotation = Vector3.Up * front.Yaw;
         int stock = Math.Abs((int)(front.At.X * 7 + front.At.Z * 13));
-        shop.Call("build", front.Trade, front.Width, front.Glazed, front.Look, stock, front.Outside, front.Awning);
+        shop.Call("arrange", front.Trade, front.Width, front.Glazed, front.Look, stock, front.Outside, front.Awning);
         _root.AddChild(shop);
+        return shop;
+    }
+
+    private void FinishShop(in ShopFront front, Node3D shop, bool visible)
+    {
+        shop.Call("finish_stock");
+        shop.Visible = visible;
         shop.Call("tell", front.Yaw, _frontLight.Supply, _frontLight.Daylight, Display);
         _setOut.Add(front, shop);
         if (shop.Get("keeper").AsFloat32Array() is { Length: 5 } k)

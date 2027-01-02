@@ -20,7 +20,6 @@ internal sealed partial class Valley
 
     private void AirportHall()
     {
-        float east = Mathf.Pi / 2;
         new ArrivalBay(_root, _m).Build();
         _m.Box(new(677, 5.55f, 150), new(24, .5f, 25), new("d1c9bc"), solid: true);
         _m.Box(new(688, 2.7f, 150), new(.5f, 5.4f, 24), Red, kind: Finish.Brick, solid: true);
@@ -45,8 +44,17 @@ internal sealed partial class Valley
         }
         _m.Box(new(661.4f, 5, 150), new(10, .55f, 85), White);
         _m.Box(new(666, 4.1f, 150), new(.55f, 2.4f, 4.1f), Blue);
-        _m.Box(new(666, 6.62f, 150), new(.6f, 2.56f, 25), Red, kind: Finish.Brick);
-        _m.Sign(new(665.6f, 6.65f, 150), -east, "TRIBHUVAN INTERNATIONAL AIRPORT", .87f, White, 112);
+        // Bring the parapet out over the canopy columns. A name left on the
+        // recessed wall disappears behind the canopy as the player approaches.
+        _m.Box(new(657, 6.595f, 150), new(.6f, 2.64f, 25), Red, kind: Finish.Brick);
+        _m.Box(new(657, 7.976f, 150), new(.86f, .122f, 25.32f), new("624038"));
+        _m.Box(new(656.677f, 5.365f, 150), new(.106f, .15f, 25.12f), new("63372c"));
+        foreach (int side in new[] { -1, 1 })
+        {
+            _m.Box(new(661.68f, 6.595f, 150 + side * 12.31f), new(8.76f, 2.64f, .38f), Red, kind: Finish.Brick);
+            _m.Box(new(661.79f, 7.975f, 150 + side * 12.31f), new(8.72f, .12f, .61f), new("624038"));
+        }
+        _m.Lettering.Terminal();
         foreach (int sign in new[] { -1, 1 })
         {
             for (int i = 0; i < 4; i++)
@@ -84,14 +92,24 @@ internal sealed partial class Valley
             _m.Box(new(655, .018f, 145 + i * .92f), new(3.9f, .015f, .47f), White);
         for (int i = 0; i < 10; i++)
             _m.Box(new(613 + i * 3, .02f, 140), new(.11f, .016f, 5), White);
-        _m.Box(new(583, 5.5f, 150), new(.22f, 1.6f, 10.1f), new("116147"));
-        _m.Sign(new(583.14f, 5.54f, 150), east, "GAUSHALA    /    CITY CENTRE     ↑", .49f, White, 85);
+        // Two enamel faces clamp around the rails. Keep every cross-member
+        // between them, including at the top of the lettering.
+        Color steel = new("606967");
         foreach (int z in new[] { 143, 157 })
         {
             float y = Grade.Height(P(583, z)) - .05f;
-            _m.Box(new(583, (6 + y) / 2, z), new(.24f, 6 - y, .24f), Ink, solid: true);
+            _m.Box(new(583, (6.53f + y) / 2, z), new(.24f, 6.53f - y, .24f), steel, solid: true);
+            _m.Box(new(583, y + .235f, z), new(.46f, .47f, .46f), new("9b9689"), solid: true);
+            _m.Box(new(583, 6.56f, z), new(.3f, .06f, .3f), Ink);
         }
-        _m.Box(new(583, 6.2f, 150), new(.26f, .17f, 14), Ink);
+        foreach (float height in new[] { 5.03f, 6.27f })
+            _m.Box(new(583, height, 150), new(.205f, .15f, 14), steel);
+        foreach (int side in new[] { -1, 1 })
+        {
+            _m.Beam(new(583, 5.1f, 150 + side * 6.94f), new(583, 6.21f, 150 + side * 5.19f), .095f, steel, 1);
+            _m.Box(new(583 + side * .15f, 5.65f, 150), new(.10f, 1.86f, 10.16f), new("38433f"));
+        }
+        _m.Lettering.Gantry();
         Walks.Add((P(659, 141), P(659, 159)));
         Walks.Add((P(617, 157), P(646, 157)));
     }

@@ -599,7 +599,7 @@ func _till(k: Kit) -> void:
     k.tube(p+Vector3(.12,.29,.09),Vector3(.022,.3,.022),DARK,"metal")
     k.box(p+Vector3(.12,.45,.09),Vector3(.25,.085,.042),"25282d","rubber")
     k.box(p+Vector3(.12,.45,.112),Vector3(.226,.062,.003),"17332c")
-    _readout = k.label(p+Vector3(.12,.45,.1145),"NPR     0.00",.026,"a6e5ca")
+    _readout = k.label(p+Vector3(.12,.45,.1145),"NPR     0.00",.026,"a6e5ca",Kit.Lettering.SCREEN,.211)
     if _anchor:
         _drawer.position = p
         var slide := Kit.new(_drawer,17.)
@@ -632,7 +632,7 @@ func _till(k: Kit) -> void:
     p = Vector3(1.71,1.60,-7.76)
     k.box(p,Vector3(.49,.69,.022),CREAM,"paper")
     k.box(p+Vector3(0,.27,.013),Vector3(.49,.15,.008),_colour,"paper")
-    k.label(p+Vector3(0,.27,.02),"DELIVERIES",.049,CREAM)
+    k.label(p+Vector3(0,.27,.02),"DELIVERIES",.049,CREAM,Kit.Lettering.TICKET,.45)
     for j in 9:
         k.box(p+Vector3(0,.15-j*.051,.015),Vector3(.443,.004,.004),"ac937a","paper")
         if j%4 != 2:

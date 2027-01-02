@@ -1,4 +1,5 @@
 extends "res://src/Kathmandu/ShopStock.gd"
+const Kit := preload("res://src/Kathmandu/ShopKit.gd")
 ## Additional walk-in traders. Goods on trays, shelves and risers share one set of physical footprints.
 const STOCK := {
     "pottery":["ghaito","thimi","diyo","chiya_cup"],
@@ -239,7 +240,7 @@ func furnish(f, k, trade: String, layout: int) -> void:
                     shelf(k,trade,Vector3(x+(j-.5)*.494,h,.045 if row else .237),slot)
         var name_: String = sample(trade,layout) if main else line[index]
         k.box(Vector3(x,.807,front+.008),Vector3(.73,.083,.026),INK,"paint")
-        k.label(Vector3(x,.807,front+.023),NAMES[name_],.048,LINEN)
+        k.label(Vector3(x,.807,front+.023),NAMES[name_],.048,LINEN,Kit.Lettering.SERIF,.69)
 
 # A turned stand with a rolled rim. The small dishes and metalware sit on the
 # last disc, so their contact height follows the stem even on the low stands.
