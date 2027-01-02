@@ -1,6 +1,7 @@
 using System;
 using Everest.Core.Kathmandu;
 using Everest.Core.Kathmandu.Crowds;
+using Everest.Kathmandu.Asan;
 using Everest.Kathmandu.Crowds;
 using Godot;
 using static Everest.Kathmandu.Streets;
@@ -9,6 +10,85 @@ namespace Everest.Kathmandu;
 
 internal sealed partial class StreetLife
 {
+    // Drivers stay by the exit. Their hands and gaze can invite a greeting,
+    // but only the ordinary, unobstructed Say hello action starts a reply.
+    private void WaitingDriver(Vector3 post, Vector3 toward, bool north)
+    {
+        var facing = toward - post;
+        var p = Person(post, post, Mathf.Atan2(-facing.X, -facing.Z), NextStyle(post), Trade.Passenger);
+        p.Facing = facing;
+        p.Driver = new TaxiDriver(north);
+    }
+
+    private sealed class TaxiDriver(bool north)
+    {
+        private int _visit, _reply = -1, _beat;
+        private bool _inviting, _present;
+        private float _again;
+
+        // Keep the travelling bags on the passengers and choose different silhouettes.
+        public bool Wears(Look look) => north ? look.Cut == 'j' : look.Cut is 'v' or 'o' or 'w';
+
+        public void Notice(Walker p, Figure s, Vector3 viewer, float time, bool driving)
+        {
+            var to = viewer - p.Here;
+            if (to.LengthSquared() > 25) _present = false;
+            if (p.Chat > 0) { _inviting = false; return; }
+            if (!_inviting && (_present || time < _again)) return;
+            bool close = !driving && p.Cooldown <= 0 && to.LengthSquared() is > 1 and < 14 &&
+                (north || viewer.Z > 151) && to.Normalized().Dot(p.Facing.Normalized()) > .42f &&
+                !ConversationBeat.Crowded(s);
+            if (!close)
+            {
+                if (_inviting)
+                {
+                    ConversationBeat.Release(s);
+                    p.Whim = .8f;
+                }
+                _inviting = false;
+                return;
+            }
+            if (_inviting)
+            {
+                _inviting = Acting.Sales(s.Clip);
+                p.Heeds |= _inviting;
+                return;
+            }
+            if (!p.Standing || Math.Abs(p.Swing) > .6f || !Clear(p, viewer)) return;
+            _again = time + 35;
+            _present = _inviting = p.Heeds = true;
+            s.Begin((_visit++ % 3) switch
+            {
+                0 => north ? Clip.DrawRight : Clip.MarkLeft,
+                1 => north ? Clip.SweepRight : Clip.DrawLeft,
+                _ => north ? Clip.MarkRight : Clip.SweepLeft
+            });
+            p.Whim = float.PositiveInfinity;
+        }
+
+        public string Offer()
+        {
+            _present = true;
+            _beat = 0;
+            _reply = (_reply + 1) % 3;
+            return (north, _reply) switch
+            {
+                (true, 0) => "Taxi to Thamel? I’m parked just past the crossing.",
+                (true, 1) => "Heading into town? My taxi’s over there.",
+                (true, _) => "Still looking for a taxi? I’m free.",
+                (false, 0) => "Need a taxi? I can take you to Boudha.",
+                (false, 1) => "I’ve got room for your bags in my taxi.",
+                _ => "Taxi to the stupa? I’m heading that way."
+            };
+        }
+
+        public Clip Answer() => ((_reply + _beat++) % 3) switch
+        {
+            0 => north ? Clip.SweepRight : Clip.DrawLeft,
+            1 => north ? Clip.SettleRight : Clip.MarkLeft,
+            _ => north ? Clip.DrawRight : Clip.SweepLeft
+        };
+    }
 
     private static bool Neighbours(Walker p) =>
         p.Person.Job is Trade.Neighbour or Trade.Guide or Trade.Visitor or Trade.Runner && p.A.X < 600;
@@ -119,7 +199,7 @@ internal sealed partial class StreetLife
     private bool Tells(Walker p) => p.Person.Job switch
     {
         Trade.Guide or Trade.Vendor or Trade.Buyer or Trade.Supplier => true,
-        Trade.Passenger => p.Standing,
+        Trade.Passenger => p.Standing && (p.Driver == null || p.Cooldown <= 0),
         Trade.Visitor => p.Standing && AtWindow(p),
         _ => p.A == p.B
     };
@@ -158,6 +238,7 @@ internal sealed partial class StreetLife
 
     private string Reply(Walker p)
     {
+        if (p.Driver is { } driver) return driver.Offer();
         if (p.Place == "Shechen Monastery")
             return p.A == p.B ? "I’m waiting here for a friend." : "The assembly hall is across the courtyard.";
         if (p.Sheltering) return "I’ll wait under here until the rain eases.";
