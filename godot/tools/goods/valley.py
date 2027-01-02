@@ -39,7 +39,13 @@ def bead(g, radius, height, thick, colour, stuff="brass", waves=0):
     )
     r = radius + thick * np.cos(b)
     y = height + 2.4 * np.sin(a * waves) + thick * np.sin(b)
-    g.grid(np.stack((r * np.sin(a), y, r * np.cos(a)), axis=2) / 1000, colour, stuff, wrap=True)
+    g.grid(
+        np.stack((r * np.sin(a), y, r * np.cos(a)), axis=2) / 1000,
+        colour,
+        stuff,
+        wrap=True,
+        wrap_rows=True,
+    )
 
 
 def ghaito(fine):
@@ -631,7 +637,12 @@ def sel_roti(fine):
         r = 0.078 + 0.004 * np.sin(5 * a + j) + rr * np.cos(b)
         y = 0.024 + j * 0.026 + rr * np.sin(b)
         g.at(0.002 * j, 0, 0).grid(
-            np.stack([r * np.sin(a), y, r * np.cos(a)], 2), toasted, "food", wrap=True, value=0.21
+            np.stack([r * np.sin(a), y, r * np.cos(a)], 2),
+            toasted,
+            "food",
+            wrap=True,
+            wrap_rows=True,
+            value=0.21,
         )
     return g
 

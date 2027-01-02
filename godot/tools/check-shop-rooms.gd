@@ -349,7 +349,8 @@ func check_parcels(trade: String, layout: int) -> void:
             for other in packages:
                 check(not item.intersects(other),"Overlapping packages "+label)
             packages.append(item)
-        check(packages.size() >= (2 if half == 1.10 else 3),"Missing stock "+label)
+        var expected := 3 if half == 0. else (2 if half == 1.10 else 11)
+        check(packages.size() == expected,"Wrong package count "+label)
     parent.free()
 
 func check_sample(room: ROOM, label: String) -> void:
