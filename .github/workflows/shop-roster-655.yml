@@ -1,40 +1,41 @@
-name: Inspect the shop stock and verify the last tick of every tray return
+name: Verify the cabinet ends from the customer's camera
 on:
   push:
     branches: [qa/655-roster-visits]
 permissions:
   contents: read
 jobs:
-  visit:
+  acting:
     if: github.event.repository.private == false
     runs-on: windows-2025
     strategy:
       fail-fast: false
       matrix:
-        trades: ["new-stock"]
-    timeout-minutes: 133
+        # A stallholder may spend up to 15 simulated seconds putting goods
+        # down before the reply. Record the occupied worker independently.
+        scene: [shop+inside]
+    # Both stall and work can spend the full visit on a busy seller.
+    # The paired shop visit renders an outdoor reply and the interior in
+    # one session. Leave time for the cold import, clean exit and previews.
+    timeout-minutes: ${{ (matrix.scene == 'stall' || matrix.scene == 'work' || matrix.scene == 'shop+inside') && 55 || 45 }}
     defaults:
       run:
         shell: pwsh
         working-directory: godot
     env:
-      SUBJECT: ea8b8f7baa9a0a7b19a0302546a769d0f9913d16
-      TRADES: ${{ matrix.trades }}
+      SCENE: ${{ matrix.scene }}
       DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+      DOTNET_NOLOGO: "1"
+
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-          ref: ${{ env.SUBJECT }}
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-          path: probe
-      - name: Verify the pinned tree and stage the shop visit only
+          ref: 25f1e2412528d5375b70e3a4f7fcb4f7f0c07ab9
+      - name: Require the pinned shop revision
         run: |
-          if ((git rev-parse HEAD) -ne $env:SUBJECT) { throw 'Wrong subject' }
-          Write-Host "SHOP SOURCE $env:SUBJECT"
-          Copy-Item ../probe/godot/tools/check-shop-visit.gd tools/check-shop-visit.gd
+          if ((git rev-parse HEAD) -ne '25f1e2412528d5375b70e3a4f7fcb4f7f0c07ab9') { throw 'Wrong revision' }
+
       - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: "10.0.x"
@@ -58,34 +59,132 @@ jobs:
           "GODOT=$($editors[0].FullName)" >> $env:GITHUB_ENV
           git rev-parse HEAD
 
-      - name: Restore matching imported assets
+      - name: Find the last import
         uses: ./.github/actions/last-import
+
       - name: Import assets and build debug on Windows
         run: |
           & $env:GODOT --headless --path . --import
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           dotnet build Everest.csproj -c Debug --nologo -warnaserror
 
-      - name: Inspect the working bays, 15 sample trays and printed goods in the city
-        timeout-minutes: 114
+      # Real 60 Hz simulation under fixed time. The desktop renderer is allowed to
+      # use WARP. Output is suitable for pose inspection and not hardware FPS claims.
+      - name: Talk to a visitor and a keeper, watch a group, ask a guide and leave
+        timeout-minutes: ${{ (matrix.scene == 'stall' || matrix.scene == 'work' || matrix.scene == 'shop+inside') && 38 || 24 }}
         run: |
-          Add-Type -AssemblyName System.Windows.Forms
-          $desktop = [System.Windows.Forms.SystemInformation]::VirtualScreen
-          if ([System.Windows.Forms.Cursor]::Clip -ne $desktop) { throw 'Unexpected cursor limits' }
-          $env:SHOP_VIEWS = (New-Item -ItemType Directory "$env:RUNNER_TEMP/views").FullName
-          $log = Join-Path $env:RUNNER_TEMP shops.log
-          & $env:GODOT --path . --display-driver windows --rendering-method mobile --rendering-driver d3d12 --audio-driver Dummy --windowed --resolution 1280x720 --fixed-fps 8 --script res://tools/check-shop-visit.gd -- --quality=medium 2>&1 | Tee-Object -FilePath $log
-          $result = $LASTEXITCODE
-          $after = [System.Windows.Forms.Cursor]::Clip
-          Write-Host "SHOP EXIT code=$result cursor=$after desktop=$desktop"
+          $out = New-Item -ItemType Directory "$env:RUNNER_TEMP\conversations"
+          $env:EVEREST_KTM_BAZAAR = $out.FullName
+          $env:EVEREST_KTM_CROWD = "0,talk:$env:SCENE"
+          $env:EVEREST_KTM_HOUR = '10'
+          $env:EVEREST_KTM_EVERY = '6'
+          $env:EVEREST_KTM_VIEW = 'own'
+          $log = Join-Path $env:RUNNER_TEMP conversation.log
+          & $env:GODOT --path . --display-driver windows --rendering-method mobile --rendering-driver d3d12 --audio-driver Dummy --windowed --resolution 960x540 --fixed-fps 60 res://scenes/kathmandu.tscn -- --quality=high 2>&1 |
+            Tee-Object -FilePath $log
+          $status = $LASTEXITCODE
           $lines = Get-Content $log
-          if ($result -or $after -ne $desktop -or (Get-Process 'Godot_v*' -ErrorAction SilentlyContinue)) { throw 'Shutdown failed' }
-          $n = $env:TRADES.Split(',').Count
-          if ($lines -cnotcontains 'SHOP TOUR failures=0' -or ($lines -match '^SHOP VIEW ').Count -ne 70 -or ($lines -match '^SHOP RETURN .* slide=0(\.0+)? out=false').Count -ne 15 -or ($lines -match '^(SCRIPT |SHADER )?ERROR:')) { throw 'Shop visit failed' }
+          $lines -cmatch '^KTM CROWD ' | Set-Content "$out\poses.txt"
+          Write-Host "Conversation exit $status at $(git rev-parse HEAD)"
+          if ($status -or $lines -cnotcontains 'KTM CROWD PASS' -or $lines -match '^((SCRIPT|SHADER) )?ERROR:') { throw 'Conversation checks failed' }
+          if (Get-Process 'Godot_v*' -ErrorAction SilentlyContinue) { throw 'Godot is still running' }
+
+      - name: Sample first-person frames from the same run
+        if: always()
+        run: |
+          $out = "$env:RUNNER_TEMP\conversations"
+          foreach ($shot in 'stands-006','stands-010','stands-025','stands-041','stands-068','shop-002','shop-005','shop-007','shop-009','shop-015','shop-022','shop-032','shop-040','shop-056','shop-078','inside-008','inside-015','inside-023','inside-034','stall-034','stall-043','stall-057','work-032','company-002','company-016','company-030','guide-023','guide-030','guide-032','guide-035','guide-041','guide-048') {
+            $path = Join-Path $out "$shot.jpg"
+            if (!(Test-Path -LiteralPath $path)) { continue }
+            $encoded = [Convert]::ToBase64String([IO.File]::ReadAllBytes($path))
+            for ($i = 0; $i -lt $encoded.Length; $i += 6000) {
+              Write-Host ("PHOTO $shot " + $encoded.Substring($i,[Math]::Min(6000,$encoded.Length-$i)))
+            }
+          }
+      - name: Check game views and make 1x previews for review
+        if: always()
+        run: |
+          $out = "$env:RUNNER_TEMP\conversations"
+          python -m pip install --only-binary=:all: Pillow
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          @'
+          from os import environ
+          from pathlib import Path
+          from PIL import Image
+
+          root = Path(environ['RUNNER_TEMP']) / 'conversations'
+          for name, minimum in [('stands', 110), ('shop', 110), ('inside', 55), ('stall', 110), ('work', 110), ('company', 30), ('guide', 25)]:
+              if name not in environ['SCENE'].split('+'):
+                  continue
+              frames = []
+              for i, path in enumerate(sorted(root.glob(f'{name}-*.jpg'))):
+                  if path.stem != f'{name}-{i:03}':
+                      raise ValueError(f'Gap before {path.name}')
+                  with Image.open(path) as frame:
+                      if frame.size != (960, 540) or frame.resize((32, 18)).getcolors(16):
+                          raise ValueError(f'Unexpected dimensions or empty frame: {path.name}')
+                      frames.append(frame.resize((640, 360)))
+              if len(frames) < minimum:
+                  raise ValueError(f'Incomplete {name} sequence: {len(frames)}')
+              print(name, len(frames), 'frames, 10 frames per simulated second')
+              frames[0].save(root / f'{name}.gif', save_all=True, append_images=frames[1:], duration=100, loop=0)
+              # A GIF encoder can combine identical frames. Check the decoded
+              # playback clock including holds, then print one strip per second
+              # for the four sellers so a reviewer can inspect every interval.
+              with Image.open(root / f'{name}.gif') as preview:
+                  elapsed = 0
+                  for i in range(preview.n_frames):
+                      preview.seek(i)
+                      duration = preview.info.get('duration', 0)
+                      if duration <= 0 or duration % 100:
+                          raise ValueError(f'Bad delay in {name} at frame {i}')
+                      elapsed += duration
+                  if elapsed != len(frames) * 100:
+                      raise ValueError(f'Bad playback duration for {name}')
+                  print(name, '1x playback duration (ms)', elapsed)
+          '@ | python -
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+
+      - name: Show the sellers in order at 100 ms intervals
+        if: matrix.scene == 'shop+inside' || matrix.scene == 'stall' || matrix.scene == 'work'
+        run: |
+          Add-Type -AssemblyName System.Drawing
+          foreach ($name in $env:SCENE.Split('+')) {
+            $files = @(Get-ChildItem "$env:RUNNER_TEMP\conversations\$name-*.jpg" | Sort-Object Name)
+            for ($i = 0; $i -lt $files.Count; $i += 10) {
+              $count = [Math]::Min(10,$files.Count - $i)
+              $sheet = [Drawing.Bitmap]::new(160 * $count,216)
+              $canvas = [Drawing.Graphics]::FromImage($sheet)
+              $bytes = [IO.MemoryStream]::new()
+              try {
+                for ($j = 0; $j -lt $count; $j++) {
+                  $frame = [Drawing.Image]::FromFile($files[$i+$j].FullName)
+                  $tile = [Drawing.Rectangle]::new(160 * $j,0,160,216)
+                  try { $canvas.DrawImage($frame,$tile,280,0,400,540,[Drawing.GraphicsUnit]::Pixel) }
+                  finally { $frame.Dispose() }
+                }
+                $sheet.Save($bytes,[Drawing.Imaging.ImageFormat]::Jpeg)
+                $data = [Convert]::ToBase64String($bytes.ToArray())
+                for ($k = 0; $k -lt $data.Length; $k += 6000) {
+                  Write-Host ("STRIP $name-$i " + $data.Substring($k,[Math]::Min(6000,$data.Length-$k)))
+                }
+              } finally { $bytes.Dispose(); $canvas.Dispose(); $sheet.Dispose() }
+            }
+          }
+
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: shop-samples-${{ env.SUBJECT }}
-          path: ${{ runner.temp }}/views/*.png
+          name: shop-cabinet-25f1e2412528d5375b70e3a4f7fcb4f7f0c07ab9
+          path: |
+            ${{ runner.temp }}/conversations/stands-*.jpg
+            ${{ runner.temp }}/conversations/shop-*.jpg
+            ${{ runner.temp }}/conversations/inside-*.jpg
+            ${{ runner.temp }}/conversations/stall-*.jpg
+            ${{ runner.temp }}/conversations/work-*.jpg
+            ${{ runner.temp }}/conversations/company-*.jpg
+            ${{ runner.temp }}/conversations/guide-*.jpg
+            ${{ runner.temp }}/conversations/*.gif
+            ${{ runner.temp }}/conversations/poses.txt
           retention-days: 7
           if-no-files-found: error
