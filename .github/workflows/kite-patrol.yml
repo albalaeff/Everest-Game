@@ -1,4 +1,4 @@
-name: Black kite fishing recovery
+name: Black kite talons at the waterline
 on:
   push:
     branches: [qa/923-kite-patrol]
@@ -62,6 +62,7 @@ jobs:
           if (!$file.Contains($select) -or !$file.Contains($view)) { throw 'Debug camera changed' }
           $file = $file.Replace($select, 'who = birds.Air.Kites.Find(k => k.Doing == Soaring.Stoop && k.Going.Y < -1 && Math.Abs(k.At.X - birds.Air.River.X) < 3 && k.At.Y < birds.Air.River.Water + 5);')
           $file = $file.Replace($view, 'if (who is Kite kite) GD.Print(FormattableString.Invariant($"RECOVERY {i} {Engine.GetPhysicsFrames()} {kite.Doing} {kite.At.Y - birds.Air.River.Water:F6} {kite.Going.Y:F6} {kite.At.Y + Math.Min(kite.Pose.LeftFoot.At.Y, kite.Pose.RightFoot.At.Y) * kite.Size - birds.Air.River.Water:F6} {kite.Holding} {kite.At.Y + Math.Min(kite.Pose.LeftFoot.At.Y, kite.Pose.RightFoot.At.Y) - birds.Air.River.Water:F6} {kite.Size:F4} {kite.At}"));' + [Environment]::NewLine + '            ' + $view)
+          $file = $file.Replace('var at = G(who.At) + Vector3.Up * .05f;', 'var at = G(who.At) - Vector3.Up * .075f;')
           Set-Content -LiteralPath $check -Value $file
           git diff
       - name: Import assets and build debug on Windows
@@ -73,7 +74,7 @@ jobs:
         timeout-minutes: 27
         env:
           EVEREST_KTM_HOUR: "9"
-          EVEREST_KTM_SHOTS: "recovery:%Stoop:122,0.78,2.7:32:0:120,1"
+          EVEREST_KTM_SHOTS: "recovery:%Stoop:-55,0.06,1.45:25:0:80,1"
         run: |
           $env:EVEREST_KTM_BAZAAR=(New-Item -ItemType Directory "$env:RUNNER_TEMP\flight").FullName
           $log = Join-Path $env:RUNNER_TEMP kite.log
@@ -84,7 +85,7 @@ jobs:
           $frames = @(Get-ChildItem "$env:EVEREST_KTM_BAZAAR\recovery\*.jpg" | Sort-Object Name)
           $trace = @($lines -match '^RECOVERY ')
           $trace | Set-Content "$env:EVEREST_KTM_BAZAAR\trace.txt"
-          if ($frames.Count -ne 120 -or $trace.Count -ne 120 -or !($trace -match ' Stoop ') -or !($trace -match ' Climb ')) { throw 'Missing dive recovery' }
+          if ($frames.Count -ne 80 -or $trace.Count -ne 80 -or !($trace -match ' Stoop ') -or !($trace -match ' Climb ')) { throw 'Missing dive recovery' }
           $start = [long]($trace[0] -split ' ')[2]
           $contact = $null
           $peak = 0.0
@@ -105,22 +106,22 @@ jobs:
           Write-Host "Largest vertical speed change per tick: $peak m/s"
           Get-FileHash $frames.FullName -Algorithm SHA256 | ForEach-Object { "$($_.Hash)  $(Split-Path $_.Path -Leaf)" } | Set-Content "$env:EVEREST_KTM_BAZAAR\sha256.txt"
 
-      - name: Inspect two seconds of motion at 1x and make frame sheets
+      - name: Inspect the lower view at 1x and make frame sheets
         if: always()
         run: |
           $root = "$env:RUNNER_TEMP\flight"
-          if (!(Test-Path "$root\recovery\119.jpg")) { throw 'Missing frames' }
+          if (!(Test-Path "$root\recovery\079.jpg")) { throw 'Missing frames' }
           python -m pip install --only-binary=:all: imageio-ffmpeg==0.6.0
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           $ffmpeg = python -c 'import imageio_ffmpeg as f; print(f.get_ffmpeg_exe())'
           & $ffmpeg -loglevel error -framerate 60 -i "$root\recovery\%03d.jpg" -an -pix_fmt yuv420p -crf 15 "$root\catch.mp4"
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           & $ffmpeg -loglevel error -re -i "$root\catch.mp4" -progress pipe:1 -vf "crop=600:400,scale=320:-2,tile=5x4" -fps_mode passthrough "$root\sequence-%02d.png"
-          if ($LASTEXITCODE -or @(Get-ChildItem "$root\sequence-*.png").Count -ne 6) { throw 'Incomplete frame sheets' }
+          if ($LASTEXITCODE -or @(Get-ChildItem "$root\sequence-*.png").Count -ne 4) { throw 'Incomplete frame sheets' }
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: black-kite-recovery
+          name: black-kite-talons
           path: ${{ runner.temp }}/flight/
           retention-days: 2
           if-no-files-found: error
