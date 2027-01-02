@@ -107,7 +107,18 @@ public class KiteTests(ITestOutputHelper output)
             foreach (var k in sky.Kites)
             {
                 seen[k.Doing] = seen.GetValueOrDefault(k.Doing) + 1;
-                caught += k.Cues.Count(c => c.What == "splash");
+                foreach (var cue in k.Cues.Where(c => c.What == "splash"))
+                {
+                    var a = k.Pose.LeftFoot.At;
+                    var b = k.Pose.RightFoot.At;
+                    var foot = a.Y < b.Y ? a : b;
+                    var tip = k.At + foot * k.Size;
+                    Assert.True(k.Holding && k.Doing == Soaring.Climb);
+                    Assert.True(k.At.Y + foot.Y <= Bagmati.Water);
+                    Assert.InRange(tip.Y - Bagmati.Water, -.03f, 0);
+                    Assert.Equal(tip with { Y = Bagmati.Water }, cue.At);
+                    caught++;
+                }
                 k.Cues.Clear();
                 far = Math.Max(far, Vector3.Distance(k.At, new(477, 40, 0)));
             }
