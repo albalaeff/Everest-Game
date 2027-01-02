@@ -36,6 +36,6 @@ void fragment() {
         if (linen) ink *= .97 + .03 * cos(37. * UV.x + 1.2 * UV.y);
     }
     ALBEDO = ink;
-    ROUGHNESS = enamel ? .38 : (linen || paper ? .93 : .64);
-    SPECULAR = enamel ? .46 : .22;
+    ROUGHNESS = enamel ? .54 : (linen || paper ? .93 : .64);
+    SPECULAR = enamel ? .28 : .22;
 }

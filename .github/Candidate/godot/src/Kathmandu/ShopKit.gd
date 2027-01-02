@@ -26,6 +26,7 @@ var _frame := Transform3D.IDENTITY
 var _limit: float
 var _near: float
 var cast_shadows := true
+var interior := false
 
 func _init(parent: Node3D, limit: float, near := NEAR) -> void:
     _near = near
@@ -57,10 +58,13 @@ static func _open_library() -> void:
     solid.set_shader_parameter("fabric_scan", load("res://climbers/cloth/cloth.jpg"))
     solid.set_shader_parameter("prints", load("res://textures/shop_goods.jpg"))
     solid.set_shader_parameter("walls", load("res://textures/shop_walls.jpg"))
+    var labels := load("res://textures/shop_parcels.jpg")
+    solid.set_shader_parameter("parcels", labels)
     var glass := ShaderMaterial.new()
     glass.shader = load("res://shaders/shop_glass.gdshader")
     _far = ShaderMaterial.new()
     _far.shader = load("res://shaders/shop_far.gdshader")
+    _far.set_shader_parameter("parcels", labels)
     _far.set_shader_parameter("prints", load("res://textures/shop_goods.jpg"))
     _far.set_shader_parameter("walls", load("res://textures/shop_walls.jpg"))
     for path in [LIBRARY, "res://goods/ValleyGoods.glb"]:
@@ -83,9 +87,13 @@ static func bounds(good: String) -> AABB:
 
 # One modelled good, standing on p or hanging from it. Print picks its label or pattern, dye its
 # own colour, light how much of the room's light reaches its place on the shelf.
-func thing(good: String, p: Vector3, turn := Vector3.ZERO, print_ := 0, dye := "ffffff", light := 1., size := 1.) -> void:
+func thing(good: String, p: Vector3, turn := Vector3.ZERO, print_ := 0, dye := "ffffff", light := 1., size := 1., focus := false) -> void:
     if _goods.is_empty():
         _open_library()
+    # A single near-eye edition at the working counter, inspection tray or front of a table.
+    # Keep its own bounds in the placement checks and use native mesh LODs at distance.
+    if focus:
+        good += "_fine"
     var pose := _frame * Transform3D(Basis.from_euler(turn).scaled(Vector3.ONE*size), p)
     var c := Color(dye)
     var here: Dictionary = _things.get_or_add(_bay, {})
@@ -341,7 +349,7 @@ func placed() -> Array:
     for here in _things.values():
         for good in here:
             for record in here[good]:
-                all.append([good, record[0] * bounds(good), record[1]])
+                all.append([good.trim_suffix("_fine"), record[0] * bounds(good), record[1]])
     return all
 
 # The bounds of all that has been placed and not flushed yet and reaches into a room.
@@ -362,6 +370,105 @@ func inside(room: AABB) -> Array[AABB]:
                     all.append(own)
     return all
 
+# One shared mesh per round fitting batch. Only walk-in rooms opt in. Keep
+# batches containing only small hardware on a lighter cut.
+static var _round_meshes := {}
+
+static func _round_fitting(index: int, pieces: Array) -> Mesh:
+    var ball := index == 1
+    var sides := 32
+    for piece in pieces:
+        var pose: Transform3D = piece[0]
+        var size := pose.basis.get_scale()
+        if maxf(size.x, size.z) >= .08 or (ball and size.y >= .08):
+            sides = 64
+            break
+    var key := Vector2i(index, sides)
+    if not _round_meshes.has(key):
+        _round_meshes[key] = _turned_mesh(ball, sides)
+    return _round_meshes[key]
+
+# Turn a profile from bottom to top inside the original unit bounds. Each row
+# holds radius, height and the radial and vertical components of its normal.
+static func _turned_mesh(ball: bool, sides: int) -> ArrayMesh:
+    var profile: Array[Vector4] = []
+    if ball:
+        var bands := 32 if sides == 64 else 12
+        for j in range(1, bands):
+            var a := PI * j / bands
+            var r := sin(a)
+            var y := -cos(a)
+            profile.append(Vector4(.5*r, .5*y, r, y))
+    else:
+        # Ease the two shoulders, keeping both bearing faces perfectly flat.
+        var inset := .49
+        var diagonal := sqrt(.5)
+        var mid := lerpf(inset, .5, diagonal)
+        profile.append(Vector4(inset, -.5, 0, -1))
+        if sides == 64:
+            profile.append(Vector4(mid, -mid, diagonal, -diagonal))
+        profile.append(Vector4(.5, -inset, 1, 0))
+        profile.append(Vector4(.5, inset, 1, 0))
+        if sides == 64:
+            profile.append(Vector4(mid, mid, diagonal, diagonal))
+        profile.append(Vector4(inset, .5, 0, 1))
+    var points := PackedVector3Array([Vector3.DOWN*.5])
+    var normals := PackedVector3Array([Vector3.DOWN])
+    for i in sides:
+        var angle := TAU * i / sides
+        var radial := Vector3(cos(angle), 0, sin(angle))
+        for row in profile:
+            points.append(radial*row.x + Vector3.UP*row.y)
+            normals.append(radial*row.z + Vector3.UP*row.w)
+    points.append(Vector3.UP*.5)
+    normals.append(Vector3.UP)
+
+    var arrays := []
+    arrays.resize(Mesh.ARRAY_MAX)
+    arrays[Mesh.ARRAY_VERTEX] = points
+    arrays[Mesh.ARRAY_NORMAL] = normals
+    var rows := profile.size()
+    arrays[Mesh.ARRAY_INDEX] = _turned_faces(ball, sides, rows, 1)
+    var lods := {
+        .006: _turned_faces(ball, sides, rows, 2),
+        .022: _turned_faces(ball, sides, rows, 4)
+    }
+    var mesh := ArrayMesh.new()
+    mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], lods)
+    return mesh
+
+# Coarser levels share the poles, equator and rims. The last spoke wraps
+# directly to the first so the highlight has no split down the side.
+static func _turned_faces(ball: bool, sides: int, rows: int, stride: int) -> PackedInt32Array:
+    var keep := range(rows)
+    if ball:
+        var step := mini(stride, 2) if sides == 32 else stride
+        keep = range(step-1, rows, step)
+    elif rows == 6 and stride > 1:
+        keep = [0, 2, 3, 5]
+    var top := 1 + sides*rows
+    var faces := PackedInt32Array()
+    for i in range(0, sides, stride):
+        var a := 1 + i*rows
+        var b := 1 + ((i+stride) % sides)*rows
+        var prev: int = keep[0]
+        faces.append(0)
+        faces.append(b+prev)
+        faces.append(a+prev)
+        for j in range(1, keep.size()):
+            var row: int = keep[j]
+            faces.append(a+prev)
+            faces.append(b+prev)
+            faces.append(a+row)
+            faces.append(a+row)
+            faces.append(b+prev)
+            faces.append(b+row)
+            prev = row
+        faces.append(a+prev)
+        faces.append(b+prev)
+        faces.append(top)
+    return faces
+
 func flush() -> void:
     for index in _items.size():
         var pieces: Array = _items[index]
@@ -371,7 +478,7 @@ func flush() -> void:
         multi.transform_format = MultiMesh.TRANSFORM_3D
         multi.use_colors = true
         multi.use_custom_data = true
-        multi.mesh = _shapes[index]
+        multi.mesh = _round_fitting(index, pieces) if interior and index != 0 else _shapes[index]
         multi.instance_count = pieces.size()
         for i in pieces.size():
             multi.set_instance_transform(i, pieces[i][0])

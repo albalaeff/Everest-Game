@@ -66,7 +66,7 @@ public partial class City
                 if (!face.IsVisibleInTree()) throw new InvalidOperationException("Invisible "+name);
                 await Photo(name,eyePoint,at,lens);
             }
-            await Inspect(GetNode<MeshInstance3D>("Terminal_en"),"terminal",22,41);
+            await Inspect(GetNode<MeshInstance3D>("Terminal_en"),"terminal",25,49);
             await Inspect(GetNode<MeshInstance3D>("ToCity"),"to-city",14,49);
             await Inspect(GetNode<MeshInstance3D>("ToAirport"),"inbound",17,43);
             var posts = FindChildren("ShechenSign*", "MeshInstance3D", true, false).Cast<MeshInstance3D>().ToArray();
@@ -74,7 +74,7 @@ public partial class City
             foreach (var board in posts)
             {
                 bool wall = board.Name.ToString().EndsWith("4");
-                await Inspect(board,board.Name, wall ? 2.65f : 5.6f,wall ? 49 : 33);
+                await Inspect(board,board.Name, wall ? 2.95f : 3.8f,wall ? 49 : 45);
             }
             foreach (var room in _valley.Stores)
             {
@@ -82,13 +82,13 @@ public partial class City
                 int layout = room.Get("_layout").AsInt32();
                 string visit = trade+layout;
                 if (visit is not ("pharmacy1" or "butcher0" or "butcher1" or "butcher2" or "produce0" or "trek0" or "oxygen1" or "cafe0" or "mobile0" or "tea1" or "textile2" or "mithai0" or "books2")) continue;
-                Stand(room.ToGlobal(new Vector3(0,.06f,-3.37f)),room.GlobalRotation.Y,0);
+                Stand(room.ToGlobal(new Vector3(0,.06f,-1.62f)),room.GlobalRotation.Y,0);
                 await Wait(12);
                 var printed = room.FindChildren("Print*", "MeshInstance3D",true,false).Cast<MeshInstance3D>().ToArray();
                 GD.Print($"INK {visit} {room.Name} {room.GlobalPosition} {string.Join(',',printed.Select(s=>s.Name.ToString()))}");
                 var face = printed.FirstOrDefault(s => s.Name.ToString() == (trade switch {
                     "pharmacy"=>"Print5", "butcher"=>"Print"+(6+layout), "produce"=>"Print9",
-                    "trek"=>"Print12", "textile"=>"Print21", "mobile"=>"Print23",_=>"Print19"
+                    "trek"=>"Print12", "textile"=>"Print21", "mobile"=>"Print23","cafe"=>"Print26","mithai"=>"Print20",_=>"Print19"
                 }));
                 if (face != null)
                 {

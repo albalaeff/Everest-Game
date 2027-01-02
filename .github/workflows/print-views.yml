@@ -4,6 +4,7 @@ on:
     branches: ["qa/933-press"]
 permissions:
   contents: read
+  actions: read
 jobs:
   views:
     runs-on: windows-2025
@@ -18,28 +19,40 @@ jobs:
           persist-credentials: false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: 601365e7376c1e9060786f50f634c9b41914ad5c
+          ref: b928f64d804c8ad9fb1a12c3fbce4d25a909df1a
           path: scene
           persist-credentials: false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: 548723676e0ffc7385166858d28d2cfc287a2d8a
+          ref: 1739eb4606894fe3628e64226aa4c2b19a53015e
           path: shop
           persist-credentials: false
           sparse-checkout: |
             godot/src/Kathmandu
-            godot/tools
+            godot/goods
+            godot/shaders
       - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          name: packets
+          github-token: ${{ github.token }}
+          run-id: 53226114866
+          path: proof
       - name: Connect the camera tour to the selected revision
         working-directory: .
         run: |
           git -C scene rev-parse HEAD
           git -C shop rev-parse HEAD
-          foreach ($file in "ShopInteriors.cs","Frontage.cs","ShopShutter.gd","Valley.cs","Valley.Houses.cs") {
-            Copy-Item "shop/godot/src/Kathmandu/$file" "scene/godot/src/Kathmandu/$file"
+          Copy-Item shop/godot/src/Kathmandu/ShopParcels.gd* scene/godot/src/Kathmandu/
+          Copy-Item shop/godot/goods/ValleyGoods.glb scene/godot/goods/
+          foreach ($file in "shop_far.gdshader","shop_goods.gdshader","shop_sheets.gdshaderinc") {
+            Copy-Item "shop/godot/shaders/$file" "scene/godot/shaders/$file"
           }
+          git -C shop show HEAD:godot/textures/shop_parcels.jpg.import | Set-Content scene/godot/textures/shop_parcels.jpg.import -Encoding utf8
+          Copy-Item proof/scene/godot/textures/shop_parcels.jpg scene/godot/textures/
+          if ((git hash-object --no-filters scene/godot/textures/shop_parcels.jpg) -ne '834f676e29a301a552779cffb989edd44015db74') { throw "Invalid stock" }
           Copy-Item .github/Candidate/godot/* scene/godot/ -Recurse -Force
           Copy-Item .github/Press/*.py scene/godot/tools
           Copy-Item godot/tests/*LetteringTests.cs scene/godot/tests
