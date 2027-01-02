@@ -65,6 +65,15 @@ func check_expedition(room: ROOM, trade: String, layout: int) -> void:
             check(not other.intersects(item), "Overlapping " + good + " in " + label)
         goods.append(item)
         levels[roundi(foot.y*10)] = true
+    if trade == "kirana":
+        var scales := 0
+        for piece in detail.placed():
+            if piece[0] == "scale":
+                scales += 1
+                var surface: AABB = piece[1]
+                check(absf(surface.get_center().x - (1-layout)*1.098 + .196) < .03,
+                    "Scale does not follow the weighing desk " + label)
+        check(scales == (0 if layout == 2 else 1),"Wrong weighing bay " + label)
     parent.free()
     # Count only the bay's real models in the assembled room. Window stock
     # lives below Stock and distant substitutions have a positive range start.
@@ -119,20 +128,26 @@ func check_bay(room: ROOM, trade: String, layout: int) -> void:
     const Kit = preload("res://src/Kathmandu/ShopKit.gd")
     const Market = preload("res://src/Kathmandu/ShopMarket.gd")
     const Dining = preload("res://src/Kathmandu/ShopDining.gd")
+    const Service = preload("res://src/Kathmandu/ShopService.gd")
+    var service := trade in Service.LIGHTS
     var food := trade in Dining.LIGHTS
     var label := "%s #%d" % [trade,layout]
     var side := -1 if layout == 1 else 1
     var parent := Node3D.new()
     var frame := Kit.new(parent,105.)
     var detail := Kit.new(parent,38.)
-    if food:
+    if service:
+        Service.new().furnish(frame,detail,trade,layout)
+    elif food:
         Dining.new().furnish(frame,detail,trade,layout)
     else:
         Market.new().furnish(frame,detail,trade,layout)
     var supports := frame.placed()
     var limits := AABB(Vector3(-1.76,0,-.351),Vector3(3.52,2.70,1.471))
     var signature: String = {"books":"map_folded","produce":"nanglo","craft":"bowl_sing",
-        "momo":"bottle_drink","tea":"tea_glass","mithai":"sweet_box"}[trade]
+        "momo":"bottle_drink","tea":"tea_glass","mithai":"sweet_box",
+        "mobile":"phone","barber":"towel_fold","pharmacy":"medicine_box",
+        "tailor":"cone","textile":"shawl_fold","butcher":"price_card","cafe":"cup_dry"}[trade]
     var packed: Array[AABB] = []
     var counts := {}
     for piece in supports + detail.placed():
@@ -145,7 +160,7 @@ func check_bay(room: ROOM, trade: String, layout: int) -> void:
         for other in packed:
             check(not box.intersects(other),"Stock overlap %s %s %s" % [label,name_,box])
         packed.append(box)
-        if name_ in Market.Stock.MASKS:
+        if name_ in Market.Stock.MASKS or name_ == "shawl_hang":
             continue
         var foot := box.get_center()
         foot.y = box.position.y
@@ -164,24 +179,51 @@ func check_bay(room: ROOM, trade: String, layout: int) -> void:
     check(actual == counts.get(signature,0) and actual >= 5,"Missing stock " + label)
     if trade == "produce":
         check(counts.get("scale",0) == 1 and not detail._heaps.is_empty(),"Missing weigh station or crops " + label)
+    if trade == "textile":
+        check(counts.get("shawl_hang",0) == [9,9,6][layout] and counts.get("bolt_flat",0) == [0,0,36][layout],
+            "Missing handloom display " + label)
+    if trade == "cafe":
+        check(counts.get("book",0) == [12,0,0][layout] and counts.get("tray_croissant",0) == [0,2,0][layout]
+            and counts.get("radio",0) == [0,0,1][layout], "Missing cafe fittings " + label)
+    if trade == "tailor":
+        check(counts.get("sewing",0) == (2 if layout == 2 else 1),"Missing sewing station " + label)
+    if trade == "butcher":
+        check(counts.get("scale",0) == 1 and counts.get("price_card",0) == 12 and counts.get("chicken",0) == 12
+            and counts.get("cuts",0) == 4 and counts.get("sausages",0) == 6, "Missing cold case or scale " + label)
+    if service:
+        var required: Dictionary = {
+            "barber":{"chair":[2,1,1][layout],"washbasin":[0,0,1][layout],
+                "clippers":[2,1,1][layout],"chair_wood":[0,1,0][layout]},
+            "mobile":{"pane":[0,1,0][layout],"phone":6},
+            "pharmacy":{}
+        }[trade]
+        for item in required:
+            check(counts.get(item,0) == required[item], "Service equipment %s %s" % [label,item])
+        if trade == "pharmacy":
+            check(counts.get("medicine_box",0) >= 36 and counts.get("syrup",0) >= 4 and counts.get("pills",0) >= 4,
+                "Dispensary stock " + label)
+        if trade == "mobile":
+            check(counts.get("card_case",0) >= 3 and counts.get("charger",0) >= 2,"Repair stock " + label)
+        check(is_equal_approx(room._lamp.position.z,-3.37+side*Service.station(layout)),"Station light " + label)
     if food:
         var required: Dictionary = {
             "momo":{"steamer":1,"wok":1,"thali":1,"momo_plate":1},
             "tea":{"kettle":1,"radio":1,"tea_glass":6,"jar_big":6},
             "mithai":{"scale":1,"sweet_box":21,"price_card":18},
+            "cafe":{"espresso":1,"grinder":1},
         }[trade]
         for item in required:
             check(counts.get(item,0) == required[item],"Service stock %s %s" % [label,item])
         if trade == "mithai":
             for item in Dining.TRAYS:
                 check(counts.get("tray_"+item,0) > 0,"Missing tray %s %s" % [label,item])
-        else:
+        elif trade in ["momo","tea"]:
             var outlet: Vector3 = room._steam.position
             var source := Dining.steam(trade,layout)
             check(is_equal_approx(outlet.z,-3.37+side*source.x) and is_equal_approx(outlet.y,source.y)
                 and is_equal_approx(side*outlet.x,room.half_width()-.52-source.z),"Misplaced steam " + label)
         check(is_equal_approx(room._lamp.position.z,-3.37+side*Dining.station(layout)),"Task light alignment " + label)
-    var edges: Array = Market.CABINETS if food else Market.JOINTS[trade]
+    var edges: Array = Market.CABINETS if food or service else Market.JOINTS[trade]
     var fronts := frame.front_depths(edges)
     var fine := detail.front_depths(edges)
     var near := -INF
@@ -206,18 +248,21 @@ func check_bay(room: ROOM, trade: String, layout: int) -> void:
                     break
         check(fitted,"Incorrect bay contact %s section %d" % [label,i])
     check(near-far > .15,"No approach recess " + label)
+    if trade in ["textile","tailor","butcher","cafe"]:
+        check(absf(recess-Dining.station(layout)) < .04,"Misplaced worktop recess " + label)
     # A 64 cm corridor accommodates the 59.2 cm player across the approach.
     # Sweep from the centre aisle to within 4 cm of the inset front.
     if trade != "books":
         var offset: float = [ -1.108,1.108,0. ][layout] if trade == "produce" else 0.
-        if food:
+        if food or service or trade in ["textile","tailor","butcher"]:
             offset = recess
         var reach := room.half_width()-.52-far-.04
         var lane := AABB(Vector3(minf(0.,side*reach),.10,-3.37+side*offset-.32),Vector3(reach,1.9,.64))
         for shape in room._solid.get_children():
             var box: AABB = shape.transform * AABB(-shape.shape.size/2,shape.shape.size)
             check(not box.intersects(lane),"Blocked inset " + label)
-    check(room._lamp.position.x*side > .5 and room._lamp.light_color.is_equal_approx(Color(Dining.LIGHTS[trade] if food else Market.LIGHTS[trade])), "Task lighting " + label)
+    var lights := Service.LIGHTS if service else (Dining.LIGHTS if food else Market.LIGHTS)
+    check(room._lamp.position.x*side > .5 and room._lamp.light_color.is_equal_approx(Color(lights[trade])), "Task lighting " + label)
     print("SHOP FOOD " if food else "SHOP MARKET ",label," ",counts," projection=",far,"..",near)
     parent.free()
 
@@ -265,7 +310,41 @@ func check_local(room: ROOM, trade: String, layout: int) -> void:
     print("SHOP LOCAL ",label," items=",goods.size()," sample=",sample[0])
     parent.free()
 
-func check_food_tiers(room: ROOM, label: String) -> void:
+func check_sample(room: ROOM, label: String) -> void:
+    var parent := Node3D.new()
+    var kit := ROOM.Kit.new(parent,19.)
+    room._tray_good(kit)
+    var pieces := kit.placed()
+    check(pieces.size() == 1,"Expected a single supported sample " + label)
+    for piece in pieces:
+        var box: AABB = piece[1]
+        check(AABB(Vector3(-.279,.035,-.21),Vector3(.558,.46,.40)).encloses(box)
+            and absf(box.position.y-.036) < .0002, "Sample off tray " + label)
+    parent.free()
+
+# Keep all nine full supplier builds under test, then exercise the six
+# narrower showroom versions that share their stock but never take payment.
+func check_showroom(trade: String, layout: int) -> void:
+    var label := "%s #%d" % [trade,layout]
+    var room := ROOM.new()
+    room.build(trade,layout,5.4,false)
+    root.add_child(room)
+    var buyer := Vector3(.1,1.63,-4.73)
+    room.visit(buyer,.2)
+    check_sample(room,label)
+    check(room.can_inspect(buyer),"Missing supplier sample " + label)
+    room.inspect_sample(buyer)
+    room.visit(buyer,.61)
+    check(room._offered and room._slide == 1.,"Could not present " + label)
+    room.inspect_sample(buyer)
+    room.visit(buyer,.61)
+    check(not room._offered and room._slide == 0.,"Could not return " + label)
+    room.paid(600)
+    check(room._receipt == 0.,"Showroom accepts a payment " + label)
+    check_tiers(room,label)
+    room.free()
+
+func check_tiers(room: ROOM, label: String) -> void:
     # Walk out through each threshold and back. Keep the different
     # leave / return distances, including an unloaded shell on the way in.
     for state in [
@@ -328,14 +407,17 @@ func run() -> void:
                 check(work > 35, "%s #%d: missing workstation" % [trade,layout])
             if trade in ROOM.Local.STOCK:
                 check_local(room,trade,layout)
-            if trade in ["craft","books","produce","momo","tea","mithai"]:
+            elif not anchor:
                 check_bay(room,trade,layout)
-                if trade in ["momo","tea","mithai"]:
-                    check_food_tiers(room,"%s #%d" % [trade,layout])
+            if not anchor:
+                check_sample(room,"%s #%d" % [trade,layout])
+                check_tiers(room,"%s #%d" % [trade,layout])
             if anchor:
                 if layout == 0:
                     check_counter(trade)
                 check_expedition(room,trade,layout)
+                if ["trek","oxygen","kirana"][layout] != trade:
+                    check_showroom(trade,layout)
                 room.paid(600)
                 room.visit(Vector3(1.,1.63,-4.8),.44)
                 check(room._drawer.position.z < -5.84 and room._readout.text == "NPR  600","Sale not reflected")
@@ -348,6 +430,12 @@ func run() -> void:
                 check(room._sample.position.z > -5.5,"Tray did not move")
                 room.visit(Vector3(0,1.63,-1.2),.61)
                 check(is_equal_approx(room._sample.position.z,-5.91),"Tray left extended")
+            if not anchor:
+                room.customer_inside(true)
+                room.schedule(3)
+                room.shutter(Vector3(0,0,4),4.)
+                check(not room.closed() and not room.admitting(), "Shop closed on customer or admitted late arrival")
+                room.customer_inside(false)
             room.schedule(3)
             room.shutter(Vector3(0,0,-1),4.)
             check(not room.closed(),"Closed on visitor")
@@ -360,7 +448,7 @@ func run() -> void:
                 check(room._shutter.collision_layer == 1, "Closed contact")
             room.schedule(450)
             room.shutter(Vector3(0,0,4),4.)
-            check(not room.closed(),"Morning opening")
+            check(not room.closed() and room.admitting(),"Morning opening")
             room.set_conditions(true,true,false)
             room.visit(Vector3(0,1.63,.40),.1)
             room.visit(Vector3(0,1.63,-.24),.4)

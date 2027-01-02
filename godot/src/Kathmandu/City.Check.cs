@@ -89,11 +89,11 @@ public partial class City
             {
                 // A scripted room on its own would miss a blank, closed or incorrectly named exterior.
                 var added = _valley.Stores.Skip(39).SkipLast(Streets.Shops.Length).ToArray();
-                Verify(added.Length == 15 && added.All(room =>
+                Verify(added.Length == 21 && added.All(room =>
                     _valley.Fronts.Exists(f => f.Open && f.Wall.DistanceSquaredTo(room.Position with { Y = 0 }) < .0001f
                         && f.Normal.Dot(room.Basis.Z) > .999f
                         && f.Sign.Equals(room.Call("store_name").AsString(), StringComparison.OrdinalIgnoreCase))),
-                    "all fifteen new shops have signed entrances matching their rooms");
+                    "all twenty-one additional showrooms have signed entrances matching their rooms");
                 // In the same run, since the city is up: what flies over it.
                 CheckBirds();
                 await CheckDoor(Frames, Stand, Verify);

@@ -122,11 +122,13 @@ The people of the streets, of Asan and of the Boudhanath Stupa wear 106 outfits 
 
 ## Exploring the shops
 
-Look through the windows and walk straight in. At the three expedition stores, **E** still opens the sale list. A saved purchase updates the register. In the other open shops, walk to the middle of the counter and press **E** to slide out a sample tray. Press **E** again or step back to return it. Samples are for inspection only. They never affect the expedition budget or pack.
+Kathmandu has **63 walk-in shops** across 21 trades. The three expedition stores marked on the map sell supplies. At Khumbu Alpine in Thamel, Summit Oxygen in Maitidevi and Ason Provisions in Asan, press **E** at the counter to open the sale list. A saved purchase updates the register.
 
-Look for Bhaktapur Pottery, Nepal Paper, Didi Khaja Ghar, Mountain Tea and Shrestha Stores. In their walk-in rooms, the prompt names the item on the tray. Each trade has three samples across its locations. Try the spouted karuwa, the stitched lokta journal or the plate of yomari.
+The other 60 shops are showrooms, including two more locations for each of those suppliers. At the middle of the counter, the prompt names the item available for inspection. Press **E** to slide out its tray. Press **E** again or step back to return it. You can examine goods without spending money or changing your pack.
 
-The old-city shopfronts use the same local materials and light as the rest of the street. The fan, counter, door chime and nearby keeper react to visits. The neighbourhood showrooms have trading hours. Shutters stay open for visitors inside. Local lights and fans follow the city’s power cuts, and a wet visit can leave tracks on the tiles. The three expedition counters remain available.
+Look for Bhaktapur Pottery, Nepal Paper, Didi Khaja Ghar, Mountain Tea and Shrestha Stores. Each of these trades has three samples across its locations. Try the spouted karuwa, the stitched lokta journal or the plate of yomari.
+
+The old-city shopfronts use the same local materials and light as the rest of the street. The fan, counter, door chime and nearby keeper react to visits. Pedestrians can leave the pavement to browse, catch the keeper’s eye and return to their walk. The neighbourhood showrooms have trading hours. Shutters stay open until visitors leave. Local lights and fans follow the city’s power cuts, and a wet visit can leave tracks on the tiles. The three expedition counters remain available.
 
 ### Vehicles around arrivals
 
