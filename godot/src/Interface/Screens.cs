@@ -50,6 +50,13 @@ public sealed partial class Screens : CanvasLayer
     private bool _gamepad;
     private bool _mouseWasCaptured;
 
+    // A scene that owns its own pause menu supplies the live picture and the way back.
+    private sealed record SettingsOverlay(Action<Graphics> Draw, Action Close);
+    private SettingsOverlay? _overlay;
+
+    internal static void OpenSettings(Node parent, Graphics graphics, Action<Graphics> draw, Action close) =>
+        parent.AddChild(new Screens { Name = "Settings", Graphics = graphics, _overlay = new(draw, close) });
+
     /// <summary>What the screens say, in the language chosen.</summary>
     public Words Words { get; private set; } = null!;
 
@@ -62,48 +69,67 @@ public sealed partial class Screens : CanvasLayer
     public override void _Ready()
     {
         // No menu over the benchmark, nor the climb through, which plays by itself.
-        if (Options.Parse(OS.GetCmdlineUserArgs()) is { Benchmark: true } or { ClimbThrough: true })
+        if (_overlay is null && Options.Parse(OS.GetCmdlineUserArgs()) is { Benchmark: true } or { ClimbThrough: true })
         {
             QueueFree();
             return;
         }
         // Only allocate the menu controls and camera when they will enter the tree.
         _root = new() { Name = "Root", MouseFilter = Control.MouseFilterEnum.Ignore };
-        _frozen = new() { Name = "Frozen" };
         _veil = new() { Name = "Veil", MouseFilter = Control.MouseFilterEnum.Ignore };
         _shade = new() { Name = "Shade" };
         _stand = new() { Name = "Stand", MouseFilter = Control.MouseFilterEnum.Ignore };
         _hints = new() { Name = "Hints" };
-        _curtain = new() { Name = "Curtain" };
-        _view = new() { Name = "MenuView" };
 
         // Godot 4.8's default UI actions include the directional buttons and stick,
         // but not A/B. Extend only accept and cancel, keeping the existing keys.
-        InputMap.ActionAddEvent("ui_accept", new InputEventJoypadButton { Device = -1, ButtonIndex = JoyButton.A });
-        InputMap.ActionAddEvent("ui_cancel", new InputEventJoypadButton { Device = -1, ButtonIndex = JoyButton.B });
+        static void Bind(string action, JoyButton button)
+        {
+            var input = new InputEventJoypadButton { Device = -1, ButtonIndex = button };
+            if (!InputMap.ActionHasEvent(action, input)) InputMap.ActionAddEvent(action, input);
+        }
+        Bind("ui_accept", JoyButton.A);
+        Bind("ui_cancel", JoyButton.B);
         Layer = 10;
         ProcessMode = ProcessModeEnum.Always;
-        AddChild(_view);
         _root.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
         AddChild(_root);
-        _root.AddChild(_frozen);
+        _settings = Settings.Load();
+        Counter = FpsCounter.Attach(GetTree(), _settings);
+        if (_overlay is null)
+        {
+            _view = new() { Name = "MenuView" };
+            AddChild(_view);
+            _frozen = new() { Name = "Frozen" };
+            _root.AddChild(_frozen);
+            Graphics = Options.Parse(OS.GetCmdlineUserArgs(), _settings.Graphics).Graphics;
+            _check = ScreensCheck.FromEnvironment();
+        }
         _veil.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
         _root.AddChild(_veil);
         _veil.AddChild(_shade);
         _stand.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
         _veil.AddChild(_stand);
         _veil.AddChild(_hints);
-        _root.AddChild(_curtain);
-        _veil.Visible = false;
-
-        _settings = Settings.Load();
-        Counter = FpsCounter.Attach(GetTree(), _settings);
-        Graphics = Options.Parse(OS.GetCmdlineUserArgs(), _settings.Graphics).Graphics;
-        _check = ScreensCheck.FromEnvironment();
         Words = Words.In(_check?.Language ?? _settings.Language ?? Language.OfLocale(OS.GetLocale()));
         Fit();
         GetViewport().SizeChanged += Fit;
+        if (_overlay is not null)
+        {
+            _busy = false;
+            Push(new SettingsScreen());
+            return;
+        }
+        _curtain = new() { Name = "Curtain" };
+        _root.AddChild(_curtain);
+        _veil.Visible = false;
         Callable.From(Start).CallDeferred();
+    }
+
+    public override void _ExitTree()
+    {
+        // Benchmark and climb-through runs skip the controls and their resize subscription.
+        if (_root is not null) GetViewport().SizeChanged -= Fit;
     }
 
     public override void _Input(InputEvent input)
@@ -173,11 +199,17 @@ public sealed partial class Screens : CanvasLayer
         Hint();
     }
 
-    /// <summary>Takes the screen up now down, back to the one under it; never the first.</summary>
+    /// <summary>Go back one screen, or return to the pause menu that opened Settings.</summary>
     public void Pop()
     {
         if (_stack.Count <= 1)
         {
+            if (_overlay is not null && !_busy)
+            {
+                _busy = true;
+                QueueFree();
+                _overlay.Close();
+            }
             return;
         }
         var top = _stack[^1];
@@ -404,7 +436,8 @@ public sealed partial class Screens : CanvasLayer
     {
         Graphics = graphics;
         _settings.Graphics = graphics;
-        Picture.Draw(GetViewport(), _daylight, graphics);
+        if (_overlay is not null) _overlay.Draw(graphics);
+        else Picture.Draw(GetViewport(), _daylight, graphics);
     }
 
     /// <summary>Fills the screen, or runs in a window, from now on, and in the games to come.</summary>

@@ -30,6 +30,7 @@ internal sealed partial class Valley
     internal RoadGrade Grade { get; }
     internal RainCover Roofs => _parts.Roofs;
     internal Kathmandu.Asan.Tole Asan { get; }
+    private readonly NewarCourt.Lamps? _courtLamps;
     internal StaticBody3D GateDoor { get; private set; } = null!;
 
     public Valley(Node3D root, Graphics graphics)
@@ -70,10 +71,10 @@ internal sealed partial class Valley
                 for (int i = 0; i < draws; i++) city.NextSingle();
             }
             else Block(road);
-        foreach (var (index, slot) in _newSigns)
+        foreach (var (index, name) in _newSigns)
         {
             var front = Fronts[index];
-            Fronts[index] = (front.Wall, front.Normal, StreetNames[slot], front.Open);
+            Fronts[index] = (front.Wall, front.Normal, name, front.Open);
         }
         _newSigns.Clear();
         GD.Print($"Kathmandu: {Stores.Count} neighbourhood shops");
@@ -85,7 +86,7 @@ internal sealed partial class Valley
         BoudhaRing();
         Asan = new Kathmandu.Asan.Tole(root, Grade, _m);
         _m.Level(Grade.Height(CityRelief.Court));
-        NewarCourt.Build(_m, _plots);
+        _courtLamps = NewarCourt.Build(root, _m, _plots);
         CourtPassage();
         _m.Level(0);
         Civic.Build(_m, Grade, _plots, _root);
@@ -119,13 +120,22 @@ internal sealed partial class Valley
     private readonly Shechen.Precinct _shechen;
     internal StaticBody3D ShechenSteps => _shechen.Treads;
 
-    internal void Step(float dt, Vector3 camera)
+    private Vector3? _lastPlayer;
+
+    internal void Step(float dt, Vector3 camera, Vector3 player)
     {
+        // Predict travel from feet or chassis, never from a swinging camera.
+        // A jump has no approach direction. The lens keeps its own buffer.
+        var move = (player - (_lastPlayer ?? player)) with { Y = 0 };
+        _lastPlayer = player;
+        var lead = dt > 0 && move.LengthSquared() < 20 * 20 && camera.DistanceSquaredTo(player) < 15 * 15
+            ? (move * (1.5f / dt)).LimitLength(10) : Vector3.Zero;
         // Populate tills before the keepers are submitted for this same view.
-        VisitFronts(camera);
+        VisitFronts(camera, lead);
         var lane = Geometry3D.GetClosestPointToSegment(camera, Ason, Indra) with { Y = camera.Y };
         Sky.Lanes = 1 - Mathf.SmoothStep(40, 110, lane.DistanceTo(camera));
         Asan.Step(dt, Day);
+        _courtLamps?.Step(dt, camera);
         Sky.Step(dt);
         UpdateShades(dt, camera);
         StepSacredFlags(dt, camera);
@@ -138,7 +148,7 @@ internal sealed partial class Valley
             surface.SetShaderParameter("outage", Day.Outage ? 1f : 0f);
             surface.SetShaderParameter("rainfall", Day.Rain);
         }
-        _flora.Step(camera, Sky.Cloud);
+        _flora.Step(camera, Sky.Cloud, lead);
         Terrain.Weather(Sky.Cloud);
         Birds.Step(dt, camera, Day.Rain, Sky.Hour);
     }
@@ -235,13 +245,26 @@ internal sealed partial class Valley
                 var half = d * (width / 2);
                 p.Y = Math.Max(Grade.Height(front), Math.Max(Grade.Height(front - half), Grade.Height(front + half)));
                 _m.Sill = p.Y;
-                House(p, width, depth, angle, old, road.Width);
+                // The last Kanti plot backs onto Asan Handloom at an angle.
+                // Keep the front and the plot centre used to seed both houses.
+                float setback = road.A == Kanti && road.B == Thamel && dir < 0 && len - along < 19 ? 3.65f : 0;
+                // Mountain Tea meets two back walls on the diagonal. Keep its
+                // doorway centred and finish the two returns with brick piers.
+                if (road.A == Thamel && road.B == Chittadhar && dir < 0 && along is > 38 and < 44 && width > 5.4f)
+                {
+                    float pier = (width - 5.4f) / 2;
+                    foreach (int end in new[] { -1, 1 })
+                        _m.Box(front + d * (end * (2.7f + pier / 2)) + across * 2 + Y(p.Y + 1.50f),
+                            new(pier, 3.08f, 4), Red, angle, Finish.Brick, 0, true);
+                    width = 5.4f;
+                }
+                House(p, width, depth, angle, old, road.Width, setback);
                 _m.Sill = 0;
             }
         }
     }
 
-    private void House(Vector3 p, float w, float depth, float angle, bool old, float road)
+    private void House(Vector3 p, float w, float depth, float angle, bool old, float road, float setback = 0)
     {
         // Keep the plot and stock streams aligned through the last named shop.
         // Consume legacy draws even where a landmark approach now cuts a lane.
@@ -284,7 +307,7 @@ internal sealed partial class Valley
         int first = signed ? Array.IndexOf(StreetNames, Fronts[^1].Sign) : -1;
         // The ring round the stupa takes this ground, and faces the other way.
         if (Lots.Outside(new(p.X, p.Z, w / 2, depth / 2, angle, 0), Stupa.X, Stupa.Z) < BoudhaPlan.Backs + .5f) return;
-        Newer(p, w, depth, angle, plan, first, road);
+        Newer(p, w, depth, angle, plan, first, road, setback);
     }
 
     // The stone that houses stand on. It is laid as they are raised, because a later house may still take an earlier one's place.

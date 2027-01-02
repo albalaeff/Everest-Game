@@ -30,6 +30,12 @@ The Godot game (`godot/`, the move of #397) is built for Windows by `godot.yml` 
 
 Two things keep it working: the release stays the only one marked latest (a release of another kind, later, needs `publish` changed first), and release immutability stays off (Settings → General → Releases), as it forbids replacing the zip.
 
+### Verifying a build and its sources
+
+For the [Windows download](../README.md#verify-the-windows-download), the publish job attests the finished ZIP and `Credits/Everest-source.sha256` together before upload. It compares the uploaded asset’s SHA-256 with the local ZIP before replacing the previous download. Only the official repository’s `main` release job has signing permissions in this workflow.
+
+Keep the ZIP, the attestation and the commit URL from `build.txt` together when documenting a release. The inventory contains hashes of the tracked files in the clean Linux checkout before import, including third-party materials. To verify the inventory separately, run the README command with the inventory path in place of the ZIP and add `--source-digest` followed by the full commit ID. From a clean Linux checkout of that commit, run `sha256sum --check --strict --quiet /path/to/Everest-source.sha256`. Check the license of each matching file before drawing conclusions about reuse. These records document what the workflow built and when. They do not establish who owns each work.
+
 ## A release elsewhere, later
 
 When the game goes to itch.io too, a release can be a tag on `main`, which a workflow builds and uploads with butler, beside the room server's Worker of its own; nothing builds one yet. `main` stays the only long-lived branch (#300).

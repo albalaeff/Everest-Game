@@ -133,6 +133,9 @@ internal sealed partial class StreetLife
         }
     }
 
+    // The forecourt has one watcher. Crossing priority is independent of the glance.
+    private Vector3? _taxiWindow;
+
     private void Pedestrians(float dt, Vector3 viewer, Vector3 car)
     {
         _near.Clear();
@@ -179,6 +182,9 @@ internal sealed partial class StreetLife
         // The taxi follows its own clearance envelope, including when off camera.
         bool watch = _curbWalker != null && _rankTaxi != null &&
             _rankTaxi.Call("advance", dt, viewer, viewer == car, _curbWalker.Body, _curbWalker.Back).AsBool();
+        // Eye height over the Rank's front right seat (tools/fleet/taxi.py).
+        _taxiWindow = watch && _rankTaxi is { } cab && cab.Get("watching").AsBool()
+            ? cab.ToGlobal(new Vector3(.335f, 1.15f, .02f)) : null;
         bool headOnHold = watch && _rankTaxi!.Call("is_head_on_holding").AsBool();
         foreach (var p in _near)
         {
@@ -190,6 +196,7 @@ internal sealed partial class StreetLife
             {
                 Turn(p, dt);
                 Attend(p, viewer, dt);
+                p.Driver?.Notice(p, p.Shape, viewer, _time, viewer == car);
                 Manner(p, dt);
                 continue;
             }
@@ -223,6 +230,7 @@ internal sealed partial class StreetLife
 
     private void Think(Walker p, float dt)
     {
+        if (_shopping.ContainsKey(p) || p.Body.Visible && (_tick + p.Person.Id) % 8 == 0 && ConsiderShop(p)) return;
         p.Chat = Math.Max(0, p.Chat - dt);
         if (p.Chat <= 0) (p.With, p.Telling) = (null, false);
         p.Cooldown = Math.Max(0, p.Cooldown - dt);
@@ -304,6 +312,7 @@ internal sealed partial class StreetLife
 
     private void Act(Walker p, float dt, bool watch, bool headOnHold = false)
     {
+        if (_shopping.TryGetValue(p, out var visit)) { visit.Step(this, p, dt); return; }
         if (p.Over is { } over && over.Step(this, p, dt)) return;
         if (!watch && p.Chat > 0 && p.Hears)
         {
@@ -312,7 +321,15 @@ internal sealed partial class StreetLife
         }
         if (watch || p.Chat > 0)
         {
-            Stand(p, dt, watch ? Vector3.Zero : (p.With?.Here ?? p.Look) - p.Here, coast: !headOnHold);
+            var look = watch ? (_taxiWindow ?? p.Here) - p.Here : (p.With?.Here ?? p.Look) - p.Here;
+            Stand(p, dt, look, coast: !headOnHold);
+            return;
+        }
+        // A brief check back before setting out, once per visit to the city.
+        // The scene clock freezes with the map and never resets on readmission.
+        if (p.Person.Goal == Errand.Queue && _pickupWalks.TryGetValue(p, out var walk) && _time < walk.Delay)
+        {
+            Stand(p, dt, walk.LookBack - p.Here);
             return;
         }
         if (p.Depart > 0 && !p.Sheltering)
@@ -363,6 +380,8 @@ internal sealed partial class StreetLife
         var left = LeftOf(heading);
         FaceToward(p, p.Shape is null ? heading : heading + left * (p.Aside * .5f), dt);
         float pace = p.InHall ? .85f + .07f * (p.Person.Id % 5) : 1.23f + .04f * (p.Person.Id % 5);
+        if (p.Person.Goal == Errand.Queue && _pickupWalks.TryGetValue(p, out var walk))
+            pace = p.Target.IsEqualApprox(p.Work) ? walk.Pace : walk.Pace * .87f;
         bool covered = p.FloorTrim > 0 || p.Sheltering && delta.LengthSquared() < 1
             || near && _day.Rain > 0 && StreetWeather.CoverAt(body.Position + Vector3.Up) > .65f;
         if (!covered && _day.Rain > 0)
@@ -461,7 +480,7 @@ internal sealed partial class StreetLife
             foot = (int)(2 * p.Stride / cycleLength) != previous;
         }
         if (foot && p.Body.Visible)
-            Contacts.Foot(p.Body.Position, p.FloorTrim > 0, covered ? 0 : _day.Rain, player: false, speed: p.Speed);
+            Contacts.Foot(p.Body.Position, p.FloorTrim > 0 || covered && _shopping.ContainsKey(p), covered ? 0 : _day.Rain, player: false, speed: p.Speed);
     }
 
 

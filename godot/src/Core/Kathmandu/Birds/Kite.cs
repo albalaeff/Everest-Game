@@ -69,6 +69,16 @@ public sealed class Kite : Winged
             float turn = 9.81f * Tan(Bank) / Max(4, Pace);
             _under = _sky.Under(At);
             for (float t = .7f; t < 3.2f; t += .8f) _under = Max(_under, _sky.Under(At + Way(Yaw + turn * t * .5f) * (Pace * t)));
+            // A patrol can reverse its bank over an open street or the river.
+            // Look around as well as ahead: 22 m gives nearly three seconds to
+            // climb at patrol speed, even if the bank changes direction.
+            if (Doing == Soaring.Patrol)
+            {
+                for (int i = 0; i < 12; i++) _under = Max(_under, _sky.Under(At + Way(Yaw + i * PI / 6) * 22));
+                // A short roof can pass entirely inside the outer ring in
+                // the middle of a turn. Sample halfway in at the same spacing.
+                for (int i = 0; i < 6; i++) _under = Max(_under, _sky.Under(At + Way(Yaw + i * PI / 3) * 11));
+            }
             // Rising from a street or the river it stays over that until it is above the roofs around.
             if (Doing is Soaring.Climb or Soaring.Leave)
                 for (int i = 0; i < 8; i++) _under = Max(_under, _sky.Under(At + Way(i * PI / 4) * 28));
@@ -139,6 +149,9 @@ public sealed class Kite : Winged
             Off(Soaring.Glide, 12);
             return false;
         }
+        // Repeated short hops can lead the next patrol out of its quarter.
+        // Keep daytime poles within reach of home as well as of the bird.
+        if (!_sky.Roost && ((_home - pick.Perch.At) with { Y = 0 }).LengthSquared() > reach * reach) return false;
         (_perch, _way) = pick;
         _perch.Taken = this;
         _into = _perch.Heading(_way, -Aslant);
@@ -249,6 +262,9 @@ public sealed class Kite : Winged
         return false;
     }
 
+    // Start the pull-up early enough to stop just above the water.
+    private const float Lowest = .135f, Braking = 9;
+
     private void Stoop(float dt)
     {
         var river = _sky.River;
@@ -256,25 +272,41 @@ public sealed class Kite : Winged
         // First over the river and in line with it, then down.
         bool lined = Abs(off) < 2.5f + left * .06f;
         float course = _side > 0 ? 0 : PI, way = course + Math.Clamp(off / 16, -1.1f, 1.1f) * _side;
-        // Skimming: the feet reach the water where the prey is.
-        const float skim = .165f;
-        float path = left > 10 ? (left - 6.5f) * .72f + skim : left > 0 ? left * left * .0252f + skim : skim - left * .10f;
-        float fall = left > 10 ? .72f : left > 0 ? left * .0504f : .10f;
         if (left < 20 && !lined || left < -2) { Climbing(); return; }
-        float want = Min(path, river.Water + 40), rise = lined ? Math.Clamp((want - high) * 1.6f - (want - high < 1.5f ? fall * Pace : 0), -9.5f, 3) : Math.Clamp(_under + 12 - At.Y, -3, 3);
+        float room = Max(0, high - Lowest);
+        float want = Min((left - 6.5f) * .72f + .165f, river.Water + 40);
+        float rise = Math.Clamp(_under + 12 - At.Y, -3, 3);
+        if (lined)
+        {
+            // A constant pull-up uses half the current descent speed on
+            // average. Aim to use the remaining height by the time we pass
+            // the scrap, but never descend faster than we can arrest.
+            rise = left > 10 ? (want - high) * 1.6f - (want - high < 1.5f ? .72f * Pace : 0)
+                : -2 * room * Pace / Max(.1f, left);
+            rise = Math.Clamp(rise, Max(-9.5f, -Sqrt(2 * Braking * room)), 3);
+        }
         float dive = Ease.Step(-1.5f, -6, Rise), pace = Ease.Lerp(9, 13.5f, dive);
         Steer(dt, way, pace, rise, .7f, 2.4f, 4);
         // Falling faster than wings alone would let it.
-        if (lined && left > 0) Rise += Math.Clamp(rise - Rise, -9 * dt, 14 * dt);
-        if (lined && At.Y < river.Water + skim - .03f) (At, Rise) = (At with { Y = river.Water + skim - .03f }, Max(0, Rise));
+        if (lined) Rise += Math.Clamp(rise - Rise, -9 * dt, 14 * dt);
+        if (lined && At.Y < river.Water + Lowest) (At, Rise) = (At with { Y = river.Water + Lowest }, Max(0, Rise));
         float reach = Ease.Step(14, 5, left);
         Work(dt, 0);
         Air(dt, .10f + .50f * dive, .2f + .7f * reach, 0, Ease.Lerp(.55f, 1.0f, reach), new(0, -.012f, .150f), .22f * reach, reach);
-        if (left < .1f && !Holding && lined)
+        if (left < 2 && !Holding && lined)
         {
-            Holding = true;
-            Cues.Add(new("splash", (At + Way(Yaw) * .06f) with { Y = river.Water }, .8f));
-            Climbing();
+            var body = Facing;
+            var a = Foot(1, body).At;
+            var b = Foot(-1, body).At;
+            var foot = a.Y < b.Y ? a : b;
+            // The same pose is drawn a little smaller or larger for each kite.
+            var tip = At + foot * Size;
+            if (At.Y + foot.Y <= river.Water && tip.Y <= river.Water && Abs(tip.X - river.X) < river.Half)
+            {
+                Holding = true;
+                Cues.Add(new("splash", tip with { Y = river.Water }, .8f));
+                Climbing();
+            }
         }
         if (_left < 0) Next();
     }
@@ -290,12 +322,20 @@ public sealed class Kite : Winged
     private void Climb(float dt)
     {
         // Out of a dive it pulls hard.
-        if (Rise < 0) Rise = Min(0, Rise + 9 * dt);
+        if (Rise < 0)
+        {
+            // A late catch can leave downward speed. Limit it to what the
+            // pull-up can arrest before the feet reach the water again.
+            float room = Max(0, At.Y - _sky.River.Water - Lowest);
+            Rise = Max(-Sqrt(2 * Braking * room), Min(0, Rise + Braking * dt));
+        }
         float need = _under + 13 - At.Y, up = Math.Clamp(need, .3f, 2.8f);
         Steer(dt, Abs(At.X - _sky.River.X) < 8 && need > 5 ? Way(Yaw).Z > 0 ? 0 : PI : Yaw, 8.8f, up, .4f, 2, 3);
         Flap(dt, 2.9f, Ease.Step(0, .3f, Since) * Math.Clamp(need * .3f, .3f, 1), 6);
         Air(dt, .06f, .5f, 0, .2f, legs: .55f * Ease.Step(1.6f, .4f, Since));
-        if (need > .6f && _left > 0) return;
+        // An aborted dive can start high enough but still be falling fast.
+        // Finish the pull-up before banking back over the roofs.
+        if ((Rise < 0 || need > .6f) && _left > 0) return;
         _beats = 0;
         if (Holding) Begin(Soaring.Eat, Any(7, 11));
         else Next();
@@ -550,6 +590,10 @@ public sealed class Kite : Winged
         // Tucked under the tail; let down for a scrap; up to the bill.
         var tucked = Turn(side * .017f, -.050f, -.086f);
         var ready = eating ? Turn(side * .010f, -.082f, .092f) : Turn(side * .030f, -.128f, .058f);
+        // Straighten the legs as the water comes within reach. Keep the
+        // same pose through the first beat of the pull-up.
+        if (Doing is Soaring.Stoop or Soaring.Climb)
+            ready = Vector3.Lerp(ready, Turn(side * .030f, -.154f, .030f), Ease.Step(1, Lowest, At.Y - _sky.River.Water));
         var foot = new FootPose
         {
             At = Vector3.Lerp(tucked, ready, out1), Up = Vector3.Normalize(Vector3.Lerp(Turn(0, .9f, -.5f), eating ? Turn(0, -.2f, -1) : Turn(0, .8f, -.6f), out1)),

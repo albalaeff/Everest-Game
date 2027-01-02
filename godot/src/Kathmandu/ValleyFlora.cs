@@ -5,8 +5,8 @@ using Godot;
 
 namespace Everest.Kathmandu;
 
-/// <summary>Stable distant silhouettes. Only the nine stands nearest the observer need
-/// branches and colliders. Ground plants follow a much smaller independent grid.</summary>
+/// <summary>Stable distant silhouettes. Stream the nearest nine stands and a
+/// narrow overlap. Ground plants follow a much smaller independent grid.</summary>
 internal sealed partial class ValleyFlora
 {
     private enum Form { Outcrop = 3, Grass, Reed, Rice, Flower }
@@ -34,7 +34,8 @@ internal sealed partial class ValleyFlora
     private Vector3? _lastEye;
     private readonly Dictionary<TreeSpecies, ShaderMaterial> _materials = [];
     private readonly int _patchRadius;
-    private Vector2I? _lastPatch;
+    private readonly List<Vector2I> _expired = [];
+    private bool _pending;
     private float _monsoon;
 
     internal ValleyFlora(Node3D root, ValleyTerrain terrain, int streetRange, List<Planting> avenue)
@@ -149,7 +150,7 @@ internal sealed partial class ValleyFlora
     private static Transform3D Pose(Vector3 p, float turn, Vector3 size) =>
         new(new Basis(Vector3.Up, turn) * Basis.FromScale(size), p);
 
-    internal void Step(Vector3 player, float monsoon)
+    internal void Step(Vector3 player, float monsoon, Vector3 lead)
     {
         if (_monsoon != monsoon)
         {
@@ -157,26 +158,29 @@ internal sealed partial class ValleyFlora
             _leaves.SetShaderParameter("monsoon", monsoon);
             foreach (var material in _materials.Values) material.SetShaderParameter("monsoon", monsoon);
         }
-        var patch = new Vector2I(Mathf.FloorToInt(player.X / PatchSize), Mathf.FloorToInt(player.Z / PatchSize));
-        if (patch != _lastPatch)
-        {
-            _lastPatch = patch;
-            var stand = new Vector2I(Mathf.FloorToInt(player.X / StandSize), Mathf.FloorToInt(player.Z / StandSize));
-            Stream(_woods, stand, 1, true);
-            Stream(_meadows, patch, _patchRadius, false);
-        }
-        else if (_lastEye is { } eye && eye.DistanceSquaredTo(player) < 4) return;
+        bool jump = _lastEye is not { } old || old.DistanceSquaredTo(player) > 20 * 20;
+        if (!jump && !_pending && _lastEye is { } eye && eye.DistanceSquaredTo(player) < 1) return;
         _lastEye = player;
+        // Service both grids even when the other still has work. A fresh
+        // view needs its original neighbourhood on the very first draw.
+        _pending = Stream(_woods, player, lead, StandSize, 1, jump);
+        _pending |= Stream(_meadows, player, lead, PatchSize, _patchRadius, jump);
         foreach (var groups in _canopies.Values)
             foreach (var group in groups) group.Focus(player);
     }
 
-    private void Stream(Dictionary<Vector2I, Node3D> loaded, Vector2I centre, int radius, bool woods)
+    private bool Stream(Dictionary<Vector2I, Node3D> loaded, Vector3 eye, Vector3 lead, int size, int radius, bool jump)
     {
-        List<Vector2I> old = [];
+        bool woods = size == StandSize;
+        float edge = (radius + .5f) * size;
+        float prepare = woods ? 14 : 5, keep = woods ? 32 : 11;
+        float Gap(Vector2I key, Vector3 point) =>
+            Math.Max(Math.Abs((key.X + .5f) * size - point.X), Math.Abs((key.Y + .5f) * size - point.Z)) - edge;
+
+        _expired.Clear();
         foreach (var (key, node) in loaded)
         {
-            if (Math.Abs(key.X - centre.X) <= radius && Math.Abs(key.Y - centre.Y) <= radius) continue;
+            if (Gap(key, eye) <= keep) continue;
             if (woods)
             {
                 _canopies.Remove(key);
@@ -184,20 +188,43 @@ internal sealed partial class ValleyFlora
             }
             node.Visible = false;
             node.QueueFree();
-            old.Add(key);
+            _expired.Add(key);
         }
-        foreach (var key in old) loaded.Remove(key);
-        for (int z = -radius; z <= radius; z++)
-            for (int x = -radius; x <= radius; x++)
+        foreach (var key in _expired) loaded.Remove(key);
+
+        var centre = new Vector2I(Mathf.FloorToInt(eye.X / size), Mathf.FloorToInt(eye.Z / size));
+        var ahead = eye + lead.LimitLength(woods ? 12 : 5);
+        Vector2I next = default;
+        float best = float.PositiveInfinity;
+        int pending = 0;
+        for (int z = -radius - 1; z <= radius + 1; z++)
+            for (int x = -radius - 1; x <= radius + 1; x++)
             {
                 var key = centre + new Vector2I(x, z);
-                if (loaded.ContainsKey(key) || (woods && !_stands.ContainsKey(key))) continue;
-                var tile = new Node3D();
-                if (woods) Woodlot(tile, key, _stands[key]);
-                else Meadow(tile, key);
-                loaded[key] = tile;
-                _root.AddChild(tile);
+                if (loaded.ContainsKey(key) || woods && !_stands.ContainsKey(key)) continue;
+                float gap = Gap(key, eye);
+                if (jump && Math.Abs(x) <= radius && Math.Abs(z) <= radius)
+                {
+                    Attach(key);
+                    continue;
+                }
+                float priority = Math.Min(gap, Gap(key, ahead));
+                if (priority > prepare) continue;
+                pending++;
+                if (priority < best) (best, next) = (priority, key);
             }
+        if (pending > 0) Attach(next);
+        return pending > 1;
+
+        void Attach(Vector2I key)
+        {
+            var tile = new Node3D();
+            if (woods) Woodlot(tile, key, _stands[key]);
+            else Meadow(tile, key);
+            loaded.Add(key, tile);
+            _root.AddChild(tile);
+            if (woods && _stands[key].Skyline is { } skyline) skyline.Visible = false;
+        }
     }
 
     // Keep the same roots, joints, tint and contacts. Only the final shoots
@@ -238,7 +265,6 @@ internal sealed partial class ValleyFlora
 
     private void Woodlot(Node3D tile, Vector2I key, Stand stand)
     {
-        if (stand.Skyline != null) stand.Skyline.Visible = false;
         var body = new StaticBody3D { CollisionLayer = 1 };
         tile.AddChild(body);
         foreach (var tree in stand.Trees)

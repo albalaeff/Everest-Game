@@ -16,6 +16,17 @@ internal static class StreetDetail
     internal static readonly Vector3 Centre = Ason + Axis * 28.7f + Across * 17.8f;
     internal static Vector2 Yard(Vector3 p) => new((p - Centre).Dot(Axis), (p - Centre).Dot(Across));
     internal static float Inset(Vector2 q) => Min(5.48f - Abs(q.X), 3.78f - Abs(q.Y));
+    // Market sound follows the covered opening from the kerb. The last
+    // stretch falls away around the dogleg, behind the row of houses.
+    internal static float MarketGain(Vector3 listener)
+    {
+        var q = Yard(listener);
+        if (Abs(q.X) > 10 || Abs(q.Y) > 13) return 1;
+        float tunnel = (1 - Mathf.SmoothStep(1.15f, 2.1f, Abs(q.X + 7.36f)))
+            * Mathf.SmoothStep(-12.2f, -4.2f, q.Y) * (1 - Mathf.SmoothStep(3.8f, 6.2f, q.Y));
+        return 1 - .79f * Max(.72f * tunnel, Mathf.SmoothStep(-4, 0, Inset(q)));
+    }
+
     internal static float Drop(Vector2 q)
     {
         float s = Inset(q);

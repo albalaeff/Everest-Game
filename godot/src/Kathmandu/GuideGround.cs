@@ -66,27 +66,31 @@ internal sealed class GuideGround
             <path stroke="#c69267" d="M-5.75 45H5.75M-5.75 47H5.75M-5.75 49H5.75M-7.5 6H7.5M-7.5 8H7.5"/>
             </g>
             """);
-        // The four cuts through the ring of houses and the lane north to Shechen.
-        Print($"<circle cx='{Stupa.X}' cy='{Stupa.Z}' r='{BoudhaPlan.Kora}' fill='none' stroke='#fff8d9' stroke-width='{BoudhaPlan.KoraOut-BoudhaPlan.KoraIn}'/>");
         void Walk(Vector3 a, Vector3 b, float wide)
         {
             Print($"<path d='M{a.X:F1} {a.Z:F1}L{b.X:F1} {b.Z:F1}' stroke='#fffdf0' stroke-width='{wide:F1}'/>");
         }
-        for (int i = 0; i < 4; i++)
-        {
-            var dir = Vector3.Back.Rotated(Vector3.Up, i * Mathf.Pi / 2);
-            Walk(Stupa + dir * BoudhaPlan.Kora, Stupa + dir * BoudhaPlan.LaneEnd, 2 * BoudhaPlan.Lane);
-        }
+        // Follow the actual route graph through both halves of the kora,
+        // the north and south openings and the lane as far as the garden gate.
+        foreach (var path in Footpaths) Walk(path.A, path.B, path.Width);
+        // Two additional cuts open onto the square, east and west.
+        foreach (int side in new[] { -1, 1 })
+            Walk(Stupa + P(side * BoudhaPlan.Kora, 0), Stupa + P(side * BoudhaPlan.LaneEnd, 0), 2 * BoudhaPlan.Lane);
         var lane = ShechenPlan.Approach;
-        for (int i = 1; i < lane.Length; i++)
-            Walk(Shechen.Site.World(lane[i-1]), Shechen.Site.World(lane[i]), 2 * Shechen.Site.HalfWidth(i));
         // Dotted ink follows the paved walking lanes rather than a chord to the gate.
         void Dots(Vector3 a, Vector3 b)
         {
             Print($"<path d='M{a.X:F1} {a.Z:F1}L{b.X:F1} {b.Z:F1}' stroke='#966a45' stroke-width='2.8' stroke-dasharray='1.2 7'/>");
         }
+        bool garden = false;
         for (int i = 1; i < lane.Length; i++)
-            Dots(Shechen.Site.World(lane[i-1]), Shechen.Site.World(lane[i]));
+        {
+            var a = Shechen.Site.World(lane[i-1]);
+            var b = Shechen.Site.World(lane[i]);
+            garden |= a == ShechenGate;
+            if (garden) Walk(a, b, 2 * Shechen.Site.HalfWidth(i));
+            Dots(a, b);
+        }
         foreach (var road in Roads)
             if (road.A == Ason || road.B == Ason || road.A == Indra || road.A == Thamel && road.B == Chittadhar)
                 Dots(road.A, road.B);

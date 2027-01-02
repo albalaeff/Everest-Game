@@ -167,7 +167,7 @@ internal sealed partial class StreetLife
         LeaveAsan();
         MarketPeople();
         Outings(valley.Walks);
-        // Last, so they never take the number, path or appearance of an existing resident.
+        // Append new arrivals after the monastery visitors so existing residents keep their IDs.
         foreach (var (x, from, to) in new[] { (-10f, 12f, 31f), (11.5f, 26f, 15f), (7.4f, 32f, 32f) })
         {
             var a = Shechen.Site.Point(x, from);
@@ -176,6 +176,9 @@ internal sealed partial class StreetLife
             visitor.Place = "Shechen Monastery";
             visitor.Facing = -Shechen.Site.Axes.Z;
         }
+        // Beyond the glass on either side, clear of the exit, canopy walk and zebra.
+        WaitingDriver(P(663.55f, 147.1f), P(663, 150), north: true);
+        WaitingDriver(P(662.85f, 153.4f), P(661, 151), north: false);
         GD.Print($"Street life: {_people.Count} people, {_motors.Count} traffic vehicles");
     }
 
@@ -212,6 +215,7 @@ internal sealed partial class StreetLife
         public float Stride, Wait;
         public bool Back, Sheltering, Pickup, Standing, Leaving;
         public readonly Resident Person = person;
+        public TaxiDriver? Driver;
         public readonly VendorManner? Seller = person.Job is Trade.Keeper or Trade.Vendor
             ? new VendorManner(a.X, a.Z, (int)person.Job) : null;
         public bool Welcoming;
@@ -384,9 +388,16 @@ internal sealed partial class StreetLife
         PoliceBody.Weather(_day.Rain, dipped);
         foreach (var (taxi, visual) in _rank)
         {
-            bool lit = dipped && taxi == _rankTaxi;
-            visual.Update(taxi.Position.DistanceSquaredTo(viewer), false, 0, lit);
-            if (lit) _fleet.Lights.Add(visual.Kind, taxi.Transform, _grade, false);
+            float distance = taxi.Position.DistanceSquaredTo(viewer);
+            if (taxi != _rankTaxi)
+            {
+                visual.Update(distance, false, 0, false);
+                continue;
+            }
+            bool braking = taxi.Get("braking").AsBool();
+            float signal = taxi.Get("indicating").AsBool() && _time % .72f < .36f ? -1 : 0;
+            visual.Update(distance, braking, signal, dipped, taxi.Get("travelled").AsSingle());
+            if (dipped) _fleet.Lights.Add(visual.Kind, taxi.Transform, _grade, braking);
         }
         Drive(dt, viewer, car, dipped);
     }

@@ -3,6 +3,7 @@ using System.Linq;
 using Everest.Core;
 using Everest.Core.Kathmandu;
 using Everest.Interface;
+using Everest.World;
 using Godot;
 using static Everest.Kathmandu.Streets;
 
@@ -22,6 +23,7 @@ public partial class City : Node3D
     internal ExpeditionCar Vehicle = null!;
     internal Vector3 Player => Vehicle.Driving ? Vehicle.Position : _feet.Position;
     internal Vector3[] Route = [];
+    internal float RouteAccent { get; private set; }
     internal string Notice = "";
     internal float Toast;
     internal string Prompt = "";
@@ -50,6 +52,7 @@ public partial class City : Node3D
     };
     private readonly Camera3D _camera = new() { Current = true, Near = .045f, Far = 18000, Fov = 71 };
     private readonly CityHud _hud = new();
+    private Graphics _graphics = null!;
     private Traveller _traveller = null!;
     private Valley _valley = null!;
     private Crowds.Passage _passage = null!;
@@ -79,16 +82,12 @@ public partial class City : Node3D
         LastOut.Wait(GetTree());
         _checking = OS.IsDebugBuild() && !string.IsNullOrEmpty(_probe);
         if (_checking) _checkFolder = System.IO.Path.Combine(_probe, "saves");
-        var g = Options.Parse(OS.GetCmdlineUserArgs(), Settings.Load().Graphics).Graphics;
         var vp = GetViewport();
         _previousCulling = vp.UseOcclusionCulling;
         RenderingServer.ViewportSetUseOcclusionCulling(vp.GetViewportRid(), true);
-        vp.Scaling3DScale = (float)g.Scale;
-        vp.Msaa3D = g.Msaa switch { 0 => Viewport.Msaa.Disabled, 4 => Viewport.Msaa.Msaa4X, 8 => Viewport.Msaa.Msaa8X, _ => Viewport.Msaa.Msaa2X };
-        vp.ScreenSpaceAA = g.Fxaa ? Viewport.ScreenSpaceAAEnum.Fxaa : Viewport.ScreenSpaceAAEnum.Disabled;
-        RenderingServer.DirectionalShadowAtlasSetSize(g.ShadowSize, true);
+        DrawCity(Options.Parse(OS.GetCmdlineUserArgs(), Settings.Load().Graphics).Graphics);
         Trip = Arrival.Load(SaveFolder);
-        _valley = new(this, g);
+        _valley = new(this, _graphics);
         ReadNotes();
         if (Trip.Cleared) _valley.GateDoor.QueueFree();
         AddChild(_feet);
@@ -151,6 +150,15 @@ public partial class City : Node3D
         else if (OS.IsDebugBuild() && OS.GetEnvironment("EVEREST_KTM_HERD") != "") CallDeferred(nameof(MeetTheHerd));
     }
 
+    private void DrawCity(Graphics graphics)
+    {
+        _graphics = graphics;
+        Picture.DrawViewport(GetViewport(), graphics);
+        RenderingServer.DirectionalShadowAtlasSetSize(graphics.ShadowSize, true);
+        RenderingServer.DirectionalSoftShadowFilterSetQuality((RenderingServer.ShadowQuality)graphics.ShadowFilter);
+        _valley?.Sky.SetShadows(graphics);
+    }
+
     private void ReturnToArrivals()
     {
         if (Vehicle != null && AtDoor) ForgetDoor();
@@ -208,6 +216,7 @@ public partial class City : Node3D
         Panel = next;
         Selection = next == Page.Map ? Target : 0;
         GetTree().Paused = next != Page.Play;
+        _overlay?.Refresh();
         Input.MouseMode = next == Page.Play ? Input.MouseModeEnum.Captured : Input.MouseModeEnum.Visible;
         _hud.QueueRedraw();
         _sound.Pause(next != Page.Play);
@@ -221,6 +230,21 @@ public partial class City : Node3D
         switch (Panel)
         {
             case Page.Pause:
+                if (Selection == _hud.SettingsRow)
+                {
+                    // Keep the city paused on the same row. Only the shared menu owns input
+                    // until Back, and the key or click that opened it must not change a setting.
+                    GetViewport().SetInputAsHandled();
+                    _hud.SetProcessInput(false);
+                    _hud.Hide();
+                    Screens.OpenSettings(this, _graphics, DrawCity, () =>
+                    {
+                        _hud.Show();
+                        _hud.SetProcessInput(true);
+                        _hud.QueueRedraw();
+                    });
+                    return;
+                }
                 if (Selection == 1)
                 {
                     _changing = true;
@@ -252,7 +276,8 @@ public partial class City : Node3D
             case Page.Map:
                 _walkingTour = false;
                 Target = Selection;
-                _nav = 0;
+                UpdateRoute();
+                RouteAccent = 1;
                 break;
             case Page.Passport:
                 Trip.Clear();
@@ -465,12 +490,15 @@ public partial class City : Node3D
         if (GreetingRudi) Prompt = "G   Let Rudi down";
         if (!Driving && !AtDoor && Prompt == "" && !held && _greeting.Ready(_yaw)) Prompt = "E   Say hello";
         if (FlightActive) Prompt = "";
+        RouteAccent = Mathf.MoveToward(RouteAccent, 0, dt / .15f);
         _nav -= dt;
-        if (_nav <= 0)
-        {
-            _nav = .32f;
-            Route = Guide(Player, Streets.Places[Target].Point);
-        }
+        if (_nav <= 0) UpdateRoute();
+    }
+
+    private void UpdateRoute()
+    {
+        _nav = .32f;
+        Route = Guide(Player, Streets.Places[Target].Point);
     }
 
     private float Glance => Trip.Stowed || Loading ? 0 : Mathf.SmoothStep(.7f, 1.42f, -_pitch);
@@ -543,7 +571,7 @@ public partial class City : Node3D
         }
         _traveller.Blink(dt);
         EaseShot(dt);
-        _valley.Step(dt, GetViewport().GetCamera3D()?.GlobalPosition ?? _camera.Position);
+        _valley.Step(dt, GetViewport().GetCamera3D()?.GlobalPosition ?? _camera.Position, Player);
         if (GetViewport().GetCamera3D() is { } eye)
         {
             _troupe.Clear = (Driving ? _driverView : !_showShoulder) ? 0 : .5f;

@@ -2,6 +2,7 @@ extends Node3D
 ## One floor, no transfers between scenes. The shell, silhouettes and collision stay resident.
 const Shutter := preload("res://src/Kathmandu/ShopShutter.gd")
 var _shutter: Shutter
+var _customer := false
 const Kit := preload("res://src/Kathmandu/ShopKit.gd")
 # Fittings on the back wall must reach past the room-centred exit radius.
 const FIT_LIMIT := 66.
@@ -13,7 +14,7 @@ const Expedition := preload("res://src/Kathmandu/ShopExpedition.gd")
 const Market := preload("res://src/Kathmandu/ShopMarket.gd")
 const Local := preload("res://src/Kathmandu/ShopLocal.gd")
 const TRADES := {
-    "trek":["ALPINE WORKSHOP","BOOTS   /   GAITERS","DOWN   /   SHELLS","94362e",32],
+    "trek":["KHUMBU ALPINE","BOOTS   /   GAITERS","DOWN   /   SHELLS","94362e",32],
     "oxygen":["SUMMIT OXYGEN","REGULATORS","SPARES   /   CASES","27587d",33],
     "kirana":["ASON PROVISIONS","दाल र चामल","मसला","206454",34],
     "craft":["COURTYARD CRAFTS","BOWLS","BRASSWORK","914337",11],
@@ -65,6 +66,7 @@ var _readout: Label3D
 var _receipt := 0.
 var _sample: Node3D
 var _offered := false
+var _paper: AudioStreamPlayer3D
 var _slide := 0.
 var _rpm := 0.
 var _night := false
@@ -143,9 +145,15 @@ func schedule(minute: int) -> void:
     if _shutter:
         _shutter.schedule(minute)
 
+func customer_inside(present: bool) -> void:
+    _customer = present
+
+func admitting() -> bool:
+    return not _shutter or _shutter.admitting()
+
 func shutter(player: Vector3, dt: float) -> void:
     if _shutter:
-        _shutter.advance(player,dt)
+        _shutter.advance(player,dt,_customer)
 
 func closed() -> bool:
     return _shutter != null and _shutter.closed()
@@ -166,16 +174,36 @@ func _threshold(k: Kit) -> void:
     support.collision_layer = 2
     support.collision_mask = 0
     add_child(support)
-    for bevel in [false,true]:
-        var shape := BoxShape3D.new()
-        shape.size = Vector3(1.94,.085,.72) if bevel else Vector3(_half*2-.19,.112,7.955)
-        var slab := CollisionShape3D.new()
-        slab.shape = shape
-        slab.rotation.x = .125 if bevel else 0.
-        slab.position = Vector3(0,-.085,.325) if bevel else Vector3(0,-.056,-3.9625)
-        support.add_child(slab)
-        if bevel:
-            k.box(slab.position, shape.size, "8c7f70","metal",slab.rotation)
+    var floor_box := BoxShape3D.new()
+    floor_box.size = Vector3(_half*2-.19,.112,7.955)
+    var slab := CollisionShape3D.new()
+    slab.shape = floor_box
+    slab.position = Vector3(0,-.056,-3.9625)
+    support.add_child(slab)
+
+    # An inclined box presents a vertical end face at the join. Bury that
+    # edge inside the slab and bring the lip up gently to the metal surface.
+    var lip := Vector3(0,.002,.02)
+    var toe := Vector3(0,-.083,.70)
+    var points := PackedVector3Array()
+    for x in [-.97,.97]:
+        for point in [Vector3(0,-.006,-.16),lip,toe,Vector3(0,-.112,.70),Vector3(0,-.112,-.16)]:
+            points.append(point + Vector3.RIGHT*x)
+    var wedge := ConvexPolygonShape3D.new()
+    wedge.margin = .001
+    wedge.points = points
+    var ramp := CollisionShape3D.new()
+    ramp.shape = wedge
+    support.add_child(ramp)
+    # Return the sill to the tile edge so the lower pavement cannot show
+    # through between the metal and the shop floor.
+    _sill_plate(k,Vector3(0,.006,-.07),lip)
+    _sill_plate(k,lip,toe)
+
+func _sill_plate(k: Kit, back: Vector3, front: Vector3) -> void:
+    var angle := atan2(back.y-front.y,front.z-back.z)
+    var centre := (back+front)*.5 - Vector3.UP.rotated(Vector3.RIGHT,angle)*.04
+    k.box(centre,Vector3(1.94,.08,back.distance_to(front)),"8c7f70","metal",Vector3(angle,0,0))
 
 func _block(p: Vector3, size: Vector3) -> void:
     var collision := CollisionShape3D.new()
@@ -334,51 +362,40 @@ func _workstation(side: int, x: float) -> void:
     var yaw := -side*PI*.5
     var centre := Vector3(x,0,-3.37)
     work.bay(centre,yaw)
-    var frame: Kit
-    match _trade:
-        "pottery","lokta","khaja","leaf","utensils":
-            frame = Kit.new(_shell,105.)
-            frame.bay(centre,yaw)
-            (_stock as Local).furnish(frame,work,_trade,_layout)
-        "trek","oxygen","kirana":
-            frame = Kit.new(_shell,105.)
-            frame.bay(centre,yaw)
-            Expedition.new().build(frame,work,_trade,_layout)
-        "craft","books","produce":
-            frame = Kit.new(_shell,105.)
-            frame.bay(centre,yaw)
-            Market.new().furnish(frame,work,_trade,_layout)
-        "momo","tea","mithai":
-            frame = Kit.new(_shell,105.)
-            frame.bay(centre,yaw)
-            Dining.new().furnish(frame,work,_trade,_layout)
-        "cafe":
-            Dining.new().cafe(work,_layout)
-        "mobile","tailor","barber","pharmacy":
-            Service.new().build(work,_trade,_layout)
-        _:
-            Market.new().build(work,_trade,_layout)
-    if _trade == "butcher":
-        _case_glass(centre,yaw,Vector3((_layout-1)*.205,.885,.696),Vector2(2.84,.59))
-    elif _trade == "mithai":
+    var frame := Kit.new(_shell,105.)
+    frame.bay(centre,yaw)
+    if _trade in Local.STOCK:
+        (_stock as Local).furnish(frame,work,_trade,_layout)
+    elif _trade in Service.LIGHTS:
+        Service.new().furnish(frame,work,_trade,_layout)
+    elif _trade in Dining.LIGHTS:
+        Dining.new().furnish(frame,work,_trade,_layout)
+    elif _trade in Market.LIGHTS:
+        Market.new().furnish(frame,work,_trade,_layout)
+    else:
+        Expedition.new().build(frame,work,_trade,_layout)
+    if _trade in ["butcher","mithai"]:
         for i in 3:
             var offset := (i-1)*1.12
-            if not is_equal_approx(offset,Dining.station(_layout)):
+            if is_equal_approx(offset,Dining.station(_layout)):
+                continue
+            if _trade == "butcher":
+                _case_glass(centre,yaw,Vector3(offset,.94,Market.GLASS_FRONT),Market.GLASS_SIZE)
+            else:
                 _case_glass(centre,yaw,Vector3(offset,.965,Dining.GLASS_FRONT),Dining.GLASS_SIZE)
     # Align contact to the working edge, including the recessed weigh point.
-    var edges: Array = Market.CABINETS if _trade in Dining.LIGHTS else Market.JOINTS.get(_trade,Kit.SECTIONS)
+    var edges: Array = Market.JOINTS.get(_trade,Kit.SECTIONS)
+    if _trade in Dining.LIGHTS or _trade in Service.LIGHTS:
+        edges = Market.CABINETS
     if _trade in Local.STOCK:
         edges = Local.JOINTS
     var depths := work.front_depths(edges)
-    if frame:
-        var supports := frame.front_depths(edges)
-        for i in depths.size():
-            depths[i] = maxf(depths[i],supports[i])
-        frame.flush()
+    var supports := frame.front_depths(edges)
+    frame.flush()
     for i in depths.size():
         var span: float = edges[i+1]-edges[i]
         var z: float = -3.37+side*(edges[i]+span*.5)
-        var d := depths[i]+.30
+        var d := maxf(depths[i],supports[i])+.30
         if d > .10:
             _block(Vector3(x+side*(.30-d*.5),.895,z),Vector3(d,1.79,span))
     work.flush()
@@ -470,12 +487,18 @@ func _lighting(k: Kit) -> void:
         white = Local.LIGHT[_trade]
         var side := 1. if _work_side(1) else -1.
         _lamp.position = Vector3(side*(_half-1.66),2.08,-3.37+side*((_layout+1)%3-1)*1.12)
+    elif _trade in Service.LIGHTS:
+        white = Service.LIGHTS[_trade]
+        var side := 1. if _work_side(1) else -1.
+        _lamp.position = Vector3(side*(_half-1.58),1.93,-3.37+side*Service.station(_layout))
     elif _trade in Market.LIGHTS:
         white = Market.LIGHTS[_trade]
         var side := 1. if _work_side(1) else -1.
         var z := -3.37
         if _trade == "books":
             z += side*((_layout+1)%3-1)*1.12
+        elif _trade in ["textile","tailor","butcher"]:
+            z += side*Dining.station(_layout)
         _lamp.position = Vector3(side*(_half-1.74),2.16 if _trade != "produce" else 1.87,z)
     elif _trade in Dining.LIGHTS:
         white = Dining.LIGHTS[_trade]
@@ -556,7 +579,7 @@ func _till(k: Kit) -> void:
     k.tube(p+Vector3(.12,.29,.09),Vector3(.022,.3,.022),DARK,"metal")
     k.box(p+Vector3(.12,.45,.09),Vector3(.25,.085,.042),"25282d","rubber")
     k.box(p+Vector3(.12,.45,.112),Vector3(.226,.062,.003),"17332c")
-    _readout = k.label(p+Vector3(.12,.45,.1145),"NPR     0.00",.026,"a6e5ca")
+    _readout = k.label(p+Vector3(.12,.45,.1145),"NPR     0.00",.026,"a6e5ca",Kit.Lettering.SCREEN,.211)
     if _anchor:
         _drawer.position = p
         var slide := Kit.new(_drawer,17.)
@@ -573,7 +596,9 @@ func _till(k: Kit) -> void:
     for j in 9:
         k.box(Vector3(.70-.01*(j%3),1.0302,-5.70+j*.018),Vector3(.112-.02*(j%3),.0004,.0016),"6a6e7c","paper",Vector3(0,.16,0))
     _stock.put(k,"pens",Vector3(.9,1.02,-5.79),30,1)
-    _stock.put(k,"notebook",Vector3(1.1,1.02,-5.92),0,2)
+    # The narrowest showroom counter ends at x=1.10.
+    var journal := 1.1 if _anchor else minf(1.1,_half-1.69)
+    _stock.put(k,"notebook",Vector3(journal,1.02,-5.92),0,2)
     if _anchor:
         _stock.put(k,"tea_glass",Vector3(.33,1.02,-5.52),20)
         k.tube(Vector3(.33,1.0215,-5.52),Vector3(.1,.003,.1),STEEL,"metal")
@@ -585,7 +610,7 @@ func _till(k: Kit) -> void:
     p = Vector3(1.71,1.60,-7.76)
     k.box(p,Vector3(.49,.69,.022),CREAM,"paper")
     k.box(p+Vector3(0,.27,.013),Vector3(.49,.15,.008),_colour,"paper")
-    k.label(p+Vector3(0,.27,.02),"DELIVERIES",.049,CREAM)
+    k.label(p+Vector3(0,.27,.02),"DELIVERIES",.049,CREAM,Kit.Lettering.TICKET,.45)
     for j in 9:
         k.box(p+Vector3(0,.15-j*.051,.015),Vector3(.443,.004,.004),"ac937a","paper")
         if j%4 != 2:
@@ -627,7 +652,7 @@ func visit(eye: Vector3, dt: float) -> void:
     if _steam:
         _steam.emitting = nearby and d < 14.*14. and _power
     if not _anchor and _offered and not can_inspect(eye):
-        _offered = false
+        _offer(false)
     if nearby:
         _operate(dt)
     elif _receipt > 0:
@@ -654,6 +679,38 @@ func set_conditions(night: bool, raining: bool, power: bool) -> void:
     _rain = raining
     _power = power
 
+# Give each showroom one identifiable piece to examine, instead of fitting
+# a whole shelf arrangement onto a shallower moving surface.
+const SAMPLES := {
+    "trek":[["boots","hiking boots"],["goggles","snow goggles"],["headlamp","headlamp"]],
+    "oxygen":[["regulator","regulator"],["hose","oxygen hose"],["mask","oxygen mask"]],
+    "kirana":[["jar_big","spice jar"],["rice_bag","rice bag"],["jar_label","pickle jar"]],
+    "craft":[["bowl_sing","singing bowl"],["butter_lamp","butter lamp"],["prayer_drum","prayer wheel"]],
+    "momo":[["momo_plate","momo plate"],["thali","thali"],["steamer","steamer"]],
+    "tea":[["tea_glass","chiya glass"],["biscuits","biscuits"],["kettle","kettle"]],
+    "textile":[["shawl_fold","folded shawl"],["bolt_flat","folded cloth"],["topi","Dhaka topi"]],
+    "pharmacy":[["first_aid","first aid kit"],["soap","soap"],["medicine_box","sealed carton"]],
+    "mobile":[["phone","handset"],["charger","charger"],["phone_box","boxed phone"]],
+    "barber":[["clippers","clippers"],["combs","comb set"],["aftershave","aftershave bottle"]],
+    "tailor":[["scissors","tailoring shears"],["tape","measuring tape"],["cone","thread cone"]],
+    "butcher":[["eggs","egg tray"],["tray_steel","steel tray"],["carton","packing carton"]],
+    "produce":[["nanglo","nanglo"],["poly_bag","packed produce"],["nanglo","winnowing tray"]],
+    "mithai":[["sweet_box","mithai box"],["tray_laddu","laddu"],["tray_jalebi","jalebi"]],
+    "books":[["map_folded","trekking map"],["book","book"],["notebook","notebook"]],
+    "cafe":[["coffee_bag","coffee beans"],["cup","coffee cup"],["tray_cake","cake selection"]]
+}
+
+func _tray_good(kit: Kit) -> void:
+    if _trade in Local.STOCK:
+        (_stock as Local).tray(kit,_trade,_layout)
+        return
+    var good: String = SAMPLES[_trade][_layout][0]
+    var box := Kit.bounds(good)
+    var scale_ := minf(1.,minf(.54/box.size.x,minf(.39/box.size.y,.381/box.size.z)))
+    var foot := box.get_center()
+    foot.y = box.position.y
+    _stock.put(kit,good,Vector3(0,.036,-.008)-foot*scale_,0,_layout,scale_)
+
 # A physical sliding tray keeps the sample supported, even when the visitor walks away.
 # Inspecting it never adds goods to the expedition manifest.
 func _make_sample() -> void:
@@ -661,12 +718,10 @@ func _make_sample() -> void:
     _fittings.add_child(_sample)
     _sample.position = Vector3(.126,1.02,-5.91)
     var kit := Kit.new(_sample,19.)
-    kit.box(Vector3(0,.018,0),Vector3(.589,.036,.436),OAK,"wood")
+    kit.box(Vector3(0,.017,0),Vector3(.589,.034,.436),OAK,"wood")
     kit.box(Vector3(0,.036,.206),Vector3(.589,.046,.023),BRASS,"brass")
-    if _trade in Local.STOCK:
-        (_stock as Local).tray(kit,_trade,_layout)
-    else:
-        _stock.shelf(kit,_trade,Vector3(0,.036,0),_layout+2)
+    kit.box(Vector3(0,.035,-.008),Vector3(.558,.002,.398),CREAM,"paper")
+    _tray_good(kit)
     kit.flush()
 
 func can_inspect(eye: Vector3) -> bool:
@@ -677,11 +732,22 @@ func sample_prompt() -> String:
         return "E   Return the tray"
     if _trade in Local.STOCK:
         return "E   Inspect " + Local.NAMES[Local.sample(_trade,_layout)]
-    return "E   Inspect the sample"
+    return "E   Inspect the " + SAMPLES[_trade][_layout][1]
 
 func inspect_sample(eye: Vector3) -> void:
     if can_inspect(eye):
-        _offered = not _offered
+        _offer(not _offered)
+
+func _offer(out: bool) -> void:
+    _offered = out
+    if not _paper:
+        _paper = AudioStreamPlayer3D.new()
+        _paper.unit_size = 1.
+        _paper.max_distance = 3.
+        _paper.volume_db = -12.
+        _sample.add_child(_paper)
+    _paper.stream = preload("res://sounds/city/pageOpen.ogg") if out else preload("res://sounds/city/pageClose.ogg")
+    _paper.play()
 
 func _operate(dt: float) -> void:
     if not _anchor:

@@ -7,7 +7,7 @@ namespace Everest.Kathmandu.Shrine;
 
 /// <summary>Instanced joinery. The dimensions are in metres even on a turned piece.
 /// Each storey gets one draw per profile and finish, independent of the number of repeats.</summary>
-internal sealed class GuruJoinery
+internal sealed class GuruJoinery(Node3D building)
 {
     internal enum Finish { Paint, Timber, Stone, Gold, Steel, Glass, Lamp, Brocade, Floral, Lacquer }
     private enum Profile { Panel, Moulding, Shaft, Flare, Bead, Ring }
@@ -51,6 +51,7 @@ internal sealed class GuruJoinery
                 float tooth = rng.NextSingle() - .5f;
                 heights[y * n + x] = finish switch
                 {
+                    Finish.Stone => .13f * tooth + .07f * Sin(5 * u + 2 * v + 3 * Sin(4 * v)),
                     Finish.Timber => grain + tooth * .16f,
                     Finish.Paint => .34f * grain + tooth * .075f,
                     Finish.Gold => .06f * Sin(24 * u + 3 * Sin(12 * v)) + tooth * .06f,
@@ -61,6 +62,8 @@ internal sealed class GuruJoinery
                 float brush = Sin(6 * u + 3 * Sin(v)) * Sin(5 * v + Sin(3 * u));
                 float light = finish switch
                 {
+                    // Keep fine stone grain without the regular brush grid on the long flights.
+                    Finish.Stone => .938f + .06f * tooth + .012f * Sin(2 * u + Sin(3 * v) + 2 * Sin(u - v)),
                     Finish.Timber => .84f + .25f * grain + .04f * brush,
                     Finish.Paint => .938f + .067f * grain + .04f * brush,
                     Finish.Steel => .978f + .014f * tooth,
@@ -122,6 +125,7 @@ internal sealed class GuruJoinery
             m.NormalTexture = Relief(f, out var grain);
             m.AlbedoTexture = grain;
             m.NormalScale = .64f;
+            if (f == Finish.Stone) m.TextureFilter = BaseMaterial3D.TextureFilterEnum.LinearWithMipmapsAnisotropic;
         }
         return _surface[f] = m;
     }
@@ -151,10 +155,25 @@ internal sealed class GuruJoinery
         Turned((a + b) / 2, diameter, d.Length(), colour, f, axes: axis);
     }
 
+    // Trace across batches in building coordinates before instancing. The
+    // headless renderer does not retain MultiMesh transforms for readback.
+    private readonly Houses.Seams? _seams = OS.IsDebugBuild() && OS.GetEnvironment("EVEREST_KTM_GURU") == "1"
+        ? new(null, 0, _ => 0) : null;
+    private int _panelCount;
+
+    internal bool PanelsClear() => _panelCount > 0 && _seams?.Report(.001f, minimumArea: 0) == 0;
+
     internal void Mount(Node3D room, string name, float reach)
     {
         foreach (var ((profile, f), pieces) in _pieces)
         {
+            if (_seams != null && profile == Profile.Panel && f != Finish.Glass)
+            {
+                var frame = room == building ? Transform3D.Identity : room.Transform;
+                foreach (var piece in pieces)
+                    _seams.Box($"{room.Name}/{name}/{f}", ++_panelCount, HashCode.Combine(f, piece.Colour), frame * piece.Pose);
+            }
+
             void Instances(Mesh form, float from, float to)
             {
                 var many = new MultiMesh
@@ -181,6 +200,7 @@ internal sealed class GuruJoinery
             {
                 Instances(_forms[profile], 0, 22);
                 Instances(simpler, 22, reach);
+                Kit.Align(room, 2);
             }
             else Instances(_forms[profile], 0, reach);
         }

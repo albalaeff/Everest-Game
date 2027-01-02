@@ -10,7 +10,8 @@ const HANDLE := 0.55228475 * RADIUS # Quarter-circle Bezier handle.
 const CRUISE := 2.25
 const BRAKE := 2.3
 const DWELL := 3.2
-const LOOK := 1.35
+const SHORTEST_LOOK := 1.0
+const MAX_DWELL := 5.6 # A late walker or a blocked crossing must never pin the service.
 
 var _phase := Phase.PARKED
 var _edge: Vector3
@@ -21,8 +22,18 @@ var _stop := 0.0
 var _speed := 0.0
 var _wait := 0.0
 var _look := 0.0
+var _look_span := 0.0
 var _last_viewer: Vector3
 var _head_on_wait := 0.0
+
+# Read by StreetLife after this same physics step. The rank uses the fleet lamps.
+var braking := false
+var watching := false
+var indicating := false
+var travelled: float:
+    get:
+        return _at
+
 var _wheels: Array[MeshInstance3D] = []
 var _roll := PackedFloat64Array()
 var _yaw := PackedFloat64Array()
@@ -98,6 +109,7 @@ func _drive(dt: float, limit: float) -> void:
     # Include the distance covered this tick when braking to the exact mark.
     var half_step := 0.5 * BRAKE * dt
     var goal := minf(CRUISE, sqrt(2.0 * BRAKE * free + half_step * half_step) - half_step)
+    braking = free <= 0 or goal < _speed
     _speed = move_toward(_speed, goal, (BRAKE if goal < _speed else 1.6) * dt)
     var travel := free if free <= BRAKE * dt * dt else minf(_speed * dt, free)
     if travel <= 0:
@@ -121,19 +133,29 @@ func _drive(dt: float, limit: float) -> void:
     if _at >= limit:
         _speed = 0
         _phase = Phase.DWELL if _phase == Phase.ARRIVING else Phase.DONE
+        braking = _phase == Phase.DWELL
 
 
-# Watch once from the existing northern turn, never from the door or crossing.
-func _watch(dt: float, viewer: Vector3, walker: CharacterBody3D, northbound: bool) -> bool:
-    if not walker.visible or viewer.distance_squared_to(walker.position) < 2.5 * 2.5:
-        _look = LOOK
-        return false
-    if not northbound or walker.position.z > 143.5 or _look >= LOOK:
-        return false
-    _look += dt
-    var facing := walker.position - position
-    walker.rotation.y = lerp_angle(walker.rotation.y, atan2(facing.x, facing.z), minf(1, dt * 5))
-    return true
+# The terminal pillar stands at z=146. Wait until the pedestrian is safely
+# north of it. StreetLife handles the last step, the turn and the gaze.
+func _wait_for_walker(dt: float, viewer: Vector3, walker: CharacterBody3D, northbound: bool) -> bool:
+    _wait += dt
+    var available := northbound and walker.visible and viewer.distance_squared_to(walker.position) >= 2.5 * 2.5
+    if _look_span > 0:
+        # Once interrupted, let the pedestrian return to their route without rearming.
+        if not available:
+            _look = _look_span
+    elif available and _wait + SHORTEST_LOOK <= MAX_DWELL:
+        if walker.position.z <= 145.35:
+            # A passenger already at the kerb can look a little longer than one arriving late.
+            _look_span = 1.65 if _wait < 2.0 else (1.35 if _wait + 1.35 <= MAX_DWELL else SHORTEST_LOOK)
+        elif walker.position.z < 147.0:
+            return true
+    if _look < _look_span and _wait < MAX_DWELL:
+        watching = true
+        _look += dt
+        return true
+    return _wait + 0.000001 < DWELL
 
 
 # Give a moving player priority where the terminal walk crosses the exit.
@@ -160,8 +182,8 @@ func _give_way(dt: float, viewer: Vector3, driving: bool, walker: CharacterBody3
         _head_on_wait = 0
         return across
     # Keep a committed head-on yield through close approach and a brief stop.
-    # Exit wider than entry (the body radii total 0.536 m), or let a parked
-    # player return to ordinary obstacle handling when the short courtesy ends.
+    # Exit wider than entry. The entry window only triggers the courtesy.
+    # Passage handles body clearance, including when the short courtesy ends.
     var toward := step.z * (1 if northbound else -1)
     if gap <= 0 or gap >= 1.75 or absf(to_walk) >= 0.68 or toward < -0.15 * dt:
         _head_on_wait = 0
@@ -180,6 +202,7 @@ func is_head_on_holding() -> bool:
 func advance(dt: float, viewer: Vector3, driving: bool, walker: CharacterBody3D, northbound: bool) -> bool:
     if dt <= 0:
         return false
+    watching = false
     var yield_path := _give_way(dt, viewer, driving, walker, northbound)
     if _phase == Phase.DONE:
         return yield_path
@@ -192,9 +215,11 @@ func advance(dt: float, viewer: Vector3, driving: bool, walker: CharacterBody3D,
             return yield_path
         _phase = Phase.ARRIVING
     if _phase == Phase.DWELL:
-        _wait += dt
-        if _wait + 0.000001 < DWELL:
-            return yield_path or _watch(dt, viewer, walker, northbound)
+        if _wait_for_walker(dt, viewer, walker, northbound):
+            indicating = false
+            return yield_path or watching
         _phase = Phase.LEAVING
     _drive(dt, _stop if _phase == Phase.ARRIVING else _path.get_baked_length())
+    # Both bends beside the pickup are left turns. Cancel on the back straight.
+    indicating = _phase == Phase.ARRIVING or (_phase == Phase.LEAVING and _at < _stop + 4.0)
     return yield_path

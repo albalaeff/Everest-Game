@@ -55,7 +55,20 @@ public class CityGuideTests
             Assert.True(Sites.Centre(i).IsEqualApprox(Shops[i].Door - Vector3.Back.Rotated(Vector3.Up,Shops[i].Yaw)*4));
         var hall = Everest.Core.Kathmandu.ShechenPlan.At(0,-11);
         Assert.Equal(Stupa + P(hall.X,hall.Y),Sites.Centre(18));
+        Assert.Equal(ShechenGate,Places[18].Point);
         Assert.True(Sites.Centre(18).DistanceTo(Stupa) > 300);
+    }
+
+    [Fact]
+    public void Shechen_arrival_is_confined_to_the_garden_court_and_hall()
+    {
+        Assert.False(CityGuide.AtShechen(18, Stupa));
+        Assert.False(CityGuide.AtShechen(18, Everest.Kathmandu.Shechen.Site.Point(12,66)));
+        Assert.False(CityGuide.AtShechen(18, Everest.Kathmandu.Shechen.Site.Point(0,76)));
+        Assert.False(CityGuide.AtShechen(4, ShechenGate));
+        Assert.True(CityGuide.AtShechen(18, ShechenGate));
+        foreach (float z in new[] { 58, 48, 39, 23, 7, -11 })
+            Assert.True(CityGuide.AtShechen(18, Everest.Kathmandu.Shechen.Site.Point(0,z)));
     }
 
     [Fact]

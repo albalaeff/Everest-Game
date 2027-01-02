@@ -195,7 +195,12 @@ internal sealed class Troupe
         }
         if (d > 11 && !InView(seen)) return;
         float close = d / _scale;
-        int level = close < 8.5f ? 0 : close < 24 ? 1 : 2, look = Index(f);
+        // Submit the same figure once. Keep the finer cut a little longer
+        // on retreat so a shoulder swing cannot alternate two silhouettes.
+        float fine = f.Detail == 0 ? 9.5f : 8.5f;
+        float middle = f.Detail is 0 or 1 ? 26 : 24;
+        int level = f.Detail = close < fine ? 0 : close < middle ? 1 : 2;
+        int look = Index(f);
         var basis = seat?.Basis ?? new Basis(Vector3.Up, f.Yaw + (f.Passer?.Swivel ?? 0)).Scaled(Vector3.One * f.Size);
         var (a, b, t) = live is { Drawn: true } ? (-1 - live.Row, -1 - live.Row, 0f) : f.Rows();
         bool through = seat is null && ((_eye - at) with { Y = 0 }).Length() < Clear && _eye.Y < at.Y + 2 * f.Size;
