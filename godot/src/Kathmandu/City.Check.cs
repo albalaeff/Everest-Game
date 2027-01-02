@@ -9,6 +9,28 @@ namespace Everest.Kathmandu;
 
 public partial class City
 {
+    // The range test uses each instance's world bounds centre. Matching distances
+    // alone leave holes if a simplified mesh has a different centre.
+    private static bool ContinuousLandmarks(Node shrine)
+    {
+        var parts = shrine.GetChildren().OfType<MeshInstance3D>()
+            .Where(n => n.CastShadow != GeometryInstance3D.ShadowCastingSetting.ShadowsOnly).ToArray();
+        foreach (string name in new[] { "Plinths", "Dome", "Harmika", "Spire", "Parasol", "Gompa", "Dharma" })
+        {
+            var chain = parts.Where(n => n.Name.ToString().StartsWith(name, StringComparison.Ordinal))
+                .OrderBy(n => n.VisibilityRangeBegin).ToArray();
+            if (chain.Length != 3 || chain[0].VisibilityRangeBegin != 0) return false;
+            if (name is not ("Gompa" or "Dharma") && chain[^1].VisibilityRangeEnd != 0) return false;
+            for (int i = 1; i < chain.Length; i++)
+                if (chain[i].VisibilityRangeBegin != chain[i - 1].VisibilityRangeEnd ||
+                    !Centre(chain[i]).IsEqualApprox(Centre(chain[0]))) return false;
+        }
+        return true;
+
+        static Vector3 Centre(MeshInstance3D node) =>
+            node.Transform * (node.CustomAabb.Size == Vector3.Zero ? node.GetAabb() : node.CustomAabb).GetCenter();
+    }
+
     // Check the assembled scene. The same casting at three distances must have just one home.
     private static bool CheckDharma(Node shrine)
     {
@@ -384,6 +406,7 @@ public partial class City
             _pitch = .36f;
             await Capture("boudha");
             var shrine = FindChild("Boudhanath", true, false);
+            Verify(ContinuousLandmarks(shrine), "one continuous level of detail per Boudha landmark");
             Verify(CheckDharma(shrine), "one Dharma wheel and deer above the northern monastery entrance at every distance");
             var gate = shrine.GetChildren().OfType<Label3D>().ToArray();
             foreach (var (language, side) in new[] { ("ne", 1), ("en", -1) })

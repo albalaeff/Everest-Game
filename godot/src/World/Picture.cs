@@ -13,6 +13,13 @@ public static class Picture
 {
     public static void Draw(Viewport viewport, Daylight daylight, Graphics graphics)
     {
+        DrawViewport(viewport, graphics);
+        RenderingServer.GlobalShaderParameterSet("ground_far", (float)graphics.Far);
+        daylight.Draw(graphics);
+    }
+
+    internal static void DrawViewport(Viewport viewport, Graphics graphics)
+    {
         // FSR needs Forward+; the Mobile renderer scales the 3D up as it is. At the screen's own
         // size there's nothing to scale: each pixel drawn is one on the screen.
         viewport.Scaling3DMode = RenderingServer.GetCurrentRenderingMethod() == "forward_plus" ? Viewport.Scaling3DModeEnum.Fsr : Viewport.Scaling3DModeEnum.Bilinear;
@@ -34,7 +41,5 @@ public static class Picture
             16 => Viewport.AnisotropicFiltering.Anisotropy16X,
             _ => Viewport.AnisotropicFiltering.Anisotropy8X,
         };
-        RenderingServer.GlobalShaderParameterSet("ground_far", (float)graphics.Far);
-        daylight.Draw(graphics);
     }
 }

@@ -64,6 +64,37 @@ public class KiteTests(ITestOutputHelper output)
         }
     }
 
+    public static TheoryData<int> PatrolSeeds => new(Enumerable.Range(1, 96));
+
+    [Theory]
+    [MemberData(nameof(PatrolSeeds))]
+    public void Patrols_clear_roofs_at_the_edge_of_the_river(int seed)
+    {
+        // Twelve-metre houses on both banks, with gaps between them. A kite
+        // following the open channel can turn across a roof at short notice.
+        static float Riverfront(Vector3 at)
+        {
+            float across = MathF.Abs(at.X - Bagmati.X);
+            return Bagmati.Water + (across is >= 15 and <= 27 && MathF.Abs(at.Z % 40) < 8 ? 12 : 0);
+        }
+        var sky = new Airspace([new(505, 25, 87), new(420, 25, -43), new(455, 25, 106)], [], Bagmati, Riverfront, seed);
+        bool crossed = false;
+        for (int i = 0; i < 900 * 60; i++)
+        {
+            sky.Step(Dt);
+            foreach (var k in sky.Kites)
+            {
+                if (k.Doing != Soaring.Patrol) continue;
+                float roof = Riverfront(k.At);
+                if (roof == Bagmati.Water) continue;
+                float over = k.At.Y - roof;
+                Assert.True(over >= 2, $"Patrol {over:F2} m above roof at {k.At} on tick {i} after {k.Since} s");
+                crossed = true;
+            }
+        }
+        Assert.True(crossed);
+    }
+
     [Fact]
     public void They_live_a_day_over_the_city()
     {
@@ -76,7 +107,18 @@ public class KiteTests(ITestOutputHelper output)
             foreach (var k in sky.Kites)
             {
                 seen[k.Doing] = seen.GetValueOrDefault(k.Doing) + 1;
-                caught += k.Cues.Count(c => c.What == "splash");
+                foreach (var cue in k.Cues.Where(c => c.What == "splash"))
+                {
+                    var a = k.Pose.LeftFoot.At;
+                    var b = k.Pose.RightFoot.At;
+                    var foot = a.Y < b.Y ? a : b;
+                    var tip = k.At + foot * k.Size;
+                    Assert.True(k.Holding && k.Doing == Soaring.Climb);
+                    Assert.True(k.At.Y + foot.Y <= Bagmati.Water);
+                    Assert.InRange(tip.Y - Bagmati.Water, -.03f, 0);
+                    Assert.Equal(tip with { Y = Bagmati.Water }, cue.At);
+                    caught++;
+                }
                 k.Cues.Clear();
                 far = Math.Max(far, Vector3.Distance(k.At, new(477, 40, 0)));
             }

@@ -120,10 +120,18 @@ internal sealed partial class Valley
     private readonly Shechen.Precinct _shechen;
     internal StaticBody3D ShechenSteps => _shechen.Treads;
 
-    internal void Step(float dt, Vector3 camera)
+    private Vector3? _lastPlayer;
+
+    internal void Step(float dt, Vector3 camera, Vector3 player)
     {
+        // Predict travel from feet or chassis, never from a swinging camera.
+        // A jump has no approach direction. The lens keeps its own buffer.
+        var move = (player - (_lastPlayer ?? player)) with { Y = 0 };
+        _lastPlayer = player;
+        var lead = dt > 0 && move.LengthSquared() < 20 * 20 && camera.DistanceSquaredTo(player) < 15 * 15
+            ? (move * (1.5f / dt)).LimitLength(10) : Vector3.Zero;
         // Populate tills before the keepers are submitted for this same view.
-        VisitFronts(camera);
+        VisitFronts(camera, lead);
         var lane = Geometry3D.GetClosestPointToSegment(camera, Ason, Indra) with { Y = camera.Y };
         Sky.Lanes = 1 - Mathf.SmoothStep(40, 110, lane.DistanceTo(camera));
         Asan.Step(dt, Day);
@@ -140,7 +148,7 @@ internal sealed partial class Valley
             surface.SetShaderParameter("outage", Day.Outage ? 1f : 0f);
             surface.SetShaderParameter("rainfall", Day.Rain);
         }
-        _flora.Step(camera, Sky.Cloud);
+        _flora.Step(camera, Sky.Cloud, lead);
         Terrain.Weather(Sky.Cloud);
         Birds.Step(dt, camera, Day.Rain, Sky.Hour);
     }

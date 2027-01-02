@@ -52,8 +52,9 @@ internal sealed partial class Precinct
         foreach (var part in new[] { "Plinths", "Dome", "Harmika", "Spire", "Parasol" })
         {
             Put(part, Transform3D.Identity, 82, 210, 0);
-            _root.GetChild<GeometryInstance3D>(_root.GetChildCount() - 3).CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
-            _root.AddChild(new MeshInstance3D { Name = part + "Shadow", Mesh = _kit.Part(part, 1), VisibilityRangeEnd = 82, CastShadow = GeometryInstance3D.ShadowCastingSetting.ShadowsOnly });
+            var near = _root.GetChild<GeometryInstance3D>(_root.GetChildCount() - 3);
+            near.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
+            _root.AddChild(new MeshInstance3D { Name = part + "Shadow", Mesh = _kit.Part(part, 1), CustomAabb = near.CustomAabb, VisibilityRangeEnd = 82, CastShadow = GeometryInstance3D.ShadowCastingSetting.ShadowsOnly });
         }
         // Amitabha in each niche of the dome: painted over many times, or bare again.
         var round = new Figure[108];
@@ -127,6 +128,7 @@ internal sealed partial class Precinct
             {
                 Name = "Dharma" + i, Mesh = GiltProfile(_kit.Part("Dharma", i)), Transform = seat * casting
             }, reach, i));
+        Kit.Align(_root, reach.Length);
     }
 
     private void Solid(Vector3 p, Vector3 size, float turn) =>

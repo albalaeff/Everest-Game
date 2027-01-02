@@ -7,6 +7,7 @@ on:
     paths:
       - ".github/workflows/forecourt-609.yml"
       - ".github/kathmandu/Forecourt609Probe.cs"
+      - ".github/kathmandu/ForecourtBlock.cs"
       - "godot/src/Kathmandu/ForecourtTaxi.gd"
       - "godot/src/Kathmandu/StreetLife*.cs"
 
@@ -21,8 +22,8 @@ jobs:
   motion:
     if: github.repository == 'albalaeff/Everest-Game' && github.event.repository.private == false
     runs-on: windows-2025
-    # Allow for a cold import, both bounded visits and the artifact upload.
-    timeout-minutes: 115
+    # Cold import, two rendered visits and a short real-time obstruction check.
+    timeout-minutes: 120
     defaults:
       run:
         shell: pwsh
@@ -83,13 +84,16 @@ jobs:
           $dispatch = @'
                   else if (OS.IsDebugBuild() && OS.GetEnvironment("EVEREST_KTM_HERD") != "") CallDeferred(nameof(MeetTheHerd));
           #if DEBUG
-                  if (!_checking && (OS.GetEnvironment("EVEREST_FORECOURT_OBSERVE") is "fresh" or "reload"))
+                  if (!_checking && (OS.GetEnvironment("EVEREST_FORECOURT_OBSERVE") is "fresh" or "block" or "reload"))
                       CallDeferred(nameof(CheckForecourt609));
           #endif
           '@
           Replace-Once 'src/Kathmandu/City.cs' $city $dispatch
-          if (Test-Path 'src/Kathmandu/Forecourt609Probe.cs') { throw 'Probe destination already exists' }
+          if ((Test-Path 'src/Kathmandu/Forecourt609Probe.cs') -or (Test-Path 'src/Kathmandu/ForecourtBlock.cs')) { throw 'Probe destination already exists' }
           Copy-Item ../.github/kathmandu/Forecourt609Probe.cs src/Kathmandu/Forecourt609Probe.cs
+          Copy-Item ../.github/kathmandu/ForecourtBlock.cs src/Kathmandu/ForecourtBlock.cs
+
+      - uses: ./.github/actions/last-import
 
       - name: Import and compile exact candidate
         run: |
@@ -98,8 +102,8 @@ jobs:
           dotnet build Everest.csproj -c Debug --nologo -warnaserror
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
 
-      - name: Observe actual fresh visit and saved clearance reload
-        timeout-minutes: 105
+      - name: Observe arrival, obstruction recovery and cleared reload
+        timeout-minutes: 110
         run: |
           Add-Type -AssemblyName System.Windows.Forms
           $desktop=[System.Windows.Forms.SystemInformation]::VirtualScreen
@@ -114,18 +118,19 @@ jobs:
           $settings=$anchor+"`nconfig/use_custom_user_dir=true`nconfig/custom_user_dir_name=`"$name`""
           [IO.File]::WriteAllText($p,$original.Replace($anchor,$settings))
           Remove-Item Env:EVEREST_KTM_CHECK,Env:EVEREST_KTM_MENU,Env:EVEREST_KTM_CURSOR,Env:EVEREST_KTM_FACES -ErrorAction SilentlyContinue
-          foreach ($visit in 'fresh','reload') {
+          foreach ($visit in 'fresh','block','reload') {
             if ([System.Windows.Forms.Cursor]::Clip -ne $desktop -or (Get-Process -Name 'Godot_v*' -ErrorAction SilentlyContinue)) { throw 'Expected clean desktop' }
             $env:EVEREST_FORECOURT_OBSERVE=$visit
             $env:EVEREST_FORECOURT_OUTPUT=(New-Item -ItemType Directory "$root\$visit").FullName
             $log=Join-Path $env:RUNNER_TEMP "forecourt-$visit.log"
             $err=Join-Path $env:RUNNER_TEMP "forecourt-$visit.err"
             $options='--path . --display-driver windows --rendering-method mobile --rendering-driver d3d12 --audio-driver Dummy --resolution 960x540 --fixed-fps 10 res://scenes/kathmandu.tscn -- --quality=medium --windowed'
+            if ($visit -eq 'block') { $options='--headless --path . res://scenes/kathmandu.tscn -- --quality=medium' }
             $proc=Start-Process -FilePath $env:GODOT -ArgumentList $options -WorkingDirectory $PWD.Path -NoNewWindow -RedirectStandardOutput $log -RedirectStandardError $err -PassThru
             # The full reload reached the open trunk at ~2,880 physics ticks in 24 min
             # on D3D12 software rendering. Loading, boarding and both drives still follow.
             # The fresh visit now walks beyond passport control through the interrupted stop.
-            $minutes = if ($visit -eq 'fresh') { 35 } else { 65 }
+            $minutes = switch ($visit) { 'fresh' { 35 } 'block' { 5 } 'reload' { 65 } }
             $elapsed = [Diagnostics.Stopwatch]::StartNew()
             $timeout = !$proc.WaitForExit($minutes * 60000)
             if ($timeout -and !$proc.HasExited) { $proc.Kill($true) }
@@ -141,7 +146,7 @@ jobs:
             Write-Host "KTM609 $visit child=$($proc.ExitCode) exited=$exited timeout=$timeout cursorFree=$cursorFree residue=$residue engineErrors=$errors"
             if ($timeout -or !$exited -or $proc.ExitCode -ne 0 -or !$cursorFree -or $residue -or $errors -or $trace -cnotcontains "KTM609 COMPLETE $visit") { throw "Incomplete $visit. See trace above." }
           }
-          "Saved clearance, interrupted glance, taxi service, pause, luggage, forward and reverse, 60 Hz physics, fixed 10 fps Windows render at $env:GITHUB_SHA" >> $env:GITHUB_STEP_SUMMARY
+          "Fresh arrival and saved reload with optional offers, luggage, both drives at 10 fps and a separate unfixed headless obstruction check at $env:GITHUB_SHA" >> $env:GITHUB_STEP_SUMMARY
 
       # Only authored in-game telemetry and a visible game viewport, never profile/saves.
       - uses: actions/upload-artifact@v7

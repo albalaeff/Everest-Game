@@ -107,6 +107,7 @@ internal sealed class Figures
                 CastShadow = shades ? GeometryInstance3D.ShadowCastingSetting.On : GeometryInstance3D.ShadowCastingSetting.Off,
             });
         }
+        Kit.Align(under, levels.Length);
     }
 
     // The same figure in the same place wears the same way at every level.

@@ -138,13 +138,14 @@ internal sealed partial class Precinct
             foreach (int s in new[] { -1, 1 }) Finial(metal, new(s * 7.71f, RoofY + 1.11f, .145f), 1.04f, near);
             foreach (int i in new[] { -1, 0, 1 })
                 Finial(metal, new(-.96f + i * 3.25f, RoofY + 3.54f, -6.06f), i == 0 ? 1.27f : .93f, near);
+            if (!near) _j.Mount(_guru, "Court", 900);
             _guru.AddChild(new MeshInstance3D
             {
                 Name = near ? "GildedRoof" : "DistantGildedRoof", Mesh = metal.Build(_kit.Gilt),
-                VisibilityRangeBegin = near ? 0 : 34, VisibilityRangeEnd = near ? 34 : 270
+                VisibilityRangeBegin = near ? 0 : 34, VisibilityRangeEnd = near ? 34 : 900
             });
-            if (!near) _j.Mount(_guru, "Court", 270);
         }
+        Kit.Align(_guru, 2);
         CourtEdge();
         CourtDoors();
         ShrinePanels();

@@ -196,6 +196,7 @@ internal sealed partial class StreetLife
             {
                 Turn(p, dt);
                 Attend(p, viewer, dt);
+                p.Driver?.Notice(p, p.Shape, viewer, _time, viewer == car);
                 Manner(p, dt);
                 continue;
             }
@@ -324,6 +325,13 @@ internal sealed partial class StreetLife
             Stand(p, dt, look, coast: !headOnHold);
             return;
         }
+        // A brief check back before setting out, once per visit to the city.
+        // The scene clock freezes with the map and never resets on readmission.
+        if (p.Person.Goal == Errand.Queue && _pickupWalks.TryGetValue(p, out var walk) && _time < walk.Delay)
+        {
+            Stand(p, dt, walk.LookBack - p.Here);
+            return;
+        }
         if (p.Depart > 0 && !p.Sheltering)
         {
             p.Depart -= dt;
@@ -372,6 +380,8 @@ internal sealed partial class StreetLife
         var left = LeftOf(heading);
         FaceToward(p, p.Shape is null ? heading : heading + left * (p.Aside * .5f), dt);
         float pace = p.InHall ? .85f + .07f * (p.Person.Id % 5) : 1.23f + .04f * (p.Person.Id % 5);
+        if (p.Person.Goal == Errand.Queue && _pickupWalks.TryGetValue(p, out var walk))
+            pace = p.Target.IsEqualApprox(p.Work) ? walk.Pace : walk.Pace * .87f;
         bool covered = p.FloorTrim > 0 || p.Sheltering && delta.LengthSquared() < 1
             || near && _day.Rain > 0 && StreetWeather.CoverAt(body.Position + Vector3.Up) > .65f;
         if (!covered && _day.Rain > 0)
