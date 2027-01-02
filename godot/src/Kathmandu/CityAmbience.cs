@@ -89,8 +89,7 @@ internal sealed class CityAmbience
     {
         var p = player with { Y = 0 };
         bool canopy = RoadContacts.Canopy(p);
-        float courtyard = Mathf.SmoothStep(-4, 0, StreetDetail.Inset(StreetDetail.Yard(p)));
-        float outside = (inside ? .14f : cabin ? .34f : 1) * (1 - .79f * courtyard);
+        float outside = (inside ? .14f : cabin ? .34f : 1) * StreetDetail.MarketGain(p);
         outside *= 1 - .86f * Shechen.Site.Inside(p);
         float rain = _rainSound.Step(dt, inside, cabin, day, player, car);
 
