@@ -7,9 +7,9 @@ name: Godot
 on:
   push:
     branches: [main, "claude/**", "feature/**"]
-    paths: ["godot/**", "content/**", ".github/workflows/godot.yml", ".github/actions/last-import/**"]
+    paths: ["LICENSE.md", "godot/**", "content/**", ".github/workflows/godot.yml", ".github/actions/last-import/**"]
   pull_request:
-    paths: ["godot/**", "content/**", ".github/workflows/godot.yml", ".github/actions/last-import/**"]
+    paths: ["LICENSE.md", "godot/**", "content/**", ".github/workflows/godot.yml", ".github/actions/last-import/**"]
   workflow_dispatch:
 
 concurrency:
@@ -36,16 +36,30 @@ jobs:
         working-directory: godot
 
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
 
-      - uses: actions/setup-dotnet@v6
+      # Capture the checkout before import or build tools can modify it. Never follow a tracked link.
+      - name: Record the source file hashes
+        working-directory: .
+        shell: bash
+        run: |
+          if git ls-files --stage | grep -E '^(120000|160000) ' > /dev/null; then
+            echo "::error::Review new symlinks or submodules before recording source hashes."
+            exit 1
+          fi
+          git ls-files -z | xargs -0 -r sha256sum -- > "$RUNNER_TEMP/Everest-source.sha256"
+          sha256sum --check --strict --quiet "$RUNNER_TEMP/Everest-source.sha256"
+
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6
         with:
           dotnet-version: "10.0.x"
 
       # The editor and the Windows template, checked against the release's own sums.
       - name: Cache Godot
         id: cache
-        uses: actions/cache@v6
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: ~/godot
           key: godot-${{ env.GODOT }}-mono-windows
@@ -94,7 +108,7 @@ jobs:
       # For the pull requests that follow, Windows' runs too.
       - name: Keep the import
         if: github.ref == 'refs/heads/main' && steps.imported.outputs.hit != 'true'
-        uses: actions/cache/save@v6
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: godot/.godot/imported
           key: ${{ steps.imported.outputs.key }}
@@ -253,7 +267,15 @@ jobs:
           cp climbers/city/LICENSE.md build/windows/Credits/city-LICENSE.md
           cp sounds/city/CREDITS.md build/windows/Credits/city-audio-CREDITS.md
           cp animals/LICENSE.md build/windows/Credits/animals-LICENSE.md
-          cp fonts/*-OFL.txt build/windows/Credits/
+          cp fonts/*-OFL.txt animals/Apache-2.0.txt "$RUNNER_TEMP/Everest-source.sha256" build/windows/Credits/
+          # Keep the legacy flat names above and the complete set of asset notices by source folder.
+          git ls-files -z -- ':(glob)**/LICENSE.md' ':(glob)**/CREDITS.md' 'animals/Apache-2.0.txt' |
+            xargs -0 -r cp --parents -t build/windows/Credits/ --
+          for notice in climbers/hands/LICENSE.md sounds/birds/CREDITS.md terrain/CREDITS.md animals/Apache-2.0.txt; do
+            cmp "$notice" "build/windows/Credits/$notice"
+          done
+          cmp ../LICENSE.md build/windows/LICENSE.md
+          test -s build/windows/Credits/Everest-source.sha256
 
       # So that a folder of the build says which commit it is.
       - name: Name the commit in the build
@@ -265,7 +287,7 @@ jobs:
             "$(date -u '+%-d %b %Y, %H:%M UTC')" "$BRANCH" "${COMMIT::7}" \
             "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$COMMIT" > build/windows/build.txt
 
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: everest-godot-windows
           path: godot/build/windows
@@ -280,24 +302,44 @@ jobs:
     # name it. A new tag each time, as this job's token may not move a tag past a change to any
     # workflow. A run older than the build on the release (an old run re-run) leaves it alone.
     needs: godot
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    if: github.repository == 'albalaeff/Everest-Game' && github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
       contents: write
+      id-token: write
+      attestations: write
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
       ASSET: Everest-Windows.zip # not ZIP: zip takes that variable as options of its own
-      TITLE: Everest for Windows, the newest build
+      TITLE: Everest for Windows · Includes audio from elevenlabs.io
 
     steps:
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           name: everest-godot-windows
           path: windows
 
+      - name: Package the Windows download
+        working-directory: windows
+        run: |
+          test -s LICENSE.md
+          test -s Credits/Everest-source.sha256
+          grep -Fxq "$GITHUB_SERVER_URL/$GH_REPO/commit/$GITHUB_SHA" build.txt
+          zip -q -r "../$ASSET" .
+
+      - name: Attest the download and the source inventory
+        id: provenance
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: |
+            Everest-Windows.zip
+            windows/Credits/Everest-source.sha256
+
       - name: Publish the build
+        env:
+          PROVENANCE: ${{ steps.provenance.outputs.attestation-url }}
         shell: bash
         run: |
           set -u
@@ -318,15 +360,20 @@ jobs:
             exit 0
           fi
 
-          (cd windows && zip -q -r "../$next" .)
+          test -n "$PROVENANCE"
+          digest=$(sha256sum "$ASSET" | cut -d ' ' -f 1)
+          mv "$ASSET" "$next"
           subject=$(gh api "$api/commits/$GITHUB_SHA" --jq '.commit.message | split("\n")[0]')
           readme="$url/blob/main/godot/README.md#running-it"
           {
             printf "Built by CI from \`main\` at [%s](%s/commit/%s), %s: %s\n\n" \
               "$short" "$url" "$GITHUB_SHA" "$(date -u '+%-d %b %Y, %H:%M UTC')" "$subject"
             printf '%s\n' \
-              "Download **$ASSET**, extract it (right-click, Extract All) and run \`Everest.exe\`." \
-              "The build isn't signed, so Windows may say it protected your PC: More info, Run anyway." \
+              "Download **$ASSET** and [verify the ZIP]($url/blob/$GITHUB_SHA/README.md#verify-the-windows-download) before opening it." \
+              "SHA-256 \`$digest\` · [Signed build provenance]($PROVENANCE)" \
+              "" \
+              "Extract All, then run \`Everest.exe\`. The executable has no Windows code signature." \
+              "Personal, non-commercial play only. See Credits for third-party terms." \
               "\`run-benchmark.bat\` measures the frame times. More in [godot/README.md]($readme)." \
               "" \
               "Please share this release link. [Copyright and permissions]($url/blob/$GITHUB_SHA/LICENSE.md)."
@@ -348,6 +395,8 @@ jobs:
           drop() { for a in $(assets "$1"); do gh api -X DELETE "$api/releases/assets/$a"; done; }
           new=$(assets ".name == \"$next\"")
           test -n "$new"
+          # If the uploaded bytes differ, keep the previous official ZIP available.
+          test "$(gh api "$api/releases/assets/$new" --jq .digest)" = "sha256:$digest"
           drop ".name == \"$ASSET\""
           gh api -X PATCH "$api/releases/assets/$new" -f name="$ASSET" --silent
           drop ".id != $new"

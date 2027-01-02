@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="740" height="1000" viewBox="0 0 740 1000">
+  <title>North gate • lacquer, brass fixings and a lotus between the inscriptions</title>
+  <defs>
+    <linearGradient id="lacquer" x1="0%" y1="0%" x2="84%" y2="100%">
+      <stop stop-color="#721f24"/>
+      <stop offset=".47" stop-color="#5a171c"/>
+      <stop offset="1" stop-color="#47141a"/>
+    </linearGradient>
+    <linearGradient id="gilt" x1="0%" y1="0%" x2="80%" y2="95%">
+      <stop stop-color="#bb7f37"/>
+      <stop offset=".3" stop-color="#ffe39a"/>
+      <stop offset=".59" stop-color="#c58538"/>
+      <stop offset="1" stop-color="#ecc576"/>
+    </linearGradient>
+  </defs>
+  <rect width="740" height="1000" fill="url(#lacquer)"/>
+  <path d="M64 20H676Q678 62 720 64V936Q678 938 676 980H64Q62 938 20 936V64Q62 62 64 20Z"
+        fill="none" stroke="url(#gilt)" stroke-width="5"/>
+  <path d="M72 30H668Q674 66 710 72V928Q674 934 668 970H72Q66 934 30 928V72Q66 66 72 30Z"
+        fill="none" stroke="#c4914e" stroke-width="2"/>
+  <g fill="url(#gilt)">
+    <path d="M106 360L288 357L305 360L288 363Z M634 360L452 357L435 360L452 363Z"/>
+    <path d="M370 333Q350 356 370 372Q390 356 370 333Z
+             M344 342Q344 366 364 372Q355 361 358 352Z
+             M396 342Q396 366 376 372Q385 361 382 352Z
+             M320 351Q334 374 355 373Q341 366 339 355Z
+             M420 351Q406 374 385 373Q399 366 401 355Z
+             M344 378Q370 375 396 378Q370 391 344 378Z"/>
+    <path d="M370 918L381 928L370 938L359 928Z M269 928L345 925L352 928L345 931Z
+             M471 928L395 925L388 928L395 931Z"/>
+  </g>
+  <g stroke="#36191a" stroke-width="4" fill="url(#gilt)">
+    <circle cx="29" cy="29" r="15"/><circle cx="711" cy="29" r="15"/>
+    <circle cx="29" cy="971" r="15"/><circle cx="711" cy="971" r="15"/>
+    <path d="M20 34L38 24M704 21L718 37M19 968L39 974M702 976L720 966" stroke="#764727"/>
+  </g>
+</svg>

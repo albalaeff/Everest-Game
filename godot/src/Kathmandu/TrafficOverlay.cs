@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using Everest.Core.Kathmandu.Traffic;
+using Everest.Interface;
 using Godot;
 using Flat = System.Numerics.Vector2;
 
@@ -23,6 +24,7 @@ internal sealed partial class TrafficOverlay : Control
     private readonly List<(Vector3 At, string Text, Color Colour)> _notes = [];
     private Vector3 _eye;
     private float _cost;
+    private bool _enabled;
 
     private static readonly Color Rolls = new(.35f, 1, .45f), Follows = new(1, .9f, .25f), Waits = new(1, .55f, .1f), Crosses = new(.25f, .85f, 1),
         Rests = new(.55f, .6f, 1), Stuck = new(1, .15f, .15f), People = new(1, .45f, .9f);
@@ -44,9 +46,19 @@ internal sealed partial class TrafficOverlay : Control
             }
         };
         city.AddChild(_drawn);
+        HudVisibility.Follow(this, Display);
     }
 
-    internal void Toggle() => Visible = _drawn.Visible = !Visible;
+    internal void Toggle()
+    {
+        _enabled = !_enabled;
+        Refresh();
+    }
+
+    // Keep diagnostics out of the pause menu, even if Settings restores the HUD there.
+    internal void Refresh() => Display(HudVisibility.Shown);
+
+    private void Display(bool shown) => Visible = _drawn.Visible = shown && _enabled && !GetTree().Paused;
 
     private Vector3 On(Flat p, float up = .08f)
     {

@@ -72,12 +72,12 @@ internal sealed partial class Precinct
             Name = "ExposedStone", Mesh = new BoxMesh { Size = new(10.24f, .018f, 4.08f), Material = _roofStone },
             Position = new(-.92f, -.005f, -2.04f), VisibilityRangeEnd = 90
         });
-        Wall(new(0, RoofY + .445f, -.12f), new(16.4f, .89f, .34f), "75302f");
+        Wall(new(0, RoofY + .445f, -.12f), new(16.4f, .89f, .34f), "75302f", new(16.39f, .89f, .34f));
         _j.Box(new(0, RoofY + .882f, -.12f), new(16.43f, .086f, .41f), "514033", Stone);
         foreach (int s in new[] { -1, 1 })
         {
             Wall(new(s * 8.08f, RoofY + .51f, -3.95f), new(.24f, 1.02f, 7.68f), Saffron);
-            _j.Box(new(s * 8.08f, RoofY + 1.05f, -3.95f), new(.29f, .09f, 7.68f), Slate, Stone);
+            _j.Box(new(s * 8.08f, RoofY + 1.05f, -3.95f), new(.29f, .09f, 7.71f), Slate, Stone);
             _j.Box(new(s * 5.01f, RoofY + .975f, -.12f), new(6.42f, .13f, .51f), "604333", Stone);
             foreach (float x in new[] { 2.6f, 3.75f, 4.9f, 6.05f, 7.2f }) Jewel(new(x * s, RoofY + .43f, .076f), .35f, 2);
             _j.Box(new(s * 7.71f, RoofY + 1.045f, .12f), new(.57f, .13f, .48f), Umber);
@@ -138,13 +138,14 @@ internal sealed partial class Precinct
             foreach (int s in new[] { -1, 1 }) Finial(metal, new(s * 7.71f, RoofY + 1.11f, .145f), 1.04f, near);
             foreach (int i in new[] { -1, 0, 1 })
                 Finial(metal, new(-.96f + i * 3.25f, RoofY + 3.54f, -6.06f), i == 0 ? 1.27f : .93f, near);
+            if (!near) _j.Mount(_guru, "Court", 900);
             _guru.AddChild(new MeshInstance3D
             {
                 Name = near ? "GildedRoof" : "DistantGildedRoof", Mesh = metal.Build(_kit.Gilt),
-                VisibilityRangeBegin = near ? 0 : 34, VisibilityRangeEnd = near ? 34 : 270
+                VisibilityRangeBegin = near ? 0 : 34, VisibilityRangeEnd = near ? 34 : 900
             });
-            if (!near) _j.Mount(_guru, "Court", 270);
         }
+        Kit.Align(_guru, 2);
         CourtEdge();
         CourtDoors();
         ShrinePanels();
@@ -223,8 +224,8 @@ internal sealed partial class Precinct
                 _j.Box(new(x, RoofY + 1.036f, -.119f), new(.797f, .027f, .516f), i % 3 == 0 ? "9b886d" : "908064", Stone);
                 _j.Box(new(x, RoofY + 1.012f, -.378f), new(.793f, .03f, .018f), "8c7458", Stone);
             }
-            _j.Box(new(s * 5.95f, RoofY + .105f, -.308f), new(3.96f, .21f, .061f), "702925");
-            _j.Box(new(s * 1.795f, RoofY + .92f, -.435f), new(.078f, .257f, .035f), "594032", Stone);
+            _j.Box(new(s * 5.95f, RoofY + .102f, -.308f), new(3.96f, .216f, .061f), "702925");
+            _j.Box(new(s * 1.795f, RoofY + .92f, -.439f), new(.078f, .257f, .035f), "594032", Stone);
         }
         _j.Box(new(0, RoofY + .082f, -.301f), new(7.96f, .164f, .043f), "612627");
         _j.Box(new(0, RoofY + .807f, -.365f), new(3.68f, .067f, .138f), "512818", Timber);
@@ -278,7 +279,7 @@ internal sealed partial class Precinct
             float x = 4.24f + .103f * side;
             foreach (float z in new[] { -.39f, -2.018f })
             {
-                _j.Box(new(x, RoofY + 1.133f, z), new(.044f, 2.266f, .127f), "602820", Timber);
+                _j.Box(new(x, RoofY + 1.138f, z), new(.044f, 2.256f, .127f), "602820", Timber);
                 _j.Box(new(x + side * .023f, RoofY + 1.218f, z), new(.023f, 2.066f, .063f), "b44029");
                 _j.Box(new(x, RoofY + .092f, z), new(.071f, .184f, .13f), "544738", Steel);
                 foreach (float h in new[] { .22f, 2.187f })
@@ -288,6 +289,6 @@ internal sealed partial class Precinct
             _j.Box(new(x + side * .058f, RoofY + 2.407f, -1.204f), new(.052f, .118f, 1.75f), "dec4a3", Lacquer);
             _j.Box(new(x + side * .032f, RoofY + 2.52f, -1.204f), new(.117f, .045f, 1.89f), "b7653d", Timber);
         }
-        _j.Box(new(4.127f, RoofY + .145f, -3.342f), new(.063f, .29f, 2.48f), "933528", Stone);
+        _j.Box(new(4.127f, RoofY + .142f, -3.342f), new(.063f, .296f, 2.48f), "933528", Stone);
     }
 }

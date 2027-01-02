@@ -38,6 +38,7 @@ public sealed partial class PlaceBanner : Control
 
     public override void _Ready()
     {
+        HudVisibility.Follow(this, shown => Visible = shown);
         SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         MouseFilter = MouseFilterEnum.Ignore;
         Fit();

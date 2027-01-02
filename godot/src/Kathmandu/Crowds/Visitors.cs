@@ -56,6 +56,7 @@ internal sealed partial class Visitors : IThrong, IHosts
     private Vector3 _eye, _player;
     private bool _awake;
     private float _mix;
+    private int _prepared;
 
     internal Visitors(Node3D root, Valley valley, Troupe troupe, Passage among, RoadContacts contacts)
     {
@@ -71,12 +72,32 @@ internal sealed partial class Visitors : IThrong, IHosts
     private N2 Centre => Passage.Plan(_stupa.Centre);
     private Vector3 World(N2 at, float high = 0) => new(_stupa.Centre.X + at.X, _stupa.Centre.Y + high, _stupa.Centre.Z + at.Y);
 
-    // The rules know the plan of the square. What else stands there the engine knows.
-    private bool Free(N2 at, float room)
+    // Halts query the same streets many times. Reuse the shape during this
+    // synchronous pass, before the first visitor can enter drawing range.
+    private Kora Prepare()
     {
-        using var body = new CylinderShape3D { Radius = room, Height = 1.3f };
-        using var ask = new PhysicsShapeQueryParameters3D { Shape = body, CollisionMask = 1, Transform = new(Basis.Identity, World(at, 1.05f)) };
-        return _space.IntersectShape(ask, 1).Count == 0;
+        using var body = new CylinderShape3D { Height = 1.3f };
+        using var ask = new PhysicsShapeQueryParameters3D { Shape = body, CollisionMask = 1 };
+        bool Free(N2 at, float room)
+        {
+            body.Radius = room;
+            ask.Transform = new(Basis.Identity, World(at, 1.05f));
+            return _space.IntersectShape(ask, 1).Count == 0;
+        }
+        return new(2563, Free) { Centre = Centre, Overlook = OnRoof };
+    }
+
+    // A rooftop can see past an alley wall, but a lane behind the dome
+    // must still admit visitors. Only test actual entry and exit positions.
+    private bool OnRoof(N2 at)
+    {
+        if (_eye.Y <= _stupa.Centre.Y + 4 || at.LengthSquared() < BoudhaPlan.Backs * BoudhaPlan.Backs) return false;
+        var target = World(at);
+        if (!_troupe.Watched(target)) return false;
+        target.Y = Ground(target.X, target.Z) + 1.95f;
+        using var ray = PhysicsRayQueryParameters3D.Create(_eye, target, 1);
+        using var hit = _space.IntersectRay(ray);
+        return hit.Count == 0;
     }
 
     /// <summary>A moment later, seen through <paramref name="eye"/>.</summary>
@@ -85,18 +106,26 @@ internal sealed partial class Visitors : IThrong, IHosts
         (_eye, _player) = (eye.GlobalPosition, player);
         var from = Passage.Plan(_eye) - Centre;
         float far = from.Length();
+        if (_kora is null && far <= Come + 48)
+        {
+            _kora = Prepare();
+            _guests = [.. _kora.Souls.Select(s => new Guest(s))];
+        }
+        if (_kora is null) return;
+        // Preserve the seeded order. Only a jump straight into the square
+        // needs all the initial wardrobes in a single frame.
+        int end = far <= Come ? _guests.Length : Math.Min(_prepared + 32, _guests.Length);
+        for (; _prepared < end; _prepared++)
+        {
+            var g = _guests[_prepared];
+            Dress(g, Choose(g, initial: true));
+        }
         if (far > (_awake ? Gone : Come))
         {
             if (_awake) Rest();
             return;
         }
         _awake = true;
-        if (_kora is null)
-        {
-            _kora = new(2563, Free) { Centre = Centre };
-            _guests = [.. _kora.Souls.Select(s => new Guest(s))];
-            foreach (var g in _guests) Dress(g, Choose(g));
-        }
         _kora.You = Passage.Plan(player) - Centre;
         for (float left = Min(dt, .25f); left > 0; left -= 1 / 30f) _kora.Step(Min(left, 1 / 30f), from, _day.Minute, _day.Rain, _among.Press, _among.People);
         foreach (var g in _guests) Follow(g, dt);

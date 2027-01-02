@@ -1,4 +1,5 @@
 extends RefCounted
+const Kit := preload("res://src/Kathmandu/ShopKit.gd")
 ## Working bays viewed across the public aisle. Feet and goods share the same supports.
 const Stock := preload("res://src/Kathmandu/ShopStock.gd")
 const OAK := "935d3f"
@@ -8,18 +9,15 @@ const BRASS := "cc9f52"
 const INK := "273537"
 const TILE := .006
 # Reposition the existing local light towards the working side. No additional lights.
-const LIGHTS := {"books":"fff3d6", "craft":"ffcb8b", "produce":"e8f7ff"}
+const LIGHTS := {"books":"fff3d6", "craft":"ffcb8b", "produce":"e8f7ff",
+    "textile":"fff0d2", "tailor":"fff8e8", "butcher":"d9f3ff"}
 const CABINETS := [-1.75,-.56,.56,1.75]
 const CRATES := [-1.75,-1.108,-.554,0.,.554,1.108,1.75]
-const JOINTS := {"books":CABINETS,"craft":CABINETS,"produce":CRATES}
+const JOINTS := {"books":CABINETS,"craft":CABINETS,"produce":CRATES,
+    "textile":CABINETS,"tailor":CABINETS,"butcher":CABINETS}
+const GLASS_FRONT := .869
+const GLASS_SIZE := Vector2(1.026,.772)
 var stock := Stock.new()
-
-func build(k, trade: String, layout: int) -> void:
-    match trade:
-        "textile":
-            _cloth(k,layout)
-        "butcher":
-            _case(k,layout)
 
 func furnish(frame, k, trade: String, layout: int) -> void:
     match trade:
@@ -29,26 +27,162 @@ func furnish(frame, k, trade: String, layout: int) -> void:
             _greens(frame,k,layout)
         "craft":
             _gallery(frame,k,layout)
+        "textile","tailor","butcher":
+            var a := (layout-1)*1.12
+            var b := ((layout+1)%3-1)*1.12
+            var c := ((layout+2)%3-1)*1.12
+            match trade:
+                "textile":
+                    _cloth(frame,k,a,b,c,layout)
+                "tailor":
+                    _tailor(frame,k,a,b,c,layout)
+                "butcher":
+                    _cold_case(frame,k,a,layout)
+                    _weigh(frame,k,b,layout)
+                    _cold_case(frame,k,c,layout+3)
 
-func _cloth(k, layout: int) -> void:
-    var sign_x := .93 if layout == 1 else -.93
-    k.box(Vector3(0,.084,.28),Vector3(3.41,.156,1.04),DARK,"wood")
-    k.box(Vector3(0,.171,.28),Vector3(3.46,.036,1.07),OAK,"wood")
-    k.box(Vector3(0,.243,.28),Vector3(3.32,.108,1.02),"c3a778","fabric")
-    for stripe in [-.8,-.72,.72,.8]:
-        k.box(Vector3(stripe,.299,.28),Vector3(.026,.005,1.02),"913d33","fabric")
-    var cloth_y := .297
-    for direction in [-1,1]:
-        for j in 5:
-            stock.put(k,"bolt_roll",Vector3(1.47*direction+(j%2)*.12-.06,cloth_y+(j/2)*.105,.3+(.02 if j==4 else 0.)),90,layout+j)
-    k.rod(Vector3(-1.68,2.38,-.025),Vector3(1.68,2.38,-.025),.044,"c69857","brass")
-    for x in [-1.62,1.62]:
-        k.rod(Vector3(x,2.38,-.247),Vector3(x,2.38,-.025),.04,DARK,"wood")
-    stock.rail(k,"shawl_hang",Vector3(0,2.37,.0),2.95,11,28,layout)
+# Three low modular platforms. The visitor can walk up to the comparison
+# mat between the shawls, beside the hanging rail or behind the swatch desk.
+func _cloth(f,k,a: float,b: float,c: float,layout: int) -> void:
+    var dye: String = ["873442","2c6662","4f4775"][layout]
+    for x in [a,b,c]:
+        var sample: bool = x == b
+        var height: float = [.31,.528,.792][layout]
+        var edge := .493 if sample else .976 if x == a else .826
+        var depth := edge+.214
+        var z := edge-depth*.5
+        var p := Vector3(x,height,z)
+        f.box(Vector3(x,height*.5-.039,z),Vector3(1.057,height-.09,depth-.043),DARK,"wood")
+        f.box(p-Vector3.UP*.07,Vector3(1.104,.028,depth),OAK,"wood")
+        f.box(p-Vector3.UP*.028,Vector3(1.087,.056,depth-.01),dye,"fabric")
+        for i in 2:
+            k.box(Vector3(x,height-.016-i*.022,edge-.003),Vector3(1.084,.008,.005),"efb267","fabric")
+        if sample:
+            _swatches(f,k,x,height,layout)
+        else:
+            for i in 3:
+                stock.put(k,"shawl_fold",Vector3(x+(i-1)*.339,height,edge-.163),0,layout+i+(3 if x==c else 0))
+            for i in 7:
+                stock.put(k,"bolt_roll",Vector3(x+(i-3)*.144,height,edge-.692),90,i+layout)
+        if layout == 2 and x == c:
+            _bolts(f,k,x,height)
+        else:
+            _shawls(f,k,x,layout+int(x*4)+7)
+    f.box(Vector3(b,2.412,-.106),Vector3(1.084,.22,.484),dye,"wood")
+    k.label(Vector3(b,2.41,.137),"DHAKA  •  COTTON",.075,"ffe6b4")
+    k.box(Vector3(b,2.284,.088),Vector3(.94,.036,.053),LIGHTS.textile,"light")
+
+func _swatches(f,k,x: float,height: float,layout: int) -> void:
+    var p := Vector3(x,height,.153)
+    # Six overlapping leaves, sewn together at a brass binding.
+    f.box(p+Vector3(0,.009,-.048),Vector3(.898,.018,.424),"efe1c7","paper")
+    for i in 6:
+        var colour: String = Stock.CLOTH[(i+layout)%7]
+        var q := p+Vector3(-.344+i*.14,.02+i*.004,.028)
+        k.box(q,Vector3(.181,.004,.408),colour,"fabric")
+        for j in 12:
+            k.box(q+Vector3(-.079+.014*j,0,.217),Vector3(.004,.003,.026),colour,"fabric")
+    k.box(p+Vector3(0,.037,-.172),Vector3(.911,.057,.052),BRASS,"brass")
+    for sign_x in [-1,1]:
+        k.tube(p+Vector3(sign_x*.409,.067,-.172),Vector3(.017,.006,.017),DARK,"metal")
+
+func _shawls(f,k,x: float,seed_: int) -> void:
+    var p := Vector3(x,2.155,-.062)
+    for s in [-1,1]:
+        var end := p+Vector3(s*.518,0,0)
+        f.rod(end,end-Vector3.BACK*.285,.036,OAK,"wood")
+        f.oval(end,Vector3(.064,.064,.064),BRASS,"brass")
+    f.rod(p-Vector3.RIGHT*.536,p+Vector3.RIGHT*.536,.024,BRASS,"brass")
     for i in 3:
-        stock.shelf(k,"textile",Vector3(sign_x*(1.-.6*i),cloth_y,.36),layout+i)
-    for j in 4:
-        stock.put(k,"shawl_fold",Vector3(-sign_x*(.9-.13*j),cloth_y+.002+j*.006,.42-.05*(j%2)),24*j-30,layout+j,1.15)
+        stock.put(k,"shawl_hang",p+Vector3.RIGHT*(i-1)*.336,0,i+seed_,.89)
+
+func _bolts(f,k,x: float,y: float) -> void:
+    for s in [-1,1]:
+        f.box(Vector3(x+s*.526,1.587,-.017),Vector3(.036,1.59,.368),DARK,"wood")
+    for row in 4:
+        var top := y+.249+.433*row
+        f.box(Vector3(x,top-.018,-.017),Vector3(1.047,.036,.358),OAK,"wood")
+        if row < 3:
+            for i in 12:
+                stock.put(k,"bolt_flat",Vector3(x+(i-5.5)*.083,top,-.013),0,i+row*3)
+
+# Dress form and cutting bench, curtain and pressing station, or side-by-side
+# treadles. Use the recessed table for measuring or laying out cloth.
+func _tailor(f,k,a: float,b: float,c: float,layout: int) -> void:
+    _machine(f,k,c,layout)
+    if layout == 2:
+        _machine(f,k,a,0)
+    else:
+        _fitting(f,k,a,layout)
+    _bench(f,b,.882,.508)
+    f.box(Vector3(b,.886,.158),Vector3(1.048,.008,.624),"2e5c56","fabric")
+    for i in 41:
+        var tick := .049 if i%5 == 0 else .028
+        k.box(Vector3(b+(i-20)*.025,.891,.462-tick*.5),Vector3(.003,.002,tick),"e8d2a2","paint")
+    stock.put(k,"iron",Vector3(b+.331,.89,.031),0,layout)
+    stock.put(k,"tape",Vector3(b-.423,.89,.345),0)
+    stock.put(k,"scissors",Vector3(b+.177,.89,.305),72)
+    stock.put(k,"buttons",Vector3(b-.291,.89,.03))
+    f.box(Vector3(b,1.781,-.289),Vector3(1.056,1.018,.116),"683c2f","wood")
+    k.label(Vector3(b,2.178,-.225),"DAURA  SURUWAL",.079,"f2d6a2")
+    for row in 3:
+        var y := 1.336+row*.248
+        f.box(Vector3(b,y-.016,-.119),Vector3(1.031,.032,.224),OAK,"wood")
+        for i in 10:
+            stock.put(k,"cone",Vector3(b+(i-4.5)*.097,y,-.103),0,i+row*2,1.31)
+    f.box(Vector3(b,2.323,-.012),Vector3(1.077,.066,.664),DARK,"wood")
+    k.box(Vector3(b,2.268,.261),Vector3(.985,.044,.055),LIGHTS.tailor,"light")
+
+func _bench(f,x: float,y: float,edge: float) -> void:
+    var depth := edge+.218
+    var h := y-.058-TILE
+    f.box(Vector3(x,y-.029,edge-depth*.5),Vector3(1.103,.058,depth),OAK,"wood")
+    for s in [-1,1]:
+        var leg := Vector3(x+s*.462,TILE+h*.5,edge-depth*.5)
+        for z in [-.254,.254]:
+            f.box(leg+Vector3.BACK*z,Vector3(.065,h,.057),INK,"metal")
+        f.box(Vector3(leg.x,.064,leg.z),Vector3(.063,.074,.556),INK,"metal")
+
+func _machine(f,k,x: float,variant: int) -> void:
+    _bench(f,x,.792,.569)
+    stock.put(k,"sewing",Vector3(x-.054,.7965,.141),0,variant,1.05)
+    stock.put(k,"cone",Vector3(x+.389,.792,.121),0,variant,1.18)
+    stock.put(k,"scissors",Vector3(x+.19,.792,.424),63)
+    for i in 5:
+        stock.put(k,"thread",Vector3(x-.369+i*.066,.792,.452),0,i+variant,1.3)
+    # Treadle suspended from a cross shaft. The near stool sits clear of it.
+    f.rod(Vector3(x-.462,.159,.106),Vector3(x+.462,.159,.106),.031,INK,"metal")
+    f.box(Vector3(x,.182,.106),Vector3(.373,.026,.276),INK,"metal",Vector3(.117,0,0))
+    for j in 9:
+        k.box(Vector3(x+(j-4)*.039,.196,.106),Vector3(.015,.008,.269),STEEL,"metal",Vector3(.117,0,0))
+    var p := Vector3(x-.077,TILE,.836)
+    for s in [-1,1]:
+        for t in [-1,1]:
+            f.rod(p+Vector3(.126*s,.424,.122*t),p+Vector3(.156*s,.007,.15*t),.035,STEEL,"metal")
+    f.tube(p+Vector3.UP*.443,Vector3(.414,.058,.414),DARK,"wood")
+    f.tube(p+Vector3.UP*.481,Vector3(.405,.04,.405),"813631","fabric")
+    for side in [-1,1]:
+        f.rod(Vector3(x+side*.406,1.58,-.344),Vector3(x+side*.406,1.58,.248),.025,INK,"metal")
+    f.box(Vector3(x,1.58,.266),Vector3(.94,.067,.08),INK,"metal")
+    k.box(Vector3(x,1.537,.264),Vector3(.903,.019,.057),LIGHTS.tailor,"light")
+
+func _fitting(f,k,x: float,layout: int) -> void:
+    var edge := .964 if layout else .816
+    f.box(Vector3(x,.067,edge-.504),Vector3(1.081,.122,1.008),DARK,"wood")
+    f.box(Vector3(x,.14,edge-.504),Vector3(1.094,.024,1.008),"997348","fabric")
+    stock.put(k,"dummy",Vector3(x,.152,.259),-15,layout,1.11)
+    if layout == 1:
+        for side in [-1,1]:
+            var end := Vector3(x+side*.494,2.274,.767)
+            f.rod(end,end-Vector3.BACK*1.11,.035,BRASS,"brass")
+            for i in 6:
+                var at := end-Vector3(side*(.019+i*.041),0,0)
+                f.tube(at-Vector3.UP*1.025,Vector3(.068,2.05,.111),"6f3951" if i%2 else "903c55","fabric")
+                k.rod(at,at+Vector3.BACK*.051,.014,BRASS,"brass")
+        f.rod(Vector3(x-.53,2.274,.767),Vector3(x+.53,2.274,.767),.036,BRASS,"brass")
+    else:
+        for i in 6:
+            stock.put(k,"bolt_roll",Vector3(x+(i-2.5)*.153,.152,.669),90,i,.59)
 
 # Tall, close-packed stacks interrupted by a projecting bank of flat files.
 # Map pockets step down towards the aisle, with a retaining rail on each row.
@@ -86,7 +220,7 @@ func _bookshop(f,k,layout: int) -> void:
                         {"turn":-90 if cover else 0,"size":size,"i":slot,"deep":1,
                         "loose_turn":0.,"gap":.002,"lack":.0,"loose":.001})
         f.box(Vector3(x,2.321,.26),Vector3(1.075,.155,.054),"583731","wood")
-        k.label(Vector3(x,2.32,.292),"TREK MAPS" if maps else "NEPAL" if bay == 0 else "FICTION",.078,"ffe2a1")
+        k.label(Vector3(x,2.32,.292),"TREK MAPS" if maps else "NEPAL" if bay == 0 else "FICTION",.078,"ffe2a1",Kit.Lettering.SERIF,.99)
         f.box(Vector3(x,2.388,.332),Vector3(1.01,.016,.043),LIGHTS.books,"light")
 
 func _maps(f,k,x: float,y: float,row: int,layout: int) -> void:
@@ -204,38 +338,84 @@ func _greens(f,k,layout: int) -> void:
     f.box(Vector3(0,1.68,-.26),Vector3(2.68,.38,.179),"245b49","wood")
     k.label(Vector3(0,1.68,-.163),"ताजा तरकारी",.161,"fff1c2")
 
-func _case(k, layout: int) -> void:
-    var trim := "427173"
-    var levels := 2
-    var height := .59+levels*.295
-    var center := (layout-1)*.205
-    k.box(Vector3(center,.292,.235),Vector3(2.93,.576,.912),STEEL,"metal")
-    k.box(Vector3(center,.405,.702),Vector3(2.90,.232,.038),trim,"metal")
-    k.label(Vector3(center,.406,.724),"CHILLED",.092,"faf0d7")
-    for i in 12:
-        k.box(Vector3(center-.541+i*.098,.153,.701),Vector3(.043,.112,.021),"2a3336","rubber")
-    for row in levels:
-        var up := .59+row*.295
-        k.box(Vector3(center,up-.016,.232),Vector3(2.942,.032,.913),trim,"metal")
-        for i in 5:
-            var p := Vector3(center+(i-2)*.567,up,.36)
-            var what: String = ["cuts","chicken","cuts","sausages","cuts"][(i+row*2+layout)%5]
-            if what == "sausages":
-                # Coils laid flat on a tray.
-                stock.put(k,"tray_steel",p)
-                for n in 3:
-                    k.thing("sausages",p+Vector3(-.12+n*.12,.035,-.2),Vector3(-PI/2,0,0),0,"ffffff",1.,.8)
-            elif what == "chicken":
-                stock.put(k,"tray_steel",p,0,0,1.05)
-                for n in 2:
-                    stock.put(k,"chicken",p+Vector3(-.1+n*.2,.007,0),6-12*n,n,.88)
+# Two separate glazed cases or a continuous pair beside the scale.
+# Each pan sits on its own washable shelf. The chop tray is built into
+# the good, while the poultry and sausages use inset steel trays here.
+func _cold_case(f,k,x: float,variant: int) -> void:
+    var trim := "327071" if variant < 3 else "7e3735"
+    f.box(Vector3(x,.253,.29),Vector3(1.083,.494,1.108),STEEL,"metal")
+    f.box(Vector3(x,.364,.854),Vector3(1.078,.205,.023),trim,"metal")
+    k.label(Vector3(x,.366,.869),"CHICKEN" if variant < 3 else "CHOPS",.086,"fff3d6")
+    for j in 14:
+        k.box(Vector3(x+(j-6.5)*.059,.141,.856),Vector3(.026,.117,.024),INK,"rubber")
+    f.box(Vector3(x,.527,.299),Vector3(1.104,.054,1.165),trim,"metal")
+    f.box(Vector3(x,1.378,.299),Vector3(1.104,.104,1.165),STEEL,"metal")
+    f.box(Vector3(x,.94,-.21),Vector3(1.077,.772,.051),STEEL,"metal")
+    for s in [-1,1]:
+        for z in [-.164,.85]:
+            f.box(Vector3(x+s*.532,.94,z),Vector3(.041,.772,.051),trim,"metal")
+    for row in 3:
+        var y := .577+row*.254
+        var edge := .817-row*.072
+        f.box(Vector3(x,y-.0115,(edge-.18)*.5),Vector3(1.025,.023,edge+.18),STEEL,"metal")
+        for side in [-1,1]:
+            f.box(Vector3(x+side*.518,y-.017,.344),Vector3(.023,.039,1.012),trim,"metal")
+        k.box(Vector3(x,y-.013,edge+.005),Vector3(1.005,.026,.009),trim,"metal")
+        k.box(Vector3(x,y+.216,edge-.109),Vector3(.966,.032,.042),LIGHTS.butcher,"light")
+        for j in 2:
+            var p := Vector3(x+(j-.5)*.494,y,edge-.351)
+            if variant >= 3 and row != variant%3:
+                stock.put(k,"cuts",p+Vector3.UP*.025,0,row+j,1.1)
             else:
-                stock.put(k,"cuts",p,0,i)
-            stock.price(k,p+Vector3(.16,0,.285),i+row*2,0)
-    k.box(Vector3(center,height,.23),Vector3(2.962,.063,.952),STEEL,"metal")
-    for corner in [-1,1]:
-        for edge in [-.18,.672]:
-            k.box(Vector3(center+corner*1.448,(height+.59)*.5,edge),Vector3(.04,height-.59,.039),trim,"metal")
-    k.box(Vector3(center,height-.052,.492),Vector3(2.74,.026,.067),"cfe4ed","light")
-    k.box(Vector3(center,1.956,-.192),Vector3(2.66,.47,.057),trim)
-    k.label(Vector3(center,1.96,-.153),"ORDER      /      WEIGH      /      WRAP",.099,"fff4d2")
+                _tray(f,k,p,variant>=3)
+            stock.price(k,p+Vector3(.106,0,.319),row*2+j+variant)
+    f.box(Vector3(x,1.923,-.295),Vector3(1.091,.965,.106),"958f86","plaster")
+    for i in 6:
+        for j in 5:
+            k.box(Vector3(x+(i-2.5)*.181,1.537+j*.19,-.234),Vector3(.177,.186,.016),
+                trim if j == 3 else "e4ece2","tile")
+
+func _tray(f,k,p: Vector3,links: bool) -> void:
+    f.box(p+Vector3.UP*.008,Vector3(.473,.016,.558),"95a4a6","metal")
+    for s in [-1,1]:
+        f.box(p+Vector3(.233*s,.027,0),Vector3(.009,.026,.558),STEEL,"metal")
+        f.box(p+Vector3(0,.027,s*.275),Vector3(.465,.026,.009),STEEL,"metal")
+    if links:
+        for i in 3:
+            k.thing("sausages",p+Vector3((i-1)*.15,.03,-.206),Vector3(-PI/2,0,0),0,"ffffff",1.,.9)
+    else:
+        for i in 2:
+            stock.put(k,"chicken",p+Vector3((i-.5)*.219,.014,.028),0,i,.99)
+
+func _weigh(f,k,x: float,layout: int) -> void:
+    var edge := .514 if layout < 2 else .606
+    var mid := (edge-.209)*.5
+    f.box(Vector3(x,.434,mid),Vector3(1.061,.856,edge+.16),INK,"metal")
+    f.box(Vector3(x,.892,mid),Vector3(1.097,.06,edge+.209),STEEL,"metal")
+    for i in 3:
+        var p := Vector3(x,.185+.259*i,edge-.018)
+        k.box(p,Vector3(1.022,.242,.014),"859598","metal")
+        k.box(p+Vector3(0,.061,.029),Vector3(.302,.03,.05),STEEL,"metal")
+    stock.put(k,"scale",Vector3(x-.279,.922,.171),0,layout,1.24)
+    # A roll of wrapping paper with a straight tear bar and a taped parcel.
+    var roll := Vector3(x+.26,1.118,-.056)
+    for s in [-1,1]:
+        var end := roll+Vector3(s*.201,0,0)
+        f.rod(end,end-Vector3.UP*.196,.026,INK,"metal")
+    f.rod(roll-Vector3.RIGHT*.231,roll+Vector3.RIGHT*.231,.033,STEEL,"metal")
+    for s in [-1,1]:
+        var hinge := roll+Vector3(s*.213,0,0)
+        k.rod(hinge,hinge+Vector3(0,-.125,.124),.017,STEEL,"metal")
+    k.tube(roll,Vector3(.171,.373,.171),"efeade","paper",Vector3(0,0,PI/2))
+    k.box(roll+Vector3(0,-.053,.106),Vector3(.367,.16,.006),"fff8dc","paper",Vector3(-.31,0,0))
+    k.box(roll+Vector3(0,-.125,.124),Vector3(.452,.016,.017),STEEL,"metal")
+    if layout == 2:
+        f.box(Vector3(x+.261,.994,.397),Vector3(.456,.144,.372),"557a78","metal")
+        k.box(Vector3(x+.261,1.116,.397),Vector3(.349,.1,.247),"e2d3b9","paper")
+        k.box(Vector3(x+.261,1.117,.397),Vector3(.054,.102,.25),"925238","paper")
+    else:
+        for j in 3:
+            stock.put(k,"poly_bag",Vector3(x+.106+.155*j,.922,.331),0,j+layout)
+    f.box(Vector3(x,1.782,-.234),Vector3(1.056,.317,.226),"26494b","paint")
+    k.label(Vector3(x,1.786,-.117),"WEIGH  &  WRAP",.079,"f2e9d7")
+    k.box(Vector3(x,1.599,-.153),Vector3(.958,.049,.063),LIGHTS.butcher,"light")

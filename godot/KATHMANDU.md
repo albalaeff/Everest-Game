@@ -22,6 +22,8 @@ After stowing the case, press **Space** to jump. Approach a low barrier or broad
 4. Stop, step out and walk through a shop’s open door. Press **E** near the counter. Each item can be bought once. Use **I** to see your purchases.
 5. Press **Esc**, choose **Everest / Mountain menu**, then choose Everest to begin or continue. On a new climb the pack editor includes your purchases. You can still change the pack.
 
+Under the arrivals canopy, look left and right for the two drivers waiting beside the exit. Face either one and press **E** when **Say hello** appears to hear a taxi offer. You can walk on at any time. Your cash and your ride stay the same. Watch the end of the taxi rank for a car pulling up beside the crossing.
+
 ## Old city walk
 
 After you stow the suitcase, stay on foot and choose **Esc → Locations → Old city walk**. This leaves the car where you parked it. Press **M** and select **Durbar Square** to set directions without moving there. Use **E** to sketch a nearby feature, take or deliver the parcel and speak to the resident. Press **J** to open the journal, **↑ / ↓** to turn pages and **J** to return. Your drawings and parcel progress are kept in `old-town.txt` beside the expedition save.
@@ -114,7 +116,7 @@ The city saves passport clearance, receipts and the secured suitcase in `user://
 
 ## Scope of this build
 
-The road graph covers 72 links and about 12.3 km in game space. Press **M** for 18 destinations. Try Indra Chowk to New Road for the change in shop fronts, then compare the ring around Boudha with the east stair at Swayambhunath. Approach Dharahara from Sundhara and look back at the stepped skyline. Four **F8** presses from the start put Thamel around 19:30 during the first evening’s local outage. Stay for the lights to return. Turn off the main road into any lane: the blocks behind the streets are built up too, with yards, back doors and garden walls. [Kathmandu's houses](../docs/kathmandu-houses.md) says what they were drawn from, and the [architecture field book](../docs/kathmandu-architecture.md) covers the landmarks and the test route.
+The road graph covers 72 links and about 12.3 km in game space. Press **M** for 19 destinations. Look just northwest of Boudha Stupa for the red hall with a gold roof. Select **Shechen Monastery** and follow the orange route through the north opening on foot. The illustration sits over the main hall. The route stops at the garden gate. Try Indra Chowk to New Road for the change in shop fronts, then compare the ring around Boudha with the east stair at Swayambhunath. Approach Dharahara from Sundhara and look back at the stepped skyline. Four **F8** presses from the start put Thamel around 19:30 during the first evening’s local outage. Stay for the lights to return. Turn off the main road into any lane: the blocks behind the streets are built up too, with yards, back doors and garden walls. [Kathmandu's houses](../docs/kathmandu-houses.md) says what they were drawn from, and the [architecture field book](../docs/kathmandu-architecture.md) covers the landmarks and the test route.
 
 The city is a compressed interpretation with invented connecting blocks. The road network follows the local relief, with simplified interiors, traffic behaviour and building detail. Only the three listed shops sell goods.
 
@@ -122,11 +124,13 @@ The people of the streets, of Asan and of the Boudhanath Stupa wear 106 outfits 
 
 ## Exploring the shops
 
-Look through the windows and walk straight in. At the three expedition stores, **E** still opens the sale list. A saved purchase updates the register. In the other open shops, walk to the middle of the counter and press **E** to slide out a sample tray. Press **E** again or step back to return it. Samples are for inspection only. They never affect the expedition budget or pack.
+Kathmandu has **63 walk-in shops** across 21 trades. The three expedition stores marked on the map sell supplies. At Khumbu Alpine in Thamel, Summit Oxygen in Maitidevi and Ason Provisions in Asan, press **E** at the counter to open the sale list. A saved purchase updates the register.
 
-Look for Bhaktapur Pottery, Nepal Paper, Didi Khaja Ghar, Mountain Tea and Shrestha Stores. In their walk-in rooms, the prompt names the item on the tray. Each trade has three samples across its locations. Try the spouted karuwa, the stitched lokta journal or the plate of yomari.
+The other 60 shops are showrooms, including two more locations for each of those suppliers. At the middle of the counter, the prompt names the item available for inspection. Press **E** to slide out its tray. Press **E** again or step back to return it. You can examine goods without spending money or changing your pack.
 
-The old-city shopfronts use the same local materials and light as the rest of the street. The fan, counter, door chime and nearby keeper react to visits. The neighbourhood showrooms have trading hours. Shutters stay open for visitors inside. Local lights and fans follow the city’s power cuts, and a wet visit can leave tracks on the tiles. The three expedition counters remain available.
+Look for Bhaktapur Pottery, Nepal Paper, Didi Khaja Ghar, Mountain Tea and Shrestha Stores. Each of these trades has three samples across its locations. Try the spouted karuwa, the stitched lokta journal or the plate of yomari.
+
+The old-city shopfronts use the same local materials and light as the rest of the street. The fan, counter, door chime and nearby keeper react to visits. Pedestrians can leave the pavement to browse, catch the keeper’s eye and return to their walk. The neighbourhood showrooms have trading hours. Shutters stay open until visitors leave. Local lights and fans follow the city’s power cuts, and a wet visit can leave tracks on the tiles. The three expedition counters remain available.
 
 ### Vehicles around arrivals
 
@@ -163,6 +167,8 @@ The model follows the [terraces and floodplains of Kathmandu](https://www.unipo.
 - Built with [Godot Engine](https://godotengine.org/license/). See [engine notices](https://godotengine.org/license/#thirdparty) and the Credits folder in the preview.
 
 ## Development checks
+
+The [hosted forecourt check](../.github/workflows/forecourt-609.yml) follows a first arrival and two visits on the same cleared save. The Windows views show the passenger turning towards the taxi, the interrupted and full stops, both drivers’ greetings and the drive out and back. The separate headless visit measures elapsed time, pickup walking speeds and clearance as the traveller blocks the cab and steps aside.
 
 From the godot directory, use Godot 4.8 .NET and the .NET 10 SDK. Run `dotnet build Everest.csproj`, `godot --headless --import`, `dotnet test tests` and `dotnet test core-tests`. Run the project normally for the location menu or with `-- --kathmandu --quality=medium` to go straight to arrivals.
 

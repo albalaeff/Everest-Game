@@ -79,6 +79,7 @@ internal sealed class Kit
         var levels = _parts[part];
         for (int i = 0; i < levels.Length; i++)
             under.AddChild(Ranged(new MeshInstance3D { Name = part + under.GetChildCount(), Mesh = levels[i], Transform = at }, reach, i));
+        Align(under, levels.Length);
     }
 
     /// <summary>Puts a part in many places at once, drawn together: one draw a level and finish.</summary>
@@ -96,13 +97,31 @@ internal sealed class Kit
             }
             under.AddChild(Ranged(new MultiMeshInstance3D { Name = part + under.GetChildCount(), Multimesh = many }, reach, i));
         }
+        Align(under, levels.Length);
         return made;
+    }
+
+    // Godot chooses a range from the centre of the instance bounds. The
+    // simplified shape can be offset by several centimetres. Use the union
+    // for the whole chain, including its far side when it turns away.
+    internal static void Align(Node3D parent, int count)
+    {
+        if (count < 2) return;
+        int start = parent.GetChildCount() - count;
+        var box = parent.GetChild<GeometryInstance3D>(start).GetAabb();
+        for (int i = 1; i < count; i++)
+            box = box.Merge(parent.GetChild<GeometryInstance3D>(start + i).GetAabb());
+        for (int i = 0; i < count; i++)
+            parent.GetChild<GeometryInstance3D>(start + i).CustomAabb = box;
     }
 
     internal static T Ranged<T>(T node, ReadOnlySpan<float> reach, int level) where T : GeometryInstance3D
     {
         node.VisibilityRangeBegin = level == 0 ? 0 : reach[level - 1];
         node.VisibilityRangeEnd = reach[level];
+        // Never give two sides of a handoff independent hysteresis.
+        if (level == reach.Length - 1 && reach[level] > 0)
+            node.VisibilityRangeEndMargin = Math.Min(4, reach[level] * .03f);
         return node;
     }
 

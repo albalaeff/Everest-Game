@@ -1,6 +1,7 @@
 using System;
 using System.Linq;
 using Everest.Core.Kathmandu;
+using Everest.Interface;
 using Godot;
 using static Everest.Kathmandu.City;
 using static Everest.Kathmandu.Streets;
@@ -14,7 +15,8 @@ public partial class CityHud : Node2D
     private readonly Font _font = GD.Load<Font>("res://fonts/Inter.ttf"), _display = GD.Load<Font>("res://fonts/Jost.ttf");
     private float _scale, _width, _rowY;
     private const float Row = 45;
-    public int Count => Game.Panel switch { Page.Pause => Game.CanVisitSquare ? 4 : 3, Page.Journal => Notes.Length, Page.Map => Places.Length, Page.Checkout => Game.Shop!.Stock.Length, _ => 1 };
+    internal int SettingsRow => Game.CanVisitSquare ? 4 : 3;
+    public int Count => Game.Panel switch { Page.Pause => SettingsRow + 1, Page.Journal => Notes.Length, Page.Map => Places.Length, Page.Checkout => Game.Shop!.Stock.Length, _ => 1 };
 
     private void Text(string text, float x, float y, int size, Color color, bool title = false) =>
         DrawString(title ? _display : _font, new(x, y), text, HorizontalAlignment.Left, -1, size, color);
@@ -32,7 +34,7 @@ public partial class CityHud : Node2D
 
     public override void _Input(InputEvent input)
     {
-        if (Game == null) return;
+        if (Game == null || HudVisibility.Handle(this, input)) return;
         if (PassportInput(input))
         {
             GetViewport().SetInputAsHandled();
@@ -42,8 +44,7 @@ public partial class CityHud : Node2D
         int before = Game.Selection;
         Game.Handle(input);
         if (Game.Panel == Page.Map && panel != Page.Map) _guidePointer = GetViewport().GetMousePosition();
-        if (panel == Page.Map && (Game.Panel == Page.Map && before != Game.Selection ||
-            input is InputEventKey { Pressed: true, Keycode: Key.Enter or Key.KpEnter or Key.E })) _accent = 1;
+        if (panel == Page.Map && Game.Panel == Page.Map && before != Game.Selection) _accent = 1;
         if (Game.Panel == Page.Play || _scale <= 0) return;
         if (input is InputEventMouse mouse)
         {
@@ -86,6 +87,7 @@ public partial class CityHud : Node2D
         }
         if (Game.Panel == Page.Play)
         {
+            if (!HudVisibility.Shown) return;
             var player = Flat(Game.Player);
             var nearby = Places.MinBy(p => Flat(p.Point).DistanceSquaredTo(player));
             string district = Game.InTerminal ? "INTERNATIONAL ARRIVALS" : Flat(nearby.Point).DistanceTo(player) < 112 ?
@@ -102,11 +104,12 @@ public partial class CityHud : Node2D
             Text(task, label + 20, 80, 20, _white, true);
             if (trip.Cleared && !Game.InTerminal && !Game.Loading)
             {
-                StreetGuide();
+                bool arrived = Game.Collected && CityGuide.AtShechen(Game.Target, Game.Player);
+                StreetGuide(arrived);
                 var dest = Game.Collected ? Places[Game.Target].Point : Car;
                 var meters = Game.Collected && Game.Route.Length > 1 ? CityGuide.Length(Game.Route) : player.DistanceTo(Flat(dest));
                 Rect(26, 426, 218, 29, _dark);
-                Text(Game.OnWalk ? "ON FOOT" : Metres(meters), 38, 446, 15, _white);
+                Text(Game.OnWalk ? "ON FOOT" : arrived ? "Arrived" : Metres(meters), 38, 446, 15, _white);
                 Text("M    MAP", 168, 446, 13, _ice);
                 if (Game.Driving)
                 {
@@ -119,11 +122,11 @@ public partial class CityHud : Node2D
                 }
             }
             string help = Game.AtDoor ? (Game.WalksUp ? "W A S D   Stay on foot     C   Camera     Esc   Pause" : "C   Camera     Esc   Pause") :
-                Game.Driving ? "W / S   Drive & brake     A / D   Steer     C   Camera     Space   Handbrake     H   Horn     R   Recover" :
+                Game.Driving ? "W / S   Drive & brake     A / D   Steer     C   Camera     Space   Handbrake     H   Horn     R   Recover     Esc   Pause" :
                 Game.Loading ? "E   Continue     C   Camera     Backspace   Cancel loading     Esc   Pause" :
                 Game.GreetingRudi ? "G   Release     W A S D   Walk away     C   Camera     Esc   Pause" :
-                !trip.Stowed ? "W A S D   Walk     Mouse   Look     C   Suitcase view     Shift   Run     G   Reach out to Rudi     I   Supplies     Esc   Locations" :
-                "WASD   Move    Ctrl   Walk    Shift   Run    Space   Jump / Vault    C   View    G   Rudi    I   Supplies    J   Journal    Esc   Locations";
+                !trip.Stowed ? "W A S D   Walk     Mouse   Look     C   Suitcase view     Shift   Run     G   Reach out to Rudi     I   Supplies     Esc   Pause" :
+                "WASD   Move    Ctrl   Walk    Shift   Run    Space   Jump / Vault    C   View    G   Rudi    I   Supplies    J   Journal    Esc   Pause";
             if (Game.Delivery == 1 && !Game.Driving)
             {
                 Rect(_width - 348, 25, 322, 58, _dark);
@@ -142,12 +145,15 @@ public partial class CityHud : Node2D
         }
         else
         {
+            var pause = Game.Panel == Page.Pause
+                ? Words.In(Settings.Load().Language ?? Core.Language.OfLocale(OS.GetLocale())).Screens
+                : null;
             Rect(0, 0, _width, Math.Max(720, size.Y / _scale), new("08152270"));
             Rect(30, 40, 520, 635, _dark);
             Text("EVEREST     /     NEPAL      +      01", 60, 89, 15, _ice, true);
             var heading = Game.Panel switch
             {
-                Page.Pause => "Locations",
+                Page.Pause => pause!.Say("paused"),
                 Page.Passport => "Passport control",
                 Page.Bag => "Expedition supplies",
                 _ => Game.Shop!.Name
@@ -164,11 +170,13 @@ public partial class CityHud : Node2D
                 _rowY = 454;
                 lines = ["Present passport for inspection"];
             }
-            else if (Game.Panel == Page.Pause)
+            else if (pause is not null)
             {
-                Text("Your purchases are saved for the next new climb.", 60, 191, 16, _ice);
-                lines = ["Resume Kathmandu", "Everest   /   Mountain menu", Game.Driving ? "Recover vehicle" : "Return to arrivals"];
-                if (Game.CanVisitSquare) lines = [..lines, "Old city walk   /   Durbar Square"];
+                Text(pause.Say("city.saved"), 60, 191, 16, _ice);
+                Text(pause.Say("city.hud"), 60, 596, 16, _ice);
+                lines = [pause.Say("city.resume"), pause.Say("city.mountain"), pause.Say(Game.Driving ? "city.recover" : "city.arrivals")];
+                if (Game.CanVisitSquare) lines = [..lines, pause.Say("city.square")];
+                lines = [..lines, pause.Say("settings")];
             }
             else
             {
@@ -194,7 +202,7 @@ public partial class CityHud : Node2D
                 if (i == Game.Selection) { Rect(56, y, 443, Row - 2, new("30404a")); Rect(56, y, 3, Row - 2, _orange); }
                 Text(lines[i], 72, y + 29, 20, i == Game.Selection ? _orange : _white, true);
             }
-            Text("↑ ↓    Choose       Enter    Select       Esc    Back", 60, 637, 16, _ice);
+            Text(pause?.Say("city.keys") ?? "↑ ↓    Choose       Enter    Select       Esc    Back", 60, 637, 16, _ice);
         }
         if (Game.Toast > 0)
         {

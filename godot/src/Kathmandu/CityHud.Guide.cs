@@ -40,7 +40,6 @@ public partial class CityHud
         if (input is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left }
             && (place >= 0 || Accept.HasPoint(p)))
         {
-            _accent = 1;
             Game.Select();
             GetViewport().SetInputAsHandled();
         }
@@ -72,7 +71,7 @@ public partial class CityHud
         DrawColoredPolygon([at+f*.9f, at-f*.59f+s*.66f, at-f*.31f, at-f*.59f-s*.66f], Cream);
     }
 
-    private void Margin(Vector3[] path)
+    private void Margin(Vector3[] path, bool arrived)
     {
         int n = Game.Selection;
         var entry = CityGuide.Entry(n);
@@ -88,14 +87,14 @@ public partial class CityHud
         DrawTextureRect(_woodcuts.Skyline,new Rect2(23,116,254,68),false,new Color(1,1,1,.52f));
         Illustration(_woodcuts.Portrait(n),new(150,168),148);
         DrawRect(new(26,106,248,133),new("ad784d"),false,1);
-        Text($"DESTINATION     {n+1:00}   /   {Places.Length}",24,271,13,Saffron,true);
-        string length = Metres(CityGuide.Length(path));
+        Text($"DESTINATION   {n+1:00} / {Places.Length}",24,271,13,Saffron,true);
+        string length = arrived ? "Arrived" : (n == 18 ? "Gate  " : "") + Metres(CityGuide.Length(path));
         GuideText(length,new(275-_font.GetStringSize(length,fontSize:17).X,272),17,Cream);
         int size = 31;
         while (_display.GetStringSize(entry.Title,fontSize:size).X > 253) --size;
         Text(entry.Title,22,309,size,Cream,true);
-        GuideText(entry.Detail,new(24,337),17,Saffron);
-        Text(entry.Hint,24,362,15,Cream);
+        GuideText(arrived ? "Inside the garden gate" : entry.Detail,new(24,337),17,Saffron);
+        Text(arrived ? "The red hall faces the courtyard" : entry.Hint,24,362,15,Cream);
         Rect(23,384,254,1,new("67837a"));
         Text("N E A R B Y",24,414,15,Saffron,true);
         Text("Straight line",188,414,14,new("c3d7c9"));
@@ -105,7 +104,7 @@ public partial class CityHud
             float y = 429 + 54*k++;
             if (i == n) Rect(21,y,257,52,new("2b5350"));
             Illustration(_woodcuts.Symbol(i),new(48,y+25),47);
-            Text(i == 18 ? "Shechen" : CityGuide.Entry(i).Title,80,y+32,17,Cream,true);
+            Text(i == 18 ? "Shechen hall" : CityGuide.Entry(i).Title,80,y+32,17,Cream,true);
             string distance = Metres(Flat(Game.Player).DistanceTo(Flat(Valley.GuideSites.Centre(i))));
             Text(distance,270-_font.GetStringSize(distance,fontSize:14).X,y+32,14,new("d4e7db"));
         }
@@ -137,7 +136,7 @@ public partial class CityHud
         Locator(new(x+4,y),0,11);
         int close = Valley.GuideSites.Nearby(Game.Player)[0];
         var d = Flat(Game.Player) - Flat(Valley.GuideSites.Centre(close));
-        string location = close == 18 ? "Shechen" : CityGuide.Entry(close).Title;
+        string location = close == 18 ? "Shechen hall" : CityGuide.Entry(close).Title;
         string[] directions = ["E", "SE", "S", "SW", "W", "NW", "N", "NE"];
         string bearing = directions[(Mathf.RoundToInt(d.Angle()*4/Mathf.Pi)+8)%8];
         string where = d.Length() < 10 ? location : $"{Metres(d.Length())} {bearing} of {location}";
@@ -159,7 +158,8 @@ public partial class CityHud
     private void GuidePage(Vector2 viewport)
     {
         var map = new CityGuide(_width);
-        var path = Guide(Game.Player, Places[Game.Selection].Point);
+        bool arrived = CityGuide.AtShechen(Game.Selection, Game.Player);
+        var path = arrived ? Array.Empty<Vector3>() : Guide(Game.Player, Places[Game.Selection].Point);
         Rect(0,0,_width,viewport.Y/_scale,Ink);
         _pageOffset = new(0,(viewport.Y/_scale-720)/2);
         DrawSetTransform(_pageOffset*_scale,0,Vector2.One*_scale);
@@ -185,7 +185,7 @@ public partial class CityHud
         }
         var player = map.At(Game.Player);
         Locator(player,Game.Heading,9);
-        Margin(path);
+        Margin(path, arrived);
     }
 
     private static bool Clip(ref Vector2 a, ref Vector2 b, Rect2 bounds)
@@ -210,6 +210,7 @@ public partial class CityHud
     {
         // Centre-line colour is never the sole cue. White chevrons run in
         // travel order and a cream keyline separates the ink from the roofs.
+        float accent = crop.HasValue ? Game.RouteAccent : _accent;
         for (int pass=0; pass<2; ++pass)
         {
             bool first = true;
@@ -219,7 +220,7 @@ public partial class CityHud
                 if (crop.HasValue && !Clip(ref a,ref b,crop.Value)) continue;
                 float length = a.DistanceTo(b);
                 if (length < .1f) continue;
-                float width = (pass == 0 ? 7.5f : 4.5f) + (first ? _accent*2 : 0);
+                float width = (pass == 0 ? 7.5f : 4.5f) + (first ? accent*2 : 0);
                 Color ink = pass == 0 ? Cream : RouteInk;
                 DrawLine(a,b,ink,width,true);
                 DrawCircle(a,width/2,ink,true,-1,true);
@@ -239,7 +240,7 @@ public partial class CityHud
         }
     }
 
-    private void StreetGuide()
+    private void StreetGuide(bool arrived)
     {
         var ground = _ground!;
         Rect2 box = new(31,460,208,208);
@@ -262,7 +263,7 @@ public partial class CityHud
             var ratio = print.GetSize()/size;
             DrawTextureRectRegion(print,crop,new((crop.Position-symbol.Position)*ratio,crop.Size*ratio));
         }
-        if (Game.Collected && !Game.OnWalk) Trace(Game.Route, At,box.Grow(-6));
+        if (Game.Collected && !Game.OnWalk && !arrived) Trace(Game.Route, At,box.Grow(-6));
         if (!Game.Driving)
             foreach (var (wall,normal) in ground.Doors)
             {

@@ -44,13 +44,22 @@ internal sealed partial class CityGuide(float width, CityGuide.Sites sites)
                 case 13: return Hill;
                 case 14: return Pashupati;
                 case 15: return Krishna;
-                case 18:
-                    var hall = ShechenPlan.At(0,-11); // centre of the 22 m hall behind the threshold
-                    return Stupa + P(hall.X,hall.Y);
+                case 18: return Shechen.Site.Point(0,-11); // Roof centre behind the hall threshold.
                 // Street and district destinations have no single building.
                 default: return Places[i].Point;
             }
         }
+    }
+
+    // The route still ends at the street gate. Once inside, keep it
+    // from pointing the visitor back out through the courtyard.
+    internal static bool AtShechen(int destination, Vector3 player)
+    {
+        if (Places[destination].Point != ShechenGate) return false;
+        var p = new System.Numerics.Vector2(player.X - Stupa.X, player.Z - Stupa.Z);
+        if (ShechenPlan.WalkLevel(p) > 0) return true;
+        var garden = ShechenPlan.Local(p);
+        return garden.Y is >= ShechenPlan.LowerFoot and <= 73 && garden.X is >= -7 and <= 6.8f;
     }
 
     internal enum Side { Above, Below, Left, Right }

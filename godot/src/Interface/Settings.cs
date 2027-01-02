@@ -5,7 +5,7 @@ namespace Everest.Interface;
 
 /// <summary>
 /// What the player chose in the settings (#406), kept between games in `user://settings.cfg`: the
-/// language, FPS counter, window mode and picture settings.
+/// language, HUD visibility, FPS counter, window mode and picture settings.
 /// Until the player chooses, nothing is kept, and the game speaks the computer's language, fills
 /// the screen and draws the picture at its best (<see cref="GraphicsChoices"/>' High).
 /// </summary>
@@ -13,18 +13,16 @@ public sealed class Settings
 {
     private const string File = "user://settings.cfg";
     private readonly ConfigFile _file = new();
+    private static Settings? _current;
 
     private Settings()
     {
+        _file.Load(File);
     }
 
-    public static Settings Load()
-    {
-        var settings = new Settings();
-        // No file yet is no choices yet.
-        settings._file.Load(File);
-        return settings;
-    }
+    // The shortcuts and menus write the same file, including across scene changes.
+    // Keep one copy so a later save cannot undo a change made by another screen.
+    public static Settings Load() => _current ??= new Settings();
 
     /// <summary>The language the player chose, or null while they haven't.</summary>
     public Language? Language
@@ -37,6 +35,12 @@ public sealed class Settings
     {
         get => _file.GetValue("interface", "show_fps", false).AsBool();
         set => Keep("interface", "show_fps", value);
+    }
+
+    internal bool HideHud
+    {
+        get => _file.GetValue("interface", "hide_hud", false).AsBool();
+        set => Keep("interface", "hide_hud", value);
     }
 
     /// <summary>Whether the player chose to fill the screen, or null while they haven't.</summary>

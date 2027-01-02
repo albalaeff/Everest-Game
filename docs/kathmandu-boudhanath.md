@@ -102,7 +102,7 @@ The plan is a mandala: the plinths are the earth, the dome water, the spire fire
 | Kneeling elephant | 45,713 / 2,148 | 2 |
 | Sword and shield bearer | 20,174 / 1,924 | 1 |
 | Woman with the offering vessel | 21,348 / 1,607 | 1 |
-| Dharma wheel with two deer | 35,590 / 5,190 / 756 | 1 |
+| Dharma wheel with two deer | 168,082 / 8,058 / 836 | 1 |
 | Prayer wheel | 700 / 84 / 12 | 643, instanced |
 | Butter lamp | 368 / 60 | instanced |
 | Niche, corner pier with a niche, shrine of Ajima, three bells, bench, lamp hut | 140 to 6,100 near | 10, 8, 1, 1, 7, 1 |
@@ -145,6 +145,8 @@ The two kneeling elephants beside the north stairs share one painted mesh per di
 Looking up the [north stairs](https://www.mountainsoftravelphotos.com/Nepal%20-%20Kathmandu/Boudhanath/slides/Kathmandu%20Boudhanath%2013%20Boudhanath%20Stupa%20Entrance%20Steps,%20Elephants,%20Kiln.html), the [warrior](https://commons.wikimedia.org/wiki/File:Statue_at_Boudhanath,_Kathmandu_02.jpg) rides the elephant on the left. The [woman on the right](https://raingod.com/photos/asia/nepal/bodhnath/photos/bodhnath-006-1920.jpg) cradles a golden vessel. [Their seats](../godot/tools/boudha/riders.py) fit over the raised ornaments on the cloth. Riders and elephants share an origin and face the gate. The upper collision boxes stay within the original footprints.
 
 The [gilded wheel and deer](../godot/tools/boudha/dharma.py) stand once, on the [parapet above the entrance to Guru Lhakhang](https://ozoutback.com.au/Nepal/boudhanath/slides/20-20230916016.html), looking across the path at the stupa. From the north stairs, turn back towards the northern monastery beside the great wheel room. The dome cornice stays clear. The cast wheel is still and has relief on both faces.
+
+From the lamp court, compare the [photograph from the roof](https://commons.wikimedia.org/wiki/File:Boudhanath_Stupa_from_monastery.jpg) with the view past each deer. The near model rounds each oval lotus plate with 120 divisions and the wheel with 144. The rolled lips, folds in the petals, cupped ears and dark lines of the eyes are modelled in the single gilt surface. The precise contours and cuts are an interpretation. The [rooftop fit](../godot/src/Kathmandu/Shrine/Precinct.GuruRoof.cs) still gives the wheel its pointed crown. The three distances change at 19, 65 and 190 m. To rebuild only this group, run `python build.py ../../boudha/Stupa.glb Dharma` from `godot/tools/boudha`.
 
 The [whole façade](https://anotherglobaleater.wordpress.com/wp-content/uploads/2023/12/boudhnathbuilding.jpg?w=1024) and [view from the square](https://commons.wikimedia.org/wiki/File:Guru_Lhakhang_Monastery_at_Bouddhanath_Stupa_Premises.jpg) give an approximate scale. The group spans about a fifth of the frontage and the disc about 7.5%. Fitted to the game's 16.4 m front on 27 December 2026, the group is 3.45 m wide and 1.94 m tall, including its sill. The disc is 1.23 m across. These are estimates from photographs. The building retains its place in the game's ring of houses. All the geometry is original.
 

@@ -15,6 +15,7 @@ internal sealed class StreetMesh
     private readonly Node3D _root;
     private readonly ShaderMaterial _surface;
     internal ShaderMaterial Surface => _surface;
+    internal Wayfinding Lettering { get; }
     internal Texture2D Grain { get; }
     internal Texture2D Signs { get; } = GD.Load<Texture2D>("res://textures/kt_signs.svg");
     /// <summary>Nothing is placed while this is set.</summary>
@@ -40,6 +41,7 @@ internal sealed class StreetMesh
     {
         _root = root;
         _range = range;
+        Lettering = new(root);
         _surface = new ShaderMaterial { Shader = GD.Load<Shader>("res://shaders/kathmandu.gdshader") };
         _surface.SetShaderParameter("facade_range", (float)range);
         _surface.SetShaderParameter("grain", Grain = Noise());
