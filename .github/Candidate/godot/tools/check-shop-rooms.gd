@@ -454,10 +454,16 @@ func check_prints(room: ROOM, trade: String, layout: int, used: Dictionary) -> V
         check(board.is_visible_in_tree() and board.global_basis.determinant() > 0, "Hidden or reversed " + trade)
         used[slot] = true
         slots.append(slot)
+    var subjects: Array[String] = []
     for item in room.find_children("*", "Label3D", true, false):
         var text := item as Label3D
+        if trade == "books" and text.text in ["Nepal", "TREK MAPS", "Fiction"]:
+            subjects.append(text.text)
         check(text.font != null and text.font.resource_path != "res://fonts/Inter.ttf", "Unstyled " + text.text)
     match trade:
+        "books":
+            for subject in ["Nepal", "TREK MAPS", "Fiction"]:
+                check(subjects.has(subject), "Missing book section " + subject)
         "pharmacy":
             check(slots.has(24) and slots.has(5) == (layout == 1), "Wrong pharmacy notice")
         "butcher":

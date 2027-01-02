@@ -220,7 +220,10 @@ func _bookshop(f,k,layout: int) -> void:
                         {"turn":-90 if cover else 0,"size":size,"i":slot,"deep":1,
                         "loose_turn":0.,"gap":.002,"lack":.0,"loose":.001})
         f.box(Vector3(x,2.321,.26),Vector3(1.075,.155,.054),"583731","wood")
-        k.label(Vector3(x,2.32,.292),"TREK MAPS" if maps else "NEPAL" if bay == 0 else "FICTION",.078,"ffe2a1",Kit.Lettering.SERIF,.99)
+        # Rotate the headings with the stock. The map stand moves one bay
+        # each time, and the two remaining sections must stay distinct.
+        var heading: String = ["Nepal", "TREK MAPS", "Fiction"][(bay + 3 - layout) % 3]
+        k.label(Vector3(x,2.32,.292),heading,.078,"ffe2a1",Kit.Lettering.SERIF,.99)
         f.box(Vector3(x,2.388,.332),Vector3(1.01,.016,.043),LIGHTS.books,"light")
 
 func _maps(f,k,x: float,y: float,row: int,layout: int) -> void:

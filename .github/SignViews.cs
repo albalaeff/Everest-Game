@@ -81,14 +81,14 @@ public partial class City
                 string trade = room.Get("_trade").AsString();
                 int layout = room.Get("_layout").AsInt32();
                 string visit = trade+layout;
-                if (visit is not ("pharmacy1" or "butcher0" or "butcher1" or "butcher2" or "produce0" or "trek0" or "oxygen1" or "cafe0" or "mobile0" or "tea1" or "textile2" or "mithai0" or "books2")) continue;
+                if (visit is not ("pharmacy1" or "butcher0" or "butcher1" or "butcher2" or "produce0" or "trek0" or "oxygen1" or "cafe0" or "mobile0" or "tea1" or "textile2" or "mithai0" or "books2" or "books0" or "books1")) continue;
                 Stand(room.ToGlobal(new Vector3(0,.06f,-1.62f)),room.GlobalRotation.Y,0);
                 await Wait(12);
                 var printed = room.FindChildren("Print*", "MeshInstance3D",true,false).Cast<MeshInstance3D>().ToArray();
                 GD.Print($"INK {visit} {room.Name} {room.GlobalPosition} {string.Join(',',printed.Select(s=>s.Name.ToString()))}");
                 var face = printed.FirstOrDefault(s => s.Name.ToString() == (trade switch {
                     "pharmacy"=>"Print5", "butcher"=>"Print"+(6+layout), "produce"=>"Print9",
-                    "trek"=>"Print12", "textile"=>"Print21", "mobile"=>"Print23","cafe"=>"Print26","mithai"=>"Print20",_=>"Print19"
+                    "trek"=>"Print12", "textile"=>"Print21", "mobile"=>"Print23","cafe"=>"Print26","mithai"=>"Print19",_=>"Print19"
                 }));
                 if (face != null)
                 {
@@ -120,7 +120,7 @@ public partial class City
                 {
                     if (trade is "pharmacy" or "butcher" or "produce") throw new InvalidOperationException("Missing print "+visit);
                     float side = room.Call("_work_side",1).AsBool()?1:-1;
-                    await Photo(visit,room.ToGlobal(new(0,1.62f,-3.37f)),room.ToGlobal(new(side*2.5f,1.67f,-3.37f)),54);
+                    await Photo(visit,room.ToGlobal(new(0,1.62f,-3.37f)),room.ToGlobal(new(side*2.5f,1.67f,-3.37f)),61);
                 }
                 if (visit is "trek0" or "pharmacy1" or "textile2")
                 {

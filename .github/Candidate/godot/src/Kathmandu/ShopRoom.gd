@@ -482,10 +482,15 @@ func _backbar(k: Kit) -> void:
     var x := -.26-w*.5
     _block(Vector3(x,1.0,-7.455),Vector3(w,2.,.51))
     k.box(Vector3(x,1.,-7.69),Vector3(w,2.,.07),DARK,"wood")
+    # Stop at the inner faces of the posts. Full-width shelves flicker through
+    # the sides when the player moves at the counter.
+    var post := .056
+    var depth := .46
+    var z := -7.655 + depth*.5
     for j in 4:
-        k.box(Vector3(x,.527+j*.484,-7.45),Vector3(w,.048,.51),OAK,"wood")
+        k.box(Vector3(x,.527+j*.484,z),Vector3(w-2.*post,.048,depth),OAK,"wood")
     for side in [-1,1]:
-        k.box(Vector3(x+side*(w*.5-.028),1.0,-7.45),Vector3(.056,2.,.51),DARK,"wood")
+        k.box(Vector3(x+side*(w-post)*.5,1.0,z),Vector3(post,2.,depth),DARK,"wood")
 
 func _lighting(k: Kit) -> void:
     var white: String = ["ffe3b1","e2f5ff","ffdeb2"][_layout]
