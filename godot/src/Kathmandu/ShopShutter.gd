@@ -49,12 +49,15 @@ func schedule(minute: int) -> void:
 func closed() -> bool:
     return _amount >= 1.
 
-func advance(player: Vector3, dt: float) -> void:
+func admitting() -> bool:
+    return not _target and _amount == 0.
+
+func advance(player: Vector3, dt: float, occupied := false) -> void:
     # Inside always wins, even following a teleport. A visitor approaching during
     # closing reverses the movement before reaching the panel. Once shut, stay shut.
     var inside := absf(player.x)<_width*.5 and player.z < .15 and player.z > -8.
     var near := absf(player.x)<_width*.5+.4 and player.z > -8. and player.z < 1.32
-    var lower := _target and not inside and (closed() or not near)
+    var lower := _target and not occupied and not inside and (closed() or not near)
     var goal := 1. if lower else 0.
     if _amount == goal:
         return

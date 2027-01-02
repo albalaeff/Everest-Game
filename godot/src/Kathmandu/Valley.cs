@@ -71,10 +71,10 @@ internal sealed partial class Valley
                 for (int i = 0; i < draws; i++) city.NextSingle();
             }
             else Block(road);
-        foreach (var (index, slot) in _newSigns)
+        foreach (var (index, name) in _newSigns)
         {
             var front = Fronts[index];
-            Fronts[index] = (front.Wall, front.Normal, StreetNames[slot], front.Open);
+            Fronts[index] = (front.Wall, front.Normal, name, front.Open);
         }
         _newSigns.Clear();
         GD.Print($"Kathmandu: {Stores.Count} neighbourhood shops");
@@ -237,13 +237,26 @@ internal sealed partial class Valley
                 var half = d * (width / 2);
                 p.Y = Math.Max(Grade.Height(front), Math.Max(Grade.Height(front - half), Grade.Height(front + half)));
                 _m.Sill = p.Y;
-                House(p, width, depth, angle, old, road.Width);
+                // The last Kanti plot backs onto Asan Handloom at an angle.
+                // Keep the front and the plot centre used to seed both houses.
+                float setback = road.A == Kanti && road.B == Thamel && dir < 0 && len - along < 19 ? 3.65f : 0;
+                // Mountain Tea meets two back walls on the diagonal. Keep its
+                // doorway centred and finish the two returns with brick piers.
+                if (road.A == Thamel && road.B == Chittadhar && dir < 0 && along is > 38 and < 44 && width > 5.4f)
+                {
+                    float pier = (width - 5.4f) / 2;
+                    foreach (int end in new[] { -1, 1 })
+                        _m.Box(front + d * (end * (2.7f + pier / 2)) + across * 2 + Y(p.Y + 1.50f),
+                            new(pier, 3.08f, 4), Red, angle, Finish.Brick, 0, true);
+                    width = 5.4f;
+                }
+                House(p, width, depth, angle, old, road.Width, setback);
                 _m.Sill = 0;
             }
         }
     }
 
-    private void House(Vector3 p, float w, float depth, float angle, bool old, float road)
+    private void House(Vector3 p, float w, float depth, float angle, bool old, float road, float setback = 0)
     {
         // Keep the plot and stock streams aligned through the last named shop.
         // Consume legacy draws even where a landmark approach now cuts a lane.
@@ -286,7 +299,7 @@ internal sealed partial class Valley
         int first = signed ? Array.IndexOf(StreetNames, Fronts[^1].Sign) : -1;
         // The ring round the stupa takes this ground, and faces the other way.
         if (Lots.Outside(new(p.X, p.Z, w / 2, depth / 2, angle, 0), Stupa.X, Stupa.Z) < BoudhaPlan.Backs + .5f) return;
-        Newer(p, w, depth, angle, plan, first, road);
+        Newer(p, w, depth, angle, plan, first, road, setback);
     }
 
     // The stone that houses stand on. It is laid as they are raised, because a later house may still take an earlier one's place.

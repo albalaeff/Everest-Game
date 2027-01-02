@@ -229,6 +229,7 @@ internal sealed partial class StreetLife
 
     private void Think(Walker p, float dt)
     {
+        if (_shopping.ContainsKey(p) || p.Body.Visible && (_tick + p.Person.Id) % 8 == 0 && ConsiderShop(p)) return;
         p.Chat = Math.Max(0, p.Chat - dt);
         if (p.Chat <= 0) (p.With, p.Telling) = (null, false);
         p.Cooldown = Math.Max(0, p.Cooldown - dt);
@@ -310,6 +311,7 @@ internal sealed partial class StreetLife
 
     private void Act(Walker p, float dt, bool watch, bool headOnHold = false)
     {
+        if (_shopping.TryGetValue(p, out var visit)) { visit.Step(this, p, dt); return; }
         if (p.Over is { } over && over.Step(this, p, dt)) return;
         if (!watch && p.Chat > 0 && p.Hears)
         {
@@ -468,7 +470,7 @@ internal sealed partial class StreetLife
             foot = (int)(2 * p.Stride / cycleLength) != previous;
         }
         if (foot && p.Body.Visible)
-            Contacts.Foot(p.Body.Position, p.FloorTrim > 0, covered ? 0 : _day.Rain, player: false, speed: p.Speed);
+            Contacts.Foot(p.Body.Position, p.FloorTrim > 0 || covered && _shopping.ContainsKey(p), covered ? 0 : _day.Rain, player: false, speed: p.Speed);
     }
 
 

@@ -2,15 +2,15 @@
 
 [Audit](#1-audit-and-quality-target) · [Shop plans](#2-shop-plans-and-budgets) · [Prop library](#3-prop-library) · [Production](#4-production-pipeline) · [Godot](#5-godot-setup) · [Tests](#6-acceptance-checklist)
 
-Production guide for [#655](https://github.com/albalaeff/Everest-Game/issues/655). Section 1 records the starting build. Sections 2–6 specify design targets and how to verify them. The 48 plans cover 15 requested trades and the existing oxygen supplier. They are alternatives for artists to build where a matching plot exists. They do not represent 48 working shops.
+Production guide for [#655](https://github.com/albalaeff/Everest-Game/issues/655). Section 1 records the starting build. Sections 2–6 specify design targets and how to verify them. The 48 original plans describe 15 requested trades and the oxygen supplier. The playable city adapts the arrangements to existing plots and adds five local trades.
 
 ### Playable rooms
 
-The three expedition stores retain their original locations, seller rigs, prices and receipts. [ShopInteriors](../godot/src/Kathmandu/ShopInteriors.cs) also selects up to three eligible old-city sites per additional trade, subject to grade and space. These are walk-in showrooms. Press **E** near the centre of their counters to inspect and return a sliding sample. Only the original expedition shops take payment.
+**63 rooms cover 21 trades, with three layouts per trade.** The three expedition stores retain their original locations, seller rigs, prices and receipts. [ShopInteriors](../godot/src/Kathmandu/ShopInteriors.cs) assigns 39 neighbourhood shops first, then 15 local-product shops, then six supplier showrooms. All use the same grade, spacing and crossing checks. The 60 showrooms offer named samples. Press **E** at the counter to examine one, then press **E** again or step away. Only the three original expedition stores take payment.
 
-[ShopRoom](../godot/src/Kathmandu/ShopRoom.gd) uses three modular arrangements within the existing shells. These are a first pass at the dimensional plans below. [ShopStock](../godot/src/Kathmandu/ShopStock.gd) supplies trade-specific displays from a library of [modelled goods](kathmandu-goods.md), and [ShopKit](../godot/src/Kathmandu/ShopKit.gd) batches them by good, and the joinery by primitive shape. One wall changes function with the trade. [Service furniture](../godot/src/Kathmandu/ShopService.gd) includes barber chairs, repair benches and pharmacy drawers. [Food service](../godot/src/Kathmandu/ShopDining.gd) includes the momo pass, tea bench, sweets counter and café bar. [Market fixtures](../godot/src/Kathmandu/ShopMarket.gd) include padded cloth platforms, tiered banks and chilled cases. Contact follows cabinet joints at the three market and three food bays below and seven half-metre sections elsewhere.
+[ShopRoom](../godot/src/Kathmandu/ShopRoom.gd) uses three modular arrangements within the existing shells. The layout changes the working side, position of the window display and arrangement of fittings within a bay. [ShopStock](../godot/src/Kathmandu/ShopStock.gd) supplies trade-specific displays from a library of [modelled goods](kathmandu-goods.md), and [ShopKit](../godot/src/Kathmandu/ShopKit.gd) batches them by good, and the joinery by primitive shape. One wall changes function with the trade. [Service furniture](../godot/src/Kathmandu/ShopService.gd) includes barber chairs, repair benches and pharmacy drawers. [Food service](../godot/src/Kathmandu/ShopDining.gd) includes the momo pass, tea bench, sweets counter and café bar. [Market fixtures](../godot/src/Kathmandu/ShopMarket.gd) include padded cloth platforms, tiered banks and chilled cases. Contact follows cabinet joints, crate edges or seven half-metre sections, taking the furthest projection of either the frame or its stock below head height.
 
-The [expedition fittings](../godot/src/Kathmandu/ShopExpedition.gd) occupy one 3.5 m wall bay in each of the original stores. Directions below face in from the street. The two window tables stay in place. An offset island on the opposite side leaves a 1.30 m browsing strip to the counter. The three stores each have one address and one placed layout.
+The [expedition fittings](../godot/src/Kathmandu/ShopExpedition.gd) occupy one 3.5 m wall bay in each of the original stores. Directions below face in from the street. The two window tables stay in place. An offset island on the opposite side leaves a 1.30 m browsing strip to the counter. Khumbu Alpine uses layout A, Summit Oxygen B and Ason Provisions C. Their showrooms use the two remaining layouts per trade. Look for a different position for the fitting seat, a gap between return cages or a weighing desk taking the place of four grain sacks.
 
 | Shop | What to look for | Where to stand |
 |---|---|---|
@@ -20,7 +20,23 @@ The [expedition fittings](../godot/src/Kathmandu/ShopExpedition.gd) occupy one 3
 
 The [shop counters](../godot/src/Kathmandu/ShopCounter.gd) share one checkout height and footprint. From the street, look below the worktop for Khumbu's open helmet and headlamp shelves, Summit's case compartments above vented metal lockers, and Ason's jars and brass-handled drawers. The centre of each counter carries the existing shop sign. All merchandise in these recesses is display stock.
 
-The joinery and collision persist, small stock opens at 32 m and hides at 38 m, and non-expedition shelf stock releases beyond 55 m. The distant room switches to one 192-triangle batch at 60 m and returns to a full shell at 54 m. The separate window panes, moving shutters, labels and enclosing building are outside that count. The [city day](../godot/src/Core/Kathmandu/CityDay.cs) drives night lighting, rain and outages. Neighbourhood shutters open between 06:00 and 07:10 and close between 18:00 and 22:10, depending on trade and layout. Closing pauses for occupants. The three expedition shops stay accessible. Sellers glance at their work and acknowledge approaches. Detailed hand work, customer visits, breakage and the planned lighting bake remain production targets.
+The joinery and contacts persist. Distance is measured from the room centre. On approach the shell appears at 72 m, stock loads inside 68 m, fittings show inside 52 m and the task light switches on inside 24 m. Leaving hides fittings at 58 m, replaces the shell beyond 80 m and unloads showroom stock beyond 86 m. The separate window panes, moving shutters, labels and enclosing building are outside the distant batch.
+
+The [city day](../godot/src/Core/Kathmandu/CityDay.cs) drives night lighting, rain and outages. Neighbourhood shutters open between 06:00 and 07:10 and close between 18:00 and 22:10, depending on trade and layout. Closing blocks new visits and waits for occupants. The three expedition shops stay accessible. [Customers](../godot/src/Kathmandu/StreetLife.ShopVisits.cs) leave their normal path to look at a display, turn to the keeper and return to the pavement. Entry, the paper liner moving on the tray, and a confirmed sale use separate [recordings](../godot/sounds/city/CREDITS.md). Detailed hand work, breakage and the proposed lighting bake remain art targets.
+
+### Service counters and workrooms
+
+The references below informed the choice of equipment and stock. Dimensions, worktop positions and shop names are game designs. The fittings use original geometry and the existing goods library.
+
+| Trade | What changes between rooms | Reference |
+|---|---|---|
+| Barber | Two cutting stations, a single chair with waiting space, or a separate wash basin. Look for towel cubbies and clippers under the mirror lamps. | [Bakhundole barbershop](https://kathmandupost.com/art-entertainment/2018/01/24/the-barbershop) |
+| Phone repairs | The repair mat moves between a parts wall, a display of handsets and a collection case. The opened handset has a separate screen and screw dish. | [New Road service centre](https://nepalitimes.com/samsung-service-centre) |
+| Pharmacy | The work surface moves between drawer banks, a waiting area and a screened collection point. Cartons have no dosage instructions. | [Nepal Pharmacy Council, premises and fittings](https://www.nepalpharmacycouncil.org.np/storage/publication/c794d265-2481-48a6-874a-9a254e0a6c4e.pdf#page=8) |
+| Handloom | Bolts, folded shawls and hanging cloth frame the fabric selection area. | [Bhimsen Textiles](https://bhimsentextiles.com/) |
+| Tailor | Cutting and fitting areas share the wall with one machine or a paired sewing bench. | [Suitmandu](https://suitmandu.com.np/services/) |
+| Meat counter | A recessed scale separates two chilled displays or sits at one end of the run. | [Panga Meat Shop](https://pangameat.com.np/behind-the-counter/) |
+| Café | Follow the espresso machine between the pastry case, coffee grinder and stool counter. | [Katmandu Coffee](https://katmanducoffee.com/flagship) and [MountBrew](https://mountbrewcoffee.com/cafe/) |
 
 ### Five more neighbourhood trades
 
@@ -66,6 +82,34 @@ The stainless pot and open basket draw on [Kathmandu street service](https://www
 
 Check all nine food arrangements at 5.4 m width with the room check. It tests stock support and separation, cabinet contact, a 64 cm approach, the single local light and the stock distances on departure and return. Run the street check for the 24 storefronts. These inventory checks do not measure GPU performance. For matched views, use the same pavement position and ordinary walking input, turn at the middle of the bay, inspect and return the sample with **E** at the back counter and walk out. The display fittings do not add purchases.
 
+### Current room budgets
+
+The [hosted room sweep at 2f16d3c6](https://github.com/albalaeff/Everest-Game/actions/runs/53123150106/job/164502742550) exercises A, B and C in a 9 m supplier shell or a 5.4 m neighbourhood shell. Each column reports its own maximum across those three builds. The six narrower supplier showrooms also have separate tray and streaming tests. Keep every build below **2,700,000** fitting triangles and **150** batches. The first two counts include repeated instances under `Fittings` at the finest mesh level. Batches cover the whole room, excluding substitute meshes with a positive starting distance. These conservative submission counts exclude people and the exterior building. Use a rendered profile for visible detail and timing.
+
+| Trade | Fitting instances | Full-detail fitting triangles | Room batches |
+|---|---:|---:|---:|
+| trek | 571 | 1,922,464 | 91 |
+| oxygen | 575 | 973,664 | 64 |
+| kirana | 1,465 | 2,480,842 | 89 |
+| craft | 576 | 2,311,808 | 92 |
+| momo | 779 | 1,726,204 | 73 |
+| tea | 800 | 1,308,870 | 68 |
+| textile | 672 | 1,752,686 | 54 |
+| pharmacy | 1,803 | 2,105,732 | 67 |
+| mobile | 1,658 | 1,932,720 | 63 |
+| barber | 694 | 1,143,488 | 75 |
+| tailor | 1,600 | 1,971,020 | 62 |
+| butcher | 903 | 1,540,788 | 71 |
+| produce | 5,893 | 2,231,028 | 139 |
+| mithai | 691 | 1,575,836 | 70 |
+| books | 1,126 | 1,456,820 | 40 |
+| pottery | 428 | 977,252 | 49 |
+| lokta | 521 | 1,865,240 | 49 |
+| khaja | 439 | 1,259,668 | 44 |
+| leaf | 443 | 1,449,684 | 49 |
+| utensils | 397 | 1,329,588 | 42 |
+| cafe | 443 | 889,202 | 58 |
+
 ## 1. Audit and quality target
 
 The [starting revision](https://github.com/albalaeff/Everest-Game/tree/79e86cfdd1893b456c199ae01360127a6493b7d1/godot/src/Kathmandu) has **three playable shops**. [Streets](../godot/src/Kathmandu/Streets.cs) places Khumbu Alpine in Thamel, Summit Oxygen in Maitidevi and Ason Provisions in Asan. Keep the spelling **Ason** on the existing map and signs. Other street businesses include shallow [frontage displays](../godot/src/Kathmandu/Frontage.cs) and a [shuttered market facade](../godot/src/Kathmandu/AsonMarket.cs). A shop sign alone gives no evidence of a room behind it.
@@ -82,7 +126,7 @@ The [starting revision](https://github.com/albalaeff/Everest-Game/tree/79e86cfdd
 
 ## 2. Shop plans and budgets
 
-Dimensions are **frontage × depth** in metres, seen from the street facing in. They are proposed game dimensions, not measured buildings. The triangle and prop budgets below predate the [modelled goods](kathmandu-goods.md), which keep to the limits in `tools/check-shop-rooms.gd` instead. In the first three rows A fits the existing footprint. B and C need separately verified sites. A deep layout changes the sequence of browsing and service, so changing a wall colour alone never selects a new variant.
+Dimensions are **frontage × depth** in metres, seen from the street facing in. They are proposed game dimensions, not measured buildings. The triangle and prop budgets below predate the [modelled goods](kathmandu-goods.md), which keep to the limits in `tools/check-shop-rooms.gd` instead. All three expedition stores occupy 9 × 8 m sites. Their smaller showrooms use the existing eight-metre-deep shop houses. A deep layout changes the sequence of browsing and service, so changing a wall colour alone never selects a new variant.
 
 | Shop | Size | Layout variants A / B / C | Key props | Lighting | NPCs | Triangle and prop budget |
 |---|---|---|---|---|---|---|
@@ -269,7 +313,7 @@ Godot 4.8 .NET (`6b1d9928d`), Mobile, D3D12, Microsoft Basic Render Driver. **24
 | Visible | 148 | 202,036 | 148 |
 | Shadow | 52 | 136,084 | 52 |
 
-Four rooms had fittings active, six had the full shell only and fourteen used the distant exterior. Two local lights were active. The [room visitor](../godot/src/Kathmandu/ShopRoom.gd) measures distance to the room centre at local (0, 1.5, −3.8). On approach the proxy yields to the shell at 54 m or less, fittings activate inside 32 m and lights inside 24 m. On departure the corresponding shell and fitting limits are 60 and 38 m. Non-expedition stock unloads beyond 55 m. The fitting instance count before renderer culling was 4,429, with 15,858 resident. Leaving returned residency to 12,811. The two exterior tiers were mutually exclusive at both observations. No duplicate batch was established, so the rendering policy stays unchanged.
+Four rooms had fittings active, six had the full shell only and fourteen used the distant exterior. Two local lights were active. At the baseline revision the room visitor measured distance to the room centre at local (0, 1.5, −3.8). On approach the proxy yields to the shell at 54 m or less, fittings activate inside 32 m and lights inside 24 m. On departure the corresponding shell and fitting limits are 60 and 38 m. Non-expedition stock unloads beyond 55 m. The fitting instance count before renderer culling was 4,429, with 15,858 resident. Leaving returned residency to 12,811. The two exterior tiers were mutually exclusive at both observations. No duplicate batch was established, so the rendering policy stays unchanged.
 
 Interpret these as **Godot Mobile viewport counters**. In [the Windows build's renderer](https://github.com/godotengine/godot/blob/6b1d9928daae3867beddb1110a99468b4b09cf34/servers/rendering/renderer_rd/forward_mobile/render_forward_mobile.cpp#L982-L985), visible objects and draws both use the culled geometry list size. [Each shadow pass writes its own list size](https://github.com/godotengine/godot/blob/6b1d9928daae3867beddb1110a99468b4b09cf34/servers/rendering/renderer_rd/forward_mobile/render_forward_mobile.cpp#L1641-L1647), so only the last pass's draw value survives. It does not give a four-cascade draw total. The [primitive counter](https://github.com/godotengine/godot/blob/6b1d9928daae3867beddb1110a99468b4b09cf34/servers/rendering/renderer_rd/forward_mobile/render_forward_mobile.cpp#L2339-L2359) accumulates surface primitives, but the mesh LOD path does not multiply the selected count by the instance count. These fields cannot establish exact D3D12 calls, expanded triangle totals, visible fragments, or hardware frame times.
 

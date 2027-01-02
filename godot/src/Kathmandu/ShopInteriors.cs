@@ -36,7 +36,10 @@ internal sealed partial class Valley
     {
         int id = Stores.Count;
         int extra = id - 3 * LocalTrades.Length;
-        if (extra >= 3 * ValleyTrades.Length || depth != 8 || w < 5.4f ||
+        // The three staffed suppliers already use layouts 0, 1 and 2 respectively.
+        // Add only the two missing examples of each trade, after all existing addresses.
+        int showroom = extra - 3 * ValleyTrades.Length;
+        if (showroom >= 2 * Trades.Length || depth != 8 || w < 5.4f ||
             (Math.Abs(p.X + 469) < 20 && p.Z is > -370 and < -244)) return false;
         // At multi-way junctions the neighbouring row can cut across the back
         // of a shop. Reserve the corner for a closed shell, not a walk-in aisle.
@@ -53,11 +56,13 @@ internal sealed partial class Valley
         foreach (var other in Stores)
             if (other.Position.DistanceSquaredTo(at(0, 0, 0)) < 9.5f * 9.5f) return false;
 
-        var trades = extra < 0 ? LocalTrades : ValleyTrades;
-        int slot = extra < 0 ? id : extra;
-        var trade = trades[slot % trades.Length];
+        var trades = extra < 0 ? LocalTrades : showroom < 0 ? ValleyTrades : Trades;
+        int slot = extra < 0 ? id : showroom < 0 ? extra : showroom;
+        int family = slot % trades.Length;
+        int layout = slot / trades.Length;
+        if (showroom >= 0) layout = (family + 1 + layout) % 3;
         var door = at(0, 0, 0) with { Y = top + .009f };
-        Room(door, angle, w, Shops.Length + id, trade, slot / trades.Length);
+        Room(door, angle, w, Shops.Length + id, trades[family], layout);
         // Keep the side and rear contacts in the bounds of the old solid house.
         for (int side = -1; side <= 1; side += 2)
             _m.Box(at(side * (w * .5f - .058f), 1.53f, -4), new(.116f, 3.06f, 8), Red, angle, Finish.Brick, 0, true);
