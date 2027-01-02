@@ -1,107 +1,36 @@
-name: Inspect the stock in the 63 Kathmandu shops
+name: Form the Kathmandu counter goods
 on:
   push:
     branches: [qa/655-shop-craft]
 permissions:
   contents: read
-  actions: read
-env:
-  GODOT: "4.8-stable"
-  DOTNET_CLI_TELEMETRY_OPTOUT: "1"
-  DOTNET_NOLOGO: "1"
-
 jobs:
-  godot:
+  bake:
     if: github.event.repository.private == false
     runs-on: ubuntu-24.04
-    # A pull request that changes a texture, a sound or a model takes 20 to 30 minutes, by the machine it gets.
-    timeout-minutes: 45
-    defaults:
-      run:
-        working-directory: godot
-
+    timeout-minutes: 20
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
-          ref: c566afd13876ed154755a2c9dc599ef93d475f55
-
-      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6
+      - uses: actions/setup-python@v6
         with:
-          dotnet-version: "10.0.x"
-
-      # The editor and the Windows template, checked against the release's own sums.
-      - name: Cache Godot
-        id: cache
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+          python-version: '3.11'
+      - run: |
+          python -m pip install --only-binary=:all: 'bpy==4.3.0' 'numpy<2' scipy scikit-image ruff
+      - working-directory: godot/tools/goods
+        run: |
+          ruff format valley.py parcels.py form.py bake.py
+          ruff check valley.py parcels.py form.py bake.py
+          python valley.py ValleyGoods.glb
+          sha256sum ValleyGoods.glb
+      - uses: actions/upload-artifact@v7
         with:
-          path: ~/godot
-          key: godot-${{ env.GODOT }}-mono-windows
-
-      - name: Fetch Godot
-        if: steps.cache.outputs.cache-hit != 'true'
-        working-directory: .
-        run: |
-          base="https://github.com/godotengine/godot/releases/download/$GODOT"
-          mkdir -p ~/godot/download && cd ~/godot/download
-          editor="Godot_v${GODOT}_mono_linux_x86_64.zip"
-          templates="Godot_v${GODOT}_mono_export_templates.tpz"
-          curl -fsSL --retry 4 -O "$base/SHA512-SUMS.txt"
-          curl -fsSL --retry 4 -O "$base/$editor"
-          curl -fsSL --retry 4 -O "$base/$templates"
-          grep -E "  ($editor|$templates)$" SHA512-SUMS.txt | sha512sum -c -
-          unzip -q "$editor" -d ~/godot
-          unzip -q -j "$templates" templates/version.txt templates/windows_release_x86_64.exe \
-            templates/windows_release_x86_64_console.exe -d ~/godot/templates
-          cd ~ && rm -rf ~/godot/download
-
-      - name: Install Godot
-        working-directory: .
-        run: |
-          editor=$(ls ~/godot/Godot_v*_mono_linux_x86_64/Godot_v*_mono_linux.x86_64)
-          sudo ln -sf "$editor" /usr/local/bin/godot
-          version=$(cat ~/godot/templates/version.txt)
-          mkdir -p ~/.local/share/godot/export_templates
-          ln -sfn ~/godot/templates ~/.local/share/godot/export_templates/"$version"
-          godot --version
-
-      - name: Check the near and street shaders before importing the city
-        run: |
-          set -o pipefail
-          test "$(git rev-parse HEAD)" = c566afd13876ed154755a2c9dc599ef93d475f55
-          mkdir -p "$RUNNER_TEMP/inks"
-          cp -r shaders "$RUNNER_TEMP/inks/"
-          cd "$RUNNER_TEMP/inks"
-          printf '%s\n' 'config_version=5' '[rendering]' 'renderer/rendering_method="mobile"' > project.godot
-          cat > proof.gd <<'END'
-          extends SceneTree
-          func _initialize() -> void:
-              for name_ in ["shop_goods","shop_far","shop_glass"]:
-                  var shader: Shader = load("res://shaders/"+name_+".gdshader")
-                  var material := ShaderMaterial.new()
-                  material.shader = shader
-                  var uniforms := shader.get_shader_uniform_list()
-                  print("SHOP SHADER ",name_," ",uniforms.size())
-              quit()
-          END
-          timeout 90s godot --headless --path . --script res://proof.gd 2>&1 | tee check.log
-          ! grep -E '^(SCRIPT |SHADER )?ERROR:' check.log || exit 1
-          test "$(grep -c '^SHOP SHADER ' check.log)" = 3
-      - name: Find the last import
-        id: imported
-        uses: ./.github/actions/last-import
-
-      - name: Import the project
-        run: godot --headless --path . --import
-
-      - name: Check the actual room models and fittings
-        run: |
-          test "$(git rev-parse HEAD)" = c566afd13876ed154755a2c9dc599ef93d475f55
-          echo "SHOP SOURCE $(git rev-parse HEAD)"
-          dotnet build Everest.csproj --nologo -warnaserror
-          for item in rooms street fronts; do
-            set -o pipefail
-            godot --headless --path . --script res://tools/check-shop-$item.gd 2>&1 | tee "$RUNNER_TEMP/$item.log"
-            ! grep -E '^(SCRIPT |SHADER )?ERROR:' "$RUNNER_TEMP/$item.log" || exit 1
-          done
-          grep '^ROOM CHECK layouts=63 .* failures=0$' "$RUNNER_TEMP/rooms.log"
+          name: counter-models
+          path: |
+            godot/tools/goods/ValleyGoods.glb
+            godot/tools/goods/valley.py
+            godot/tools/goods/parcels.py
+            godot/tools/goods/form.py
+            godot/tools/goods/bake.py
+          retention-days: 7

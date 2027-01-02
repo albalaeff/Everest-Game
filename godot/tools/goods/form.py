@@ -157,7 +157,7 @@ class Good:
     # Surfaces -------------------------------------------------------------------------------
 
     def grid(
-        self, p, colour, stuff, uv=None, wrap=False, flip=False, both=False, crease=None, **kw
+        self, p, colour, stuff, uv=None, wrap=False, flip=False, both=False, crease=None, wrap_rows=False, **kw
     ):
         """A surface given as rows of points, lit on the side that columns x rows point to."""
         p = np.asarray(p, float)
@@ -171,7 +171,13 @@ class Good:
         if wrap:
             gu[:, 0] = gu[:, -1] = p[:, 1] - p[:, -2]
         gv = np.gradient(p, axis=0)
+        if wrap_rows:
+            # A closed section keeps two UV edges but shares the tangent across the seam.
+            np.testing.assert_allclose(p[0], p[-1], atol=1e-10)
+            gv[0] = gv[-1] = p[1] - p[-2]
         n = np.cross(gu, gv)
+        if wrap_rows:
+            np.testing.assert_allclose(unit(n[0]), unit(n[-1]), atol=1e-8)
         weak = np.linalg.norm(n, axis=2) < 1e-13
         if weak.any():
             # At a pole borrow the next row's mean direction.
