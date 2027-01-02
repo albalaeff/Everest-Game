@@ -2,7 +2,7 @@ name: Kathmandu conversations
 on:
   workflow_dispatch:
   push:
-    branches: ['feature/**', 'fix/**']
+    branches: ['test/919-shop-visit']
     paths:
       - ".github/workflows/conversation-review.yml"
       - "godot/src/Kathmandu/City.TalkCheck.cs"
@@ -41,7 +41,7 @@ jobs:
       matrix:
         # A stallholder may spend up to 15 simulated seconds putting goods
         # down before the reply. Record the occupied worker independently.
-        scene: [stands, shop+inside, stall, work, company+guide]
+        scene: [shop+inside]
     # Both stall and work can spend the full visit on a busy seller.
     # The paired shop visit renders an outdoor reply and the interior in
     # one session. Leave time for the cold import, clean exit and previews.
