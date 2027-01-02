@@ -15,6 +15,9 @@ void vertex() {
     shop_fade = front_fade(MAIN_CAM_INV_VIEW_MATRIX[3].xyz);
     own = INSTANCE_CUSTOM.xyz;
     front = step(.5, abs(NORMAL.z));
+    if (NORMAL.z < -.5 && int(own.z + .5) == PARCEL_FRONT + 1) {
+        own.z += 1.;
+    }
     UV = vec2(VERTEX.x * sign(NORMAL.z + .001) + .5, .5 - VERTEX.y);
 }
 

@@ -44,8 +44,9 @@ jobs:
         scene: [stands, shop+inside, stall, work, company+guide]
     # Both stall and work can spend the full visit on a busy seller.
     # The paired shop visit renders an outdoor reply and the interior in
-    # one session. Leave time for the cold import, clean exit and previews.
-    timeout-minutes: ${{ (matrix.scene == 'stall' || matrix.scene == 'work' || matrix.scene == 'shop+inside') && 55 || 45 }}
+    # one session. Detailed stock can take over 38 minutes on the software
+    # renderer. Allow another 20 minutes for import, shutdown and previews.
+    timeout-minutes: ${{ matrix.scene == 'shop+inside' && 75 || (matrix.scene == 'stall' || matrix.scene == 'work') && 55 || 45 }}
     defaults:
       run:
         shell: pwsh
@@ -95,7 +96,7 @@ jobs:
       # Real 60 Hz simulation under fixed time. The desktop renderer is allowed to
       # use WARP. Output is suitable for pose inspection and not hardware FPS claims.
       - name: Talk to a visitor and a keeper, watch a group, ask a guide and leave
-        timeout-minutes: ${{ (matrix.scene == 'stall' || matrix.scene == 'work' || matrix.scene == 'shop+inside') && 38 || 24 }}
+        timeout-minutes: ${{ matrix.scene == 'shop+inside' && 55 || (matrix.scene == 'stall' || matrix.scene == 'work') && 38 || 24 }}
         run: |
           $out = New-Item -ItemType Directory "$env:RUNNER_TEMP\conversations"
           $env:EVEREST_KTM_BAZAAR = $out.FullName

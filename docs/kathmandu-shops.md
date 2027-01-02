@@ -50,7 +50,11 @@ After the first 39 neighbourhood rooms the city can open another three of each o
 | Mountain Tea | Ilam tea caddies, bowls of loose leaves, teapots and matching cups | [Nepal's tea growers](https://teacoffee.gov.np/pages/description-of-tea-producers-5/), [Ilam green tea](https://nepalteacollective.com/collections/organic-loose-leaf-tea-collection/products/farmers-green) |
 | Shrestha Stores | Bronze karuwas with narrow spouts, copper lotas and two-handled karahi | [Asan kitchenware](https://ntb.gov.np/en/asan), [Palpa's bronze work](https://kathmandupost.com/money/2023/10/06/palpa-s-iconic-karuwas-becoming-a-memory) |
 
-These sources inform the choice of products. The shop names, sizes, layouts and artwork are game designs. Run `python valley.py ../../goods/ValleyGoods.glb` from [tools/goods](../godot/tools/goods) with the same dependencies as [the original stock](kathmandu-goods.md). This second library contains 17 original models with 4,204 to 16,704 triangles each at full detail. They share the materials, baked shading, generated levels of detail and distant batches of the main library.
+These sources inform the choice of products. The shop names, sizes, layouts and artwork are game designs. Run `python valley.py ../../goods/ValleyGoods.glb` from [tools/goods](../godot/tools/goods) with the same dependencies as [the original stock](kathmandu-goods.md). This second library contains 17 original models in two cuts plus two forms of packaging. Shelf models range from 4,680 to 18,752 triangles. The close-ups used for work benches, island centrepieces and tray inspection range from 10,908 to 55,808. They share the materials, baked shading, generated levels of detail and distant batches of the main library.
+
+Look for the raised stock behind the low front row. Each work bay has tools for its trade, including a banding wheel and test tiles, a paper press, a steamer, a slatted tea board or a row of metal lids. The phone workshop has a soldering bench, the barber keeps guards and bowls by the mirror, and the pharmacy has a packing desk with a collection window in layout B.
+
+All 21 trades now use the [printed stock](kathmandu-goods.md#close-up-goods-in-the-walk-in-shops). Each empty shelf slot takes a shallow stand. The six supplier showrooms and the other 54 neighbourhood rooms also have a stepped stand to the left of the till, sized from the counter. Keep the centre open for the moving sample. The three expedition counters keep their working surfaces and sales flow. In wide supplier rooms, a wall rack to the right of the delivery sheet holds packs, cylinders with regulators, or two sizes of spice jars. It ends before the electrical box.
 
 [ShopLocal](../godot/src/Kathmandu/ShopLocal.gd) places the samples, window displays and work bays. The lamp follows the working case when the layout changes. The room check covers all 63 layouts and tests the supported goods, clearances and tray contents of the 15 new layouts. The 24-room street check includes all 21 trades. The shop produce batches resolve the curved surfaces, leaves and stems of the 20 crops more finely across the top and front of each heap. Use the middle mesh underneath. The separate outdoor Asan market keeps its own levels of detail.
 
@@ -84,31 +88,31 @@ Check all nine food arrangements at 5.4 m width with the room check. It tests st
 
 ### Current room budgets
 
-The [hosted room sweep at 2f16d3c6](https://github.com/albalaeff/Everest-Game/actions/runs/53123150106/job/164502742550) exercises A, B and C in a 9 m supplier shell or a 5.4 m neighbourhood shell. Each column reports its own maximum across those three builds. The six narrower supplier showrooms also have separate tray and streaming tests. Keep every build below **2,700,000** fitting triangles and **150** batches. The first two counts include repeated instances under `Fittings` at the finest mesh level. Batches cover the whole room, excluding substitute meshes with a positive starting distance. These conservative submission counts exclude people and the exterior building. Use a rendered profile for visible detail and timing.
+The [Windows room sweep at ea8b8f7b](https://github.com/albalaeff/Everest-Game/actions/runs/53221770253/job/164813877126) exercises A, B and C in a 9 m supplier shell or a 5.4 m neighbourhood shell. Each column reports its own maximum across those three builds. The six narrower supplier showrooms also have separate tray and streaming tests. Keep every build below **2,700,000** fitting triangles and **150** batches. The first two counts include repeated instances under `Fittings` at the finest mesh level. Batches cover the whole room, excluding substitute meshes with a positive starting distance. These conservative submission counts exclude people and the exterior building. Use a rendered profile for visible detail and timing.
 
 | Trade | Fitting instances | Full-detail fitting triangles | Room batches |
 |---|---:|---:|---:|
-| trek | 571 | 1,922,464 | 91 |
-| oxygen | 575 | 973,664 | 64 |
-| kirana | 1,465 | 2,480,842 | 89 |
-| craft | 576 | 2,311,808 | 92 |
-| momo | 779 | 1,726,204 | 73 |
-| tea | 800 | 1,308,870 | 68 |
-| textile | 672 | 1,752,686 | 54 |
-| pharmacy | 1,803 | 2,105,732 | 67 |
-| mobile | 1,658 | 1,932,720 | 63 |
-| barber | 694 | 1,143,488 | 75 |
-| tailor | 1,600 | 1,971,020 | 62 |
-| butcher | 903 | 1,540,788 | 71 |
-| produce | 5,893 | 2,231,028 | 139 |
-| mithai | 691 | 1,575,836 | 70 |
-| books | 1,126 | 1,456,820 | 40 |
-| pottery | 428 | 977,252 | 49 |
-| lokta | 521 | 1,865,240 | 49 |
-| khaja | 439 | 1,259,668 | 44 |
-| leaf | 443 | 1,449,684 | 49 |
-| utensils | 397 | 1,329,588 | 42 |
-| cafe | 443 | 889,202 | 58 |
+| trek | 606 | 2,031,344 | 94 |
+| oxygen | 647 | 1,184,844 | 69 |
+| kirana | 1,546 | 2,687,778 | 94 |
+| craft | 619 | 2,399,164 | 96 |
+| momo | 805 | 1,896,528 | 76 |
+| tea | 826 | 1,538,784 | 71 |
+| textile | 707 | 1,835,066 | 58 |
+| pharmacy | 1,982 | 2,272,212 | 72 |
+| mobile | 1,941 | 2,184,892 | 69 |
+| barber | 936 | 1,259,200 | 81 |
+| tailor | 1,643 | 2,073,124 | 67 |
+| butcher | 945 | 1,852,936 | 76 |
+| produce | 5,936 | 2,571,400 | 142 |
+| mithai | 726 | 1,664,056 | 74 |
+| books | 1,169 | 1,558,924 | 45 |
+| pottery | 842 | 2,066,520 | 56 |
+| lokta | 873 | 2,340,052 | 56 |
+| khaja | 915 | 2,494,496 | 52 |
+| leaf | 771 | 2,389,560 | 61 |
+| utensils | 737 | 2,179,152 | 50 |
+| cafe | 477 | 1,093,672 | 61 |
 
 ## 1. Audit and quality target
 
@@ -301,6 +305,17 @@ This earlier staged daytime view covered 16 trades and three layouts in 24 produ
 - **Quality.** High viewport settings with native 3D scale, 4× MSAA, no FXAA, mesh LOD threshold 1 px and occlusion culling enabled. One sun at (−44°, −30°, 0°), four blended splits to 160 m, 4096 shadow atlas. Fixed filmic daylight isolates the shops from city scenery, traffic and weather.
 - **Matched views.** Enter from z = 100 m, call the existing room visitor once at the eye, wait eight drawn frames and read three consecutive frames after drawing. Unload at z = 100 m and repeat. Compare each room's active tier, resident stock and both render passes. The fixed 60 Hz step controls the clock. The room visitor advances only on the staged position changes.
 - **Aperture test.** After saving the clean frames, switch unshaded, depth-tested cards 13 cm behind the doors from red to green. Their projected spans must be disjoint. An opening counts only if both channels change in the expected directions by at least 0.55 over a continuous 2 × 6 pixel patch at eye height. The cards cast no shadows and appear only in the diagnostic frames. A visible opening does not imply a fully furnished interior at that distance.
+
+#### Windows profile with the stocked rooms
+
+The [hosted run at ea8b8f7b](https://github.com/albalaeff/Everest-Game/actions/runs/53221770253/job/164813877126) saw all 24 apertures in the rendered image. Godot 4.8 .NET used Mobile D3D12 on the Microsoft Basic Render Driver, a 1920 × 1080 viewport and seed 655. Ten rooms showed fittings, six showed only their shells, and eight used the distant exterior. Two local lights were active. On approach and after unloading and returning, all three unmarked frames matched.
+
+| Viewport pass | Objects | Primitives | Draws reported |
+|---|---:|---:|---:|
+| Visible | 404 | 507,608 | 404 |
+| Shadow | 89 | 98,524 | 89 |
+
+These are renderer counters in a staged view. The number of visible interiors differs from the older setup below. This run does not establish frame rates on a gaming PC.
 
 #### Windows baseline
 
