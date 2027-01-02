@@ -475,6 +475,9 @@ func _table(k: Kit, p: Vector3) -> void:
     k.box(Vector3(p.x,.17,p.z),Vector3(1.45,.056,.61),DARK,"wood")
 
 func _backbar(k: Kit) -> void:
+    var reserve := Expedition.reserve_width(_trade,_half)
+    if reserve > 0.:
+        _block(Expedition.reserve_centre(reserve),Vector3(reserve,.984,.566))
     var w := minf(2.62,_half-.48)
     var x := -.26-w*.5
     _block(Vector3(x,1.0,-7.455),Vector3(w,2.,.51))
@@ -570,6 +573,10 @@ func _dress() -> void:
                 Parcels.shelf(k,_trade,foot,_layout)
             else:
                 _stock.shelf(k,_trade,foot,row*7+i+9)
+    var reserve := Expedition.reserve_width(_trade,_half)
+    if reserve > 0.:
+        k.part()
+        Expedition.new().reserve(k,_trade,_layout,reserve)
     _lay_table(k)
     k.part()
     _till(k)

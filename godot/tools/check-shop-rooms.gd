@@ -316,6 +316,35 @@ func check_local(room: ROOM, trade: String, layout: int) -> void:
     print("SHOP LOCAL ",label," items=",goods.size()," sample=",sample[0])
     parent.free()
 
+# Wide supplier sites have space between the delivery sheet and fuse box.
+func check_reserve(trade: String, layout: int) -> void:
+    var parent := Node3D.new()
+    check(ROOM.Expedition.reserve_width(trade,2.7) == 0., "Rack in a narrow shop")
+    for half in [3.38,4.50]:
+        var width := ROOM.Expedition.reserve_width(trade,half)
+        var kit := ROOM.Kit.new(parent,66.)
+        ROOM.Expedition.new().reserve(kit,trade,layout,width)
+        var all := kit.placed()
+        var goods: Array[AABB] = []
+        for record in all:
+            var item: AABB = record[1]
+            check(item.position.x > 2.04 and item.end.x < half-.48,"Reserve beyond wall "+trade)
+            if record[0] == "":
+                continue
+            var supported := false
+            for other in all:
+                var below: AABB = other[1]
+                if other[0] == "" and absf(below.end.y-item.position.y) < .001:
+                    var foot := item.get_center()
+                    foot.y = item.position.y
+                    supported = supported or below.grow(.001).has_point(foot)
+            check(supported and item.end.y < 1.985,"Reserve off ledge "+trade)
+            for placed in goods:
+                check(not placed.intersects(item),"Overlapping reserve "+trade)
+            goods.append(item)
+        check(goods.size() >= (1 if half < 4. else 3),"Missing reserve "+trade)
+    parent.free()
+
 # Test real package extents including foil seams, custom scaling and yaw. The counter
 # varies with the room width, so check both its narrow and fully stocked ends.
 func check_parcels(trade: String, layout: int) -> void:
@@ -464,6 +493,7 @@ func run() -> void:
                 if layout == 0:
                     check_counter(trade)
                 check_expedition(room,trade,layout)
+                check_reserve(trade,layout)
                 if ["trek","oxygen","kirana"][layout] != trade:
                     check_showroom(trade,layout)
                 room.paid(600)
