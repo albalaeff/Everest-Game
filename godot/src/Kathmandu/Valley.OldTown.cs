@@ -115,6 +115,26 @@ internal sealed partial class Valley
         Part(21.34f, 2.71f, 9.57f, 2.92f, .66f, 8, Red, Finish.Brick, true);
         Part(21.34f, 2.31f, 5.59f, 2.96f, .14f, .44f, Wood);
         Part(21.34f, 2.65f, 5.43f, 2.87f, .36f, .12f, lime);
+        // A strip of carved diamonds and a brass flower on the lintel.
+        // The iron pins sit proud of the wood, above the clear opening.
+        Part(21.34f, 2.65f, 5.35f, 2.71f, .29f, .07f, Wood);
+        for (int i = -4; i <= 4; ++i)
+        {
+            float x = 21.34f + i*.285f;
+            foreach (int side in new[] { -1, 1 })
+            {
+                var peak = At(x,2.65f + side*.118f,5.301f);
+                _m.Beam(At(x-.14f,2.65f,5.301f),peak,.032f,new("b57043"));
+                _m.Beam(At(x+.14f,2.65f,5.301f),peak,.032f,new("b57043"));
+            }
+            if (i != 0) _m.Ball(At(x,2.65f,5.309f),Vector3.One*.048f,Ink,2);
+        }
+        for (int i = 0; i < 8; i++)
+        {
+            float angle = i*Mathf.Tau/8;
+            _m.Ball(At(21.34f+.067f*Mathf.Cos(angle),2.65f+.067f*Mathf.Sin(angle),5.297f),Vector3.One*.055f,Gold,2);
+        }
+        _m.Ball(At(21.34f,2.65f,5.277f),Vector3.One*.089f,Gold,2);
         Part(21.34f, 2.93f, 5.35f, 3.08f, .13f, .78f, Wood);
         Part(21.34f, 3.04f, 5.35f, 3.19f, .09f, .88f, Red, Finish.Tile);
         foreach (float x in new[] { 20.05f, 22.62f })

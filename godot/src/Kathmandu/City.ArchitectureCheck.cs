@@ -71,6 +71,15 @@ public partial class City
         Path("east stair", 104, i => summit + P(36-i*.25f,0), true);
         Path("hill gallery", 144, i => summit + Vector3.Right.Rotated(Vector3.Up,-i*Mathf.Tau/144)*9.15f,true);
         Path("Boudha ring", 240, i => Stupa + Vector3.Right.Rotated(Vector3.Up,-i*Mathf.Tau/240)*BoudhaPlan.Kora,false);
+        // Annapurna faces north. Its lamp table is 4.2 metres out from the
+        // sanctuary. Check the actual emission site, including the ground pad.
+        var temple = Ason + Asan.Plan.Annapurna;
+        var lamps = temple + P(0,-4.2f) + Vector3.Up * (_valley.Grade.Height(temple) + 1);
+        float error = _valley.Asan.Smoke.Min(at => at.DistanceTo(lamps));
+        var votive = GetNodeOrNull<OmniLight3D>("CourtVotive");
+        GD.Print($"KTM ARCH lamp smoke error={error:F3} m courtyard light={votive?.Position}");
+        if (error > .1f || votive is null || votive.LightEnergy <= 0 || !votive.Visible)
+            throw new InvalidOperationException("Missing court light or misplaced Annapurna smoke");
         GD.Print($"KTM ARCH routes={Places.Length} east_stair=clear hill_gallery=clear boudha_ring=clear");
     }
 
@@ -94,6 +103,18 @@ public partial class City
         if (!PrepareStairWalk()) throw new InvalidOperationException("Stair visit");
         CheckPublicRoutes();
         var day = _valley.Day;
+        if (OS.GetEnvironment("EVEREST_KTM_COURT_SOUND") == "1")
+        {
+            day.SkipHours(4);
+            await CheckOldTown(recordCourt: true);
+            // Movie Writer mixes once per draw. Let the last playing streams
+            // drain after the scene releases them, before closing the recording.
+            var tree = GetTree();
+            QueueFree();
+            for (int i = 0; i < 12; ++i) await tree.ToSignal(tree, SceneTree.SignalName.ProcessFrame);
+            tree.Quit();
+            return;
+        }
         _hud.Visible = false;
         var lens = new Camera3D { Near = _camera.Near, Far = _camera.Far, Fov = _camera.Fov };
         AddChild(lens);
@@ -104,7 +125,17 @@ public partial class City
 
         async Task Shot(string name, Vector3 p, float yaw, float pitch, float height = 1.65f)
         {
-            // Keep the player nearby for the normal shop, street and weather updates.
+            // The fixed survey lens sits inside the standing traveller, without
+            // the walking camera's forward offset. Keep the nearby simulation
+            // and restore the model before any player-eye checks.
+            bool away = _traveller.Away;
+            _traveller.Away = true;
+            try { await FixedView(name, p, yaw, pitch, height); }
+            finally { _traveller.Away = away; }
+        }
+
+        async Task FixedView(string name, Vector3 p, float yaw, float pitch, float height)
+        {
             // A fixed lens avoids foot bob and preserves the exact night/outage match.
             _feet.Velocity = Vector3.Zero;
             var ground = p + Vector3.Up * _valley.Grade.Height(p);
@@ -122,6 +153,7 @@ public partial class City
             ulong middle = Time.GetTicksUsec();
             await Draw();
             ulong end = Time.GetTicksUsec();
+            if (!lens.Current || _traveller.Visible) throw new InvalidOperationException($"Obstructed survey lens at {name}");
             long calls = (long)RenderingServer.GetRenderingInfo(Info.TotalDrawCallsInFrame);
             long primitives = (long)RenderingServer.GetRenderingInfo(Info.TotalPrimitivesInFrame);
             using var image = GetViewport().GetTexture().GetImage();
@@ -184,6 +216,7 @@ public partial class City
         // Keep a short continuous frame sequence in addition to the survey.
         // Walk from the landing past the flags with the actual first-person camera.
         _camera.MakeCurrent();
+        if (!_traveller.Visible) throw new InvalidOperationException("Traveller missing from landing walk");
         _yaw = Mathf.Pi/2;
         _pitch = .29f;
         _feet.Velocity = Vector3.Zero;
@@ -219,6 +252,9 @@ public partial class City
         lens.MakeCurrent();
         day.Advance((float)((19.1 - day.LocalHour) * 300));
         await ThamelView("thamel-night");
+        var wick = GetNode<OmniLight3D>("CourtVotive").Position;
+        var turn = Valley.Market(22.36f,16.9f);
+        await Shot("votive-night", turn, Towards(turn,wick), -.14f);
         await Shot("closed-flowers", Valley.Market(16,0), Towards(Valley.Market(16,0),Valley.Market(14,-5)), -.04f);
         if (day.Outage || day.Daylight > 0) throw new InvalidOperationException("Expected a powered night");
         day.Advance(14 * 5); // 19:20, inside the day-zero outage.
