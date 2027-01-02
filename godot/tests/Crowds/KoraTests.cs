@@ -114,6 +114,49 @@ public class KoraTests(ITestOutputHelper output)
     }
 
     [Fact]
+    public void AWalkerInTheSquareIsVisibleThroughEachNarrowPassage()
+    {
+        var kora = new Kora(9);
+        Assert.Equal(4, BoudhaHouses.Alleys.Length);
+        foreach (var way in BoudhaHouses.Alleys)
+        {
+            var axis = new Vector2(MathF.Sin(way.Bearing), MathF.Cos(way.Bearing));
+            Vector2 outside = axis * (BoudhaPlan.Backs + 1), inside = axis * BoudhaPlan.Kora;
+            kora.Step(Dt, outside, 480);
+            Assert.True(kora.Seen(inside), $"Looking into the square at {way.Bearing}");
+            kora.Step(Dt, inside, 480);
+            Assert.True(kora.Seen(outside), $"Looking back at {way.Bearing}");
+        }
+    }
+
+    [Fact]
+    public void SkippingToRushHourDoesNotScatterNewPeopleAcrossTheSquare()
+    {
+        var kora = new Kora(31) { Overlook = at => at.Y < -60 };
+        kora.Step(Dt, Door, 720);
+        Assert.True(kora.Seen(new(0, -86)));
+        Assert.False(kora.Seen(new(0, -54)));
+        var before = kora.Souls.Where(s => s.Party.Here).ToDictionary(s => s.Id, s => s.At);
+        kora.Step(Dt, Door, 1050);
+        foreach (var (id, at) in before)
+            Assert.True(kora.Souls[id].Party.Here && Vector2.Distance(kora.Souls[id].At, at) < .1f);
+        int arrivals = 0;
+        for (int tick = 0; tick < 300; tick++)
+        {
+            kora.Step(Dt, Door, 1050);
+            foreach (var s in kora.Souls)
+            {
+                if (!s.Party.Here || !before.TryAdd(s.Id, s.At)) continue;
+                Assert.Equal(Stage.Come, s.Party.Stage);
+                Assert.True(BoudhaPlan.OnLane(s.At.X, s.At.Y, 0));
+                Assert.False(kora.Seen(s.At));
+                arrivals++;
+            }
+        }
+        Assert.True(arrivals > 0);
+    }
+
+    [Fact]
     public void NobodyComesOrGoesBeforeThePlayersEyes()
     {
         // Down the southern lane, where most would come from, and then by the northern one.

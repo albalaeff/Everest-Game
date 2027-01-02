@@ -268,7 +268,20 @@ internal static class BoudhaHouses
 
     /// <summary>A narrow way out between two houses: the bearing of its middle, how wide it is between their corners, and how much
     /// the walls on its left and right, seen from the stupa, open for every metre it goes back.</summary>
-    internal readonly record struct Passage(float Bearing, float Wide, float Left, float Right);
+    internal readonly record struct Passage(float Bearing, float Wide, float Left, float Right)
+    {
+        public float LeftEdge(float depth) => -Wide / 2 - Left * MathF.Max(0, depth - .14f);
+        public float RightEdge(float depth) => Wide / 2 + Right * MathF.Max(0, depth - .14f);
+
+        internal bool Contains(float x, float z, float margin)
+        {
+            var (sin, cos) = MathF.SinCos(Bearing);
+            float depth = x * sin + z * cos - Fronts;
+            float across = z * sin - x * cos;
+            return depth >= -margin && depth <= Deep + margin &&
+                across >= LeftEdge(depth) - margin && across <= RightEdge(depth) + margin;
+        }
+    }
     internal static readonly Passage[] Alleys = [.. Enumerable.Range(0, All.Length).Where(i => Next(i, -1) == Adjoining.Alley).Select(Between)];
 
     private static Passage Between(int house)

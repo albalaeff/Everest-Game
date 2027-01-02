@@ -329,7 +329,7 @@ internal sealed partial class Visitors
     };
 
     // Of all that would do, what nobody near them wears.
-    private Look Choose(Guest g)
+    private Look Choose(Guest g, bool initial = false)
     {
         Look? best = null;
         float most = float.MinValue;
@@ -340,7 +340,7 @@ internal sealed partial class Visitors
                 float suits = pass == 0 ? Suits(g.Soul.Party.Caller, look) : 1;
                 if (suits <= 0) continue;
                 float near = 45;
-                foreach (var o in _guests)
+                foreach (var o in initial ? Array.Empty<Guest>() : _guests)
                 {
                     if (!o.About || o == g || o.Look is null || o.Look.Rig != look.Rig) continue;
                     // Nobody comes with a double, nor with somebody of the same face.
@@ -356,7 +356,7 @@ internal sealed partial class Visitors
     private void Dress(Guest g, Look look)
     {
         var pass = g.Soul.Pass;
-        (g.Look, g.Index, g.Passer) = (look, -1, pass);
+        (g.Look, g.Index, g.Passer, g.Detail) = (look, -1, pass, -1);
         (g.Dye, g.Size, g.Seed) = (look.Dyes[_dice.Next(look.Dyes.Length)], look.Size * (.955f + .09f * Any()), Troupe.Tone(look, Any()));
         (pass.Open, pass.Temper, pass.Build) = (!look.Rig.Woman, .8f + .4f * Any(), look.Room(g.Size));
         Mouths.Give(pass, look, Any());
@@ -371,7 +371,7 @@ internal sealed partial class Visitors
         int changed = 0;
         foreach (var g in _guests)
         {
-            if (!g.About || g.Live is not null || changed > 2 || _kora!.Seen(g.Soul.At)) continue;
+            if (!g.About || g.Live is not null || changed > 2 || _troupe.Watched(g.Here) || _kora!.Seen(g.Soul.At)) continue;
             _by.Clear();
             _kora.Near(g.Soul.At, 16, _by);
             if (!_by.Exists(s => s != g.Soul && _guests[s.Id].Look is var look && (look == g.Look || look.Rig == g.Look.Rig && (s.At - g.Soul.At).LengthSquared() < 49))) continue;

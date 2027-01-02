@@ -54,7 +54,6 @@ internal sealed class ValleySky
     {
         _day = day;
         _view = root.GetViewport();
-        _sky.SetShaderParameter("valley_light_steps", graphics.ShadowSplits >= 4 ? 6 : graphics.ShadowSplits >= 2 ? 4 : 3);
         // The cloud deck and high cirrus use the same noise channels as Everest's weather.
         ReliefNoise = new CloudNoise(256, 738);
         using var image = Image.CreateFromData(256, 256, false, Image.Format.Rgba8, ReliefNoise.Rgba8());
@@ -83,14 +82,10 @@ internal sealed class ValleySky
         {
             Name = "ValleyLight",
             SkyMode = DirectionalLight3D.SkyModeEnum.LightOnly,
-            ShadowEnabled = graphics.ShadowSplits > 0,
-            DirectionalShadowMode = graphics.ShadowSplits >= 4 ? DirectionalLight3D.ShadowMode.Parallel4Splits :
-                graphics.ShadowSplits == 2 ? DirectionalLight3D.ShadowMode.Parallel2Splits : DirectionalLight3D.ShadowMode.Orthogonal,
-            DirectionalShadowMaxDistance = (float)graphics.ShadowDistance,
-            ShadowBias = (float)graphics.ShadowBias,
             DirectionalShadowBlendSplits = true,
             ShadowNormalBias = 1.3f
         };
+        SetShadows(graphics);
         _peaks = new MeshInstance3D
         {
             Name = "Himalaya", Mesh = Himalaya(ReliefNoise), MaterialOverride = _snow,
@@ -109,6 +104,16 @@ internal sealed class ValleySky
         Drift(0);
         Apply();
         _air.TonemapExposure = _openExposure;
+    }
+
+    internal void SetShadows(Graphics graphics)
+    {
+        _sky.SetShaderParameter("valley_light_steps", graphics.ShadowSplits >= 4 ? 6 : graphics.ShadowSplits >= 2 ? 4 : 3);
+        _sun.ShadowEnabled = graphics.ShadowSplits > 0;
+        _sun.DirectionalShadowMode = graphics.ShadowSplits >= 4 ? DirectionalLight3D.ShadowMode.Parallel4Splits :
+            graphics.ShadowSplits == 2 ? DirectionalLight3D.ShadowMode.Parallel2Splits : DirectionalLight3D.ShadowMode.Orthogonal;
+        _sun.DirectionalShadowMaxDistance = (float)graphics.ShadowDistance;
+        _sun.ShadowBias = (float)graphics.ShadowBias;
     }
 
     // The rotated fields in valley_clouds.gdshaderinc meet again at 16

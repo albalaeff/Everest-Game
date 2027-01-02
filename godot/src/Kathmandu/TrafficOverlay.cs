@@ -52,10 +52,13 @@ internal sealed partial class TrafficOverlay : Control
     internal void Toggle()
     {
         _enabled = !_enabled;
-        Display(HudVisibility.Shown);
+        Refresh();
     }
 
-    private void Display(bool shown) => Visible = _drawn.Visible = shown && _enabled;
+    // Keep diagnostics out of the pause menu, even if Settings restores the HUD there.
+    internal void Refresh() => Display(HudVisibility.Shown);
+
+    private void Display(bool shown) => Visible = _drawn.Visible = shown && _enabled && !GetTree().Paused;
 
     private Vector3 On(Flat p, float up = .08f)
     {

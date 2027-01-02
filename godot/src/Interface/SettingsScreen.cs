@@ -6,7 +6,7 @@ namespace Everest.Interface;
 
 /// <summary>
 /// The settings (#406), from the main menu and from the pause alike: the language, each named in
-/// itself, the screen mode, the FPS counter and the graphics, on a screen of
+/// itself, the screen mode, the FPS counter, HUD visibility and the graphics, on a screen of
 /// their own (<see cref="GraphicsScreen"/>). A choice takes hold at once, and is kept for the next game.
 /// </summary>
 public sealed partial class SettingsScreen : Screen
@@ -41,9 +41,10 @@ public sealed partial class SettingsScreen : Screen
         graphics.FocusExited += Host.Hint;
 
         var counter = Host.Counter;
+        string[] offOn = [Words.Screens.Say("off"), Words.Screens.Say("on")];
         var fps = new ChoiceRow { Key = "fps" }.Say(
             Words.Screens.Say("fps"),
-            [Words.Screens.Say("fps.off"), Words.Screens.Say("fps.on")],
+            offOn,
             counter.Visible ? 1 : 0,
             choice => counter.SetEnabled(choice == 1));
         lines.AddChild(fps);
@@ -51,6 +52,12 @@ public sealed partial class SettingsScreen : Screen
         void Sync() => fps.ShowChosen(counter.Visible ? 1 : 0);
         counter.VisibilityChanged += Sync;
         fps.TreeExiting += () => counter.VisibilityChanged -= Sync;
+
+        lines.AddChild(new ChoiceRow { Key = "hide-hud" }.Say(
+            Words.Screens.Say("hide-hud"),
+            offOn,
+            HudVisibility.Shown ? 0 : 1,
+            choice => HudVisibility.SetShown(choice == 0)));
 
         Gap(GameTheme.GapSmall);
         var back = Group(GameTheme.Lines);

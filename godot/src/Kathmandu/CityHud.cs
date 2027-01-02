@@ -16,7 +16,8 @@ public partial class CityHud : Node2D
     private float _scale, _width, _rowY;
     private Vector2? _mapPointer;
     private float Row => Game.Panel == Page.Map ? 414f / Places.Length : 45;
-    public int Count => Game.Panel switch { Page.Pause => Game.CanVisitSquare ? 4 : 3, Page.Journal => Notes.Length, Page.Map => Places.Length, Page.Checkout => Game.Shop!.Stock.Length, _ => 1 };
+    internal int SettingsRow => Game.CanVisitSquare ? 4 : 3;
+    public int Count => Game.Panel switch { Page.Pause => SettingsRow + 1, Page.Journal => Notes.Length, Page.Map => Places.Length, Page.Checkout => Game.Shop!.Stock.Length, _ => 1 };
 
     private void Text(string text, float x, float y, int size, Color color, bool title = false) =>
         DrawString(title ? _display : _font, new(x, y), text, HorizontalAlignment.Left, -1, size, color);
@@ -195,11 +196,11 @@ public partial class CityHud : Node2D
                 }
             }
             string help = Game.AtDoor ? (Game.WalksUp ? "W A S D   Stay on foot     C   Camera     Esc   Pause" : "C   Camera     Esc   Pause") :
-                Game.Driving ? "W / S   Drive & brake     A / D   Steer     C   Camera     Space   Handbrake     H   Horn     R   Recover" :
+                Game.Driving ? "W / S   Drive & brake     A / D   Steer     C   Camera     Space   Handbrake     H   Horn     R   Recover     Esc   Pause" :
                 Game.Loading ? "E   Continue     C   Camera     Backspace   Cancel loading     Esc   Pause" :
                 Game.GreetingRudi ? "G   Release     W A S D   Walk away     C   Camera     Esc   Pause" :
-                !trip.Stowed ? "W A S D   Walk     Mouse   Look     C   Suitcase view     Shift   Run     G   Reach out to Rudi     I   Supplies     Esc   Locations" :
-                "WASD   Move    Ctrl   Walk    Shift   Run    Space   Jump / Vault    C   View    G   Rudi    I   Supplies    J   Journal    Esc   Locations";
+                !trip.Stowed ? "W A S D   Walk     Mouse   Look     C   Suitcase view     Shift   Run     G   Reach out to Rudi     I   Supplies     Esc   Pause" :
+                "WASD   Move    Ctrl   Walk    Shift   Run    Space   Jump / Vault    C   View    G   Rudi    I   Supplies    J   Journal    Esc   Pause";
             if (Game.Delivery == 1 && !Game.Driving)
             {
                 Rect(_width - 348, 25, 322, 58, _dark);
@@ -219,12 +220,15 @@ public partial class CityHud : Node2D
         else
         {
             bool map = Game.Panel == Page.Map;
+            var pause = Game.Panel == Page.Pause
+                ? Words.In(Settings.Load().Language ?? Core.Language.OfLocale(OS.GetLocale())).Screens
+                : null;
             Rect(0, 0, _width, Math.Max(720, size.Y / _scale), new("08152270"));
             Rect(30, 40, map ? _width - 60 : 520, 635, _dark);
             Text("EVEREST     /     NEPAL      +      01", 60, 89, 15, _ice, true);
             var heading = Game.Panel switch
             {
-                Page.Pause => "Locations",
+                Page.Pause => pause!.Say("paused"),
                 Page.Map => "Kathmandu",
                 Page.Passport => "Passport control",
                 Page.Bag => "Expedition supplies",
@@ -251,12 +255,13 @@ public partial class CityHud : Node2D
                 _rowY = 454;
                 lines = ["Present passport for inspection"];
             }
-            else if (Game.Panel == Page.Pause)
+            else if (pause is not null)
             {
-                Text("Your purchases are saved for the next new climb.", 60, 191, 16, _ice);
-                Text("F4    Show or hide the HUD during play", 60, 596, 16, _ice);
-                lines = ["Resume Kathmandu", "Everest   /   Mountain menu", Game.Driving ? "Recover vehicle" : "Return to arrivals"];
-                if (Game.CanVisitSquare) lines = [..lines, "Old city walk   /   Durbar Square"];
+                Text(pause.Say("city.saved"), 60, 191, 16, _ice);
+                Text(pause.Say("city.hud"), 60, 596, 16, _ice);
+                lines = [pause.Say("city.resume"), pause.Say("city.mountain"), pause.Say(Game.Driving ? "city.recover" : "city.arrivals")];
+                if (Game.CanVisitSquare) lines = [..lines, pause.Say("city.square")];
+                lines = [..lines, pause.Say("settings")];
             }
             else
             {
@@ -282,7 +287,7 @@ public partial class CityHud : Node2D
                 if (i == Game.Selection) { Rect(56, y, 443, Row - 2, new("30404a")); Rect(56, y, 3, Row - 2, _orange); }
                 Text(lines[i], 72, y + (map ? 17 : 29), map ? 17 : 20, i == Game.Selection ? _orange : _white, true);
             }
-            Text("↑ ↓    Choose       Enter    Select       Esc    Back", 60, 637, 16, _ice);
+            Text(pause?.Say("city.keys") ?? "↑ ↓    Choose       Enter    Select       Esc    Back", 60, 637, 16, _ice);
         }
         if (Game.Toast > 0)
         {
