@@ -9,11 +9,22 @@ Jost and Inter are variable fonts with Latin and Cyrillic, under the SIL Open Fo
   14 to 32, © 2020 The Inter Project Authors (Rasmus Andersson): the screens' smaller words and
   hints (#406).
 
+## Instrument glass
+
+Roboto and Roboto Mono are unmodified variable fonts from
+[Google Fonts at d50d12f1](https://github.com/google/fonts/tree/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl)
+under the SIL Open Font License 1.1 in the adjacent `-OFL.txt` files.
+The meter, GPS watch and tracker display use `roboto/Roboto[wdth,wght].ttf`
+at widths 75, 88 and 100. The radio uses `robotomono/RobotoMono[wght].ttf`.
+The original segmented digits and the player's HUD and menus are independent.
+
 ## Kathmandu sign painting
 
 [kt_signs.svg](../textures/kt_signs.svg) contains original marks and lettering shaped
 with HarfBuzz and converted to vector outlines. No additional font files are required.
-The Latin and Devanagari lettering uses Jost and Inter above and these SIL Open Font
+The pharmacy, photo studio, oxygen supplier and travel offices use outlines
+of Overpass, Archivo Black, Mukta and Khand from the same Google Fonts revision
+as the instruments. The other Latin and Devanagari lettering uses Jost and these SIL Open Font
 License families from [Google Fonts](https://github.com/google/fonts/tree/ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9/ofl).
 
 - Alfa Slab One, Anton, Baloo 2, Bebas Neue, Berkshire Swash, Bree Serif, Cinzel,
