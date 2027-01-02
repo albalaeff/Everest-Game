@@ -62,22 +62,7 @@ jobs:
           foreach ($probe in 'rooms','street') {
             $log = "$env:RUNNER_TEMP/$probe.log"
             & $env:GODOT --headless --path . --script "res://tools/check-shop-$probe.gd" 2>&1 | Tee-Object -FilePath $log
-            if ($LASTEXITCODE -or (Select-String -Quiet -Path $log -Pattern '^(SCRIPT |SHADER )?ERROR:') -or !(Select-String -Quiet -Path $log -Pattern '^(ROOM CHECK layouts=63 .*|SHOP STREET visited=24 )failures=0 the shop street on the Windows mobile renderer
-        timeout-minutes: 15
-        run: |
-          $dir = (New-Item -ItemType Directory "$env:RUNNER_TEMP/profile").FullName
-          $log = Join-Path $dir profile.log
-          & $env:GODOT --path . --display-driver windows --rendering-method mobile --rendering-driver d3d12 --audio-driver Dummy --windowed --resolution 960x540 --fixed-fps 60 --script res://tools/profile-shop-street.gd -- "--shop-output=$dir" 2>&1 | Tee-Object -FilePath $log
-          $result = $LASTEXITCODE
-          Write-Host "SHOP EXIT $result"
-          if ($result -or (Select-String -Quiet -Path $log -Pattern '^(SCRIPT |SHADER )?ERROR:') -or !(Select-String -Quiet -Path $log -Pattern '^SHOP PROFILE COMPLETE failures=0$')) { throw "Check shop profile" }
-      - uses: actions/upload-artifact@v7
-        if: always()
-        with:
-          name: shop-profile-${{ env.SUBJECT }}
-          path: ${{ runner.temp }}/profile
-          retention-days: 7
-)) { throw "Failed $probe" }
+            if ($LASTEXITCODE -or (Select-String -Quiet -Path $log -Pattern '^(SCRIPT |SHADER )?ERROR:') -or !(Select-String -Quiet -Path $log -Pattern '^(ROOM CHECK layouts=63 .*|SHOP STREET visited=24 )failures=0$')) { throw "Failed $probe" }
           }
       - name: Draw the shop street on the Windows mobile renderer
         timeout-minutes: 15
