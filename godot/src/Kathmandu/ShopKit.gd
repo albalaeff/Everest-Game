@@ -283,12 +283,18 @@ func flush() -> void:
     _things.clear()
     for here in _heaps.values():
         for key in here:
+            var heaps: Array[MultiMesh] = []
+            var bounds := AABB()
             for level in HEAP_UNTIL.size():
                 var detail := maxi(1,level) if key.y == 2 else level
-                _heap(_greens.Piece(key.x, detail, key.y), here[key], 0. if level == 0 else HEAP_UNTIL[level - 1], HEAP_UNTIL[level])
+                var heap := _heap(_greens.Piece(key.x, detail, key.y), here[key], 0. if level == 0 else HEAP_UNTIL[level - 1], HEAP_UNTIL[level])
+                bounds = heap.get_aabb() if level == 0 else bounds.merge(heap.get_aabb())
+                heaps.append(heap)
+            for heap in heaps:
+                heap.custom_aabb = bounds
     _heaps.clear()
 
-func _heap(mesh: Mesh, places: Array, from: float, to: float) -> void:
+func _heap(mesh: Mesh, places: Array, from: float, to: float) -> MultiMesh:
     var multi := MultiMesh.new()
     multi.transform_format = MultiMesh.TRANSFORM_3D
     multi.use_colors = true
@@ -304,6 +310,7 @@ func _heap(mesh: Mesh, places: Array, from: float, to: float) -> void:
     batch.visibility_range_end = minf(to, _limit)
     batch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
     _parent.add_child(batch)
+    return multi
 
 func _lay(here: Dictionary) -> void:
     var blocks: Array = []

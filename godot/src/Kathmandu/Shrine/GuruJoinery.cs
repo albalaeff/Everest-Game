@@ -200,6 +200,7 @@ internal sealed class GuruJoinery(Node3D building)
             {
                 Instances(_forms[profile], 0, 22);
                 Instances(simpler, 22, reach);
+                Kit.Align(room, 2);
             }
             else Instances(_forms[profile], 0, reach);
         }

@@ -41,8 +41,8 @@ internal sealed class Alleyway
     }
 
     // Where the walls stand so far back.
-    private float Left(float z) => -_way.Wide / 2 - _way.Left * MathF.Max(0, -z - .14f);
-    private float Right(float z) => _way.Wide / 2 + _way.Right * MathF.Max(0, -z - .14f);
+    private float Left(float z) => _way.LeftEdge(-z);
+    private float Right(float z) => _way.RightEdge(-z);
     private Vector3 At(float x, float y, float z) => _origin + _turn * new Vector3(x, y, z);
 
     private void Put(Part part, float x, float y, float z, Vector3 size, Color first, Color second, int reach = HouseParts.Street, float turn = 0, float shade = 1, Skin skin = Skin.Plaster, float? seed = null) =>

@@ -100,6 +100,8 @@ internal sealed partial class Kora
     private const int Slices = 96;
     private readonly List<Other> _others = [];
     private Vector2 _eye;
+    // An elevated lens can see over the walls used in the street-level plan.
+    internal Func<Vector2, bool>? Overlook { get; set; }
     private float _minute, _rain, _coming;
     private int _here;
 
@@ -172,7 +174,10 @@ internal sealed partial class Kora
     /// own coming through people is in <paramref name="press"/>, for the ones who are <paramref name="near"/>.</summary>
     internal void Step(float dt, Vector2 eye, float minute, float rain = 0, Press? press = null, IReadOnlyList<Passer>? near = null)
     {
-        bool jumped = _here == 0 || Abs((minute - _minute + 720) % 1440 - 720) > 20;
+        // While the square is visible even a clock skip must use the lanes.
+        const float beyond = SightRange + BoudhaPlan.LaneEnd + 4;
+        float elapsed = Abs(minute - _minute);
+        bool jumped = _here == 0 || eye.LengthSquared() > beyond * beyond && Min(elapsed, 1440 - elapsed) > 20;
         (_eye, _minute, _rain) = (eye, minute, rain);
         if (jumped) Begin();
         foreach (var slice in _near) slice.Clear();
@@ -291,22 +296,27 @@ internal sealed partial class Kora
     private void Arrive()
     {
         if (Next() is not { } party) return;
-        int first = _dice.Next(4);
+        int first = _dice.Next(5) % 4;
         for (int i = 0; i < 4; i++)
         {
             // Most come from the main road in the south.
-            var lane = Lanes[(first + i) % 5 % 4];
+            var lane = Lanes[(first + i) % 4];
             var side = Body.LeftOf(-lane);
             var from = lane * Far + side * Keep;
-            if (Seen(from) || _souls.Exists(o => o.Party.Here && (o.At - from).LengthSquared() < 9)) continue;
+            Vector2 Entry(Soul s)
+            {
+                var (along, across) = Beat(party, s.Place);
+                return from + side * (across * .9f) - lane * along;
+            }
+            if (party.Souls.Any(s => Seen(Entry(s))) ||
+                _souls.Exists(o => o.Party.Here && (o.At - from).LengthSquared() < 9)) continue;
             Settle(party);
             party.Stage = Stage.Come;
             foreach (var s in party.Souls)
             {
                 Forget(s);
-                var (along, out_) = Beat(party, s.Place);
-                var off = side * (out_ * .9f);
-                s.At = from + off - lane * along;
+                s.At = Entry(s);
+                var off = side * (Beat(party, s.Place).Out * .9f);
                 s.Yaw = Body.Heading(-lane);
                 s.Way = [lane * Mouth + side * Keep + off];
             }
@@ -324,7 +334,7 @@ internal sealed partial class Kora
         var to = at - _eye;
         float far = to.Length();
         if (far > SightRange + 4) return false;
-        if (far < 6) return true;
+        if (far < 6 || Overlook?.Invoke(at) == true) return true;
         // Past the middle, behind the wall and what rises there.
         float t = Math.Clamp(-Vector2.Dot(_eye, to) / (far * far), 0, 1);
         if ((_eye + to * t).Length() < BoudhaPlan.Wall - 3) return false;
@@ -338,7 +348,13 @@ internal sealed partial class Kora
             var by = b - a;
             float aa = by.LengthSquared(), ab = Vector2.Dot(a, by), root = Sqrt(Max(0, ab * ab - aa * (a.LengthSquared() - r * r)));
             float s = (root - ab) / aa;
-            if (s is > 0 and < 1 && !BoudhaPlan.OnLane(a.X + by.X * s, a.Y + by.Y * s, .2f)) return false;
+            if (s is <= 0 or >= 1) continue;
+            var point = a + by * s;
+            if (BoudhaPlan.OnLane(point.X, point.Y, .4f)) continue;
+            bool open = false;
+            foreach (var alley in BoudhaHouses.Alleys)
+                if (alley.Contains(point.X, point.Y, .4f)) { open = true; break; }
+            if (!open) return false;
         }
         return true;
     }

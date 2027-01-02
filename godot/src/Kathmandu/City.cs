@@ -566,7 +566,7 @@ public partial class City : Node3D
         }
         _traveller.Blink(dt);
         EaseShot(dt);
-        _valley.Step(dt, GetViewport().GetCamera3D()?.GlobalPosition ?? _camera.Position);
+        _valley.Step(dt, GetViewport().GetCamera3D()?.GlobalPosition ?? _camera.Position, Player);
         if (GetViewport().GetCamera3D() is { } eye)
         {
             _troupe.Clear = (Driving ? _driverView : !_showShoulder) ? 0 : .5f;

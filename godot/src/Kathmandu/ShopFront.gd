@@ -76,6 +76,10 @@ var _table := false
 
 func build(trade_: int, width: float, glazed: bool, look: int, seed_: int, outside := -1., awning := false) -> void:
     arrange(trade_, width, glazed, look, seed_, outside, awning)
+    finish_stock()
+
+# Streamed fronts can spend a frame hidden between layout and submission.
+func finish_stock() -> void:
     k.flush()
 
 # Everything in its place, not yet in the scene: tools/check-shop-fronts.gd looks it over there.
