@@ -300,6 +300,12 @@ func check_local(room: ROOM, trade: String, layout: int) -> void:
     for good in Local.STOCK[trade]:
         check(present.has(good),"Missing %s in %s" % [good,label])
         check(Kit._goods[good].mesh.get_faces().size() >= 7500, "Missing close detail "+good)
+    var expected: Mesh = Kit._goods[Local.sample(trade,layout)+"_fine"].mesh
+    var has_fine := false
+    for child in room._sample.get_children():
+        if child is MultiMeshInstance3D and child.multimesh.mesh == expected:
+            has_fine = true
+    check(has_fine and expected.get_faces().size() >= 30000,"Missing detailed tray model "+label)
     var tray := Kit.new(parent,19.)
     stock.tray(tray,trade,layout)
     var sample: Array = tray.placed()[0]
@@ -308,6 +314,72 @@ func check_local(room: ROOM, trade: String, layout: int) -> void:
     check(AABB(Vector3(-.279,.035,-.21),Vector3(.558,.46,.40)).encloses(sample[1]),"Off tray "+label)
     check(absf(sample[1].position.y-.036)<.0002,"Floating sample "+label)
     print("SHOP LOCAL ",label," items=",goods.size()," sample=",sample[0])
+    parent.free()
+
+# Wide supplier sites have space between the delivery sheet and fuse box.
+func check_reserve(trade: String, layout: int) -> void:
+    var parent := Node3D.new()
+    check(ROOM.Expedition.reserve_width(trade,2.7) == 0., "Rack in a narrow shop")
+    for half in [3.38,4.50]:
+        var width := ROOM.Expedition.reserve_width(trade,half)
+        var kit := ROOM.Kit.new(parent,66.)
+        ROOM.Expedition.new().reserve(kit,trade,layout,width)
+        var all := kit.placed()
+        var goods: Array[AABB] = []
+        for record in all:
+            var item: AABB = record[1]
+            check(item.position.x > 2.04 and item.end.x < half-.48,"Reserve beyond wall "+trade)
+            if record[0] == "":
+                continue
+            var supported := false
+            for other in all:
+                var below: AABB = other[1]
+                if other[0] == "" and absf(below.end.y-item.position.y) < .001:
+                    var foot := item.get_center()
+                    foot.y = item.position.y
+                    supported = supported or below.grow(.001).has_point(foot)
+            check(supported and item.end.y < 1.985,"Reserve off ledge "+trade)
+            for placed in goods:
+                check(not placed.intersects(item),"Overlapping reserve "+trade)
+            goods.append(item)
+        check(goods.size() >= (1 if half < 4. else 3),"Missing reserve "+trade)
+    parent.free()
+
+# Test real package extents including foil seams, custom scaling and yaw. The counter
+# varies with the room width, so check both its narrow and fully stocked ends.
+func check_parcels(trade: String, layout: int) -> void:
+    var label := "%s #%d" % [trade,layout]
+    var parent := Node3D.new()
+    for half in [0.,1.10,2.47]:
+        var kit := ROOM.Kit.new(parent,66.)
+        var space: AABB
+        if half == 0.:
+            ROOM.Parcels.shelf(kit,trade,Vector3.ZERO,layout)
+            space = AABB(Vector3(-.257,-.001,-.21),Vector3(.514,.424,.41))
+        else:
+            ROOM.Parcels.counter(kit,trade,layout,half)
+            space = AABB(Vector3(-half,1.019,-6.17),Vector3(half-.65,.44,.94))
+        var all := kit.placed()
+        var packages: Array[AABB] = []
+        for part in all:
+            var item: AABB = part[1]
+            check(space.encloses(item),"Display outside shelf or till clearance "+label)
+            if part[0] == "":
+                continue
+            var foot := item.get_center()
+            foot.y = item.position.y
+            var supported := false
+            for piece in all:
+                var below: AABB = piece[1]
+                if piece[0] == "" and absf(below.end.y-foot.y) < .001 and below.grow(.001).has_point(foot):
+                    supported = true
+                    break
+            check(supported,"Floating package "+label)
+            for other in packages:
+                check(not item.intersects(other),"Overlapping packages "+label)
+            packages.append(item)
+        var expected := 3 if half == 0. else (2 if half == 1.10 else 11)
+        check(packages.size() == expected,"Wrong package count "+label)
     parent.free()
 
 func check_sample(room: ROOM, label: String) -> void:
@@ -362,12 +434,20 @@ func check_tiers(room: ROOM, label: String) -> void:
 
 # Check the actual mounted prints after the room's stock has streamed in.
 # Signs in the wrong bay can have a perfectly valid crop and still be wrong.
-func check_prints(room: ROOM, trade: String, layout: int, used: Dictionary) -> void:
+func check_prints(room: ROOM, trade: String, layout: int, used: Dictionary) -> Vector2i:
+    var cost := Vector2i.ZERO
     var slots: Array[int] = []
-    for item in room.find_children("Print*", "MeshInstance3D", true, false):
+    # Sibling copies of a print can have engine-assigned names.
+    for item in room.find_children("*", "MeshInstance3D", true, false):
         var board := item as MeshInstance3D
         var paper := board.mesh as QuadMesh
+        if not paper:
+            continue
         var material := paper.material as ShaderMaterial
+        if not material or material.shader != preload("res://shaders/counter_print.gdshader"):
+            continue
+        cost.x += 2 * (1 + paper.subdivide_width) * (1 + paper.subdivide_depth)
+        cost.y += 1
         var uv: Vector2 = material.get_shader_parameter("tile")
         var slot := int(uv.x + uv.y*4)
         check(uv.x >= 0 and uv.x < 4 and slot >= 5 and slot < 32, "Unknown print in " + trade)
@@ -386,6 +466,7 @@ func check_prints(room: ROOM, trade: String, layout: int, used: Dictionary) -> v
             check(slots.has(9+layout), "Wrong produce banner")
         "trek":
             check(slots.has(12+layout), "Missing fitting room sign")
+    return cost
 
 func _initialize() -> void:
     call_deferred("run")
@@ -401,15 +482,17 @@ func run() -> void:
     var used := {}
     for trade in ROOM.TRADES:
         for layout in 3:
+            check_parcels(trade,layout)
             var room = ROOM.new()
             var anchor: bool = trade in ["trek", "oxygen", "kirana"]
             room.build(trade, layout, 9.0 if anchor else 5.4, anchor)
             root.add_child(room)
             room.visit(Vector3(0, 1.63, -2.0), 0.1)
-            check_prints(room,trade,layout,used)
-            var tris := 0
+            var prints := check_prints(room,trade,layout,used)
+            var tris := prints.x
             var instances := 0
-            var batches := 0
+            var batches := prints.y
+            var parcels := 0
             for batch in room.find_children("*", "MultiMeshInstance3D", true, false):
                 if batch.visibility_range_begin > 0.:
                     continue
@@ -417,10 +500,13 @@ func run() -> void:
                 if not room.get_node("Fittings").is_ancestor_of(batch):
                     continue
                 var multi: MultiMesh = batch.multimesh
+                if multi.mesh == ROOM.Kit._goods["folded_carton"].mesh or multi.mesh == ROOM.Kit._goods["gusset_pouch"].mesh:
+                    parcels += multi.instance_count
                 tris += multi.instance_count * (multi.mesh.get_faces().size() / 3)
                 instances += multi.instance_count
             print(trade," #",layout,": ",instances," pieces, ",tris," triangles, ",batches," batches")
             check(instances > 300 and tris < MOST_TRIANGLES, "%s #%d: %d pieces, %d tris" % [trade,layout,instances,tris])
+            check(parcels >= 3, "No printed stock on the shelves of "+trade)
             check(batches < MOST_BATCHES, "%s #%d: %d batches" % [trade,layout,batches])
             peak = maxi(peak, tris)
             check(room.find_children("*","OmniLight3D",true,false).size() == 1, "Light count")
@@ -445,6 +531,7 @@ func run() -> void:
                 if layout == 0:
                     check_counter(trade)
                 check_expedition(room,trade,layout)
+                check_reserve(trade,layout)
                 if ["trek","oxygen","kirana"][layout] != trade:
                     check_showroom(trade,layout)
                 room.paid(600)

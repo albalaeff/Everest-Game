@@ -7,39 +7,57 @@ permissions:
 jobs:
   code:
     runs-on: ubuntu-24.04
-    timeout-minutes: 9
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: 601365e7376c1e9060786f50f634c9b41914ad5c
+          ref: b928f64d804c8ad9fb1a12c3fbce4d25a909df1a
           path: scene
           persist-credentials: false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: 548723676e0ffc7385166858d28d2cfc287a2d8a
+          ref: 1739eb4606894fe3628e64226aa4c2b19a53015e
           path: shop
           persist-credentials: false
           sparse-checkout: |
             godot/src/Kathmandu
+            godot/shaders
+            godot/goods
       - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: "10.0.x"
       - name: Assemble the same source files for quick diagnosis
         run: |
-          cp shop/godot/src/Kathmandu/{ShopInteriors.cs,Frontage.cs,ShopShutter.gd,Valley.cs,Valley.Houses.cs} scene/godot/src/Kathmandu/
+          cp shop/godot/src/Kathmandu/ShopParcels.gd* scene/godot/src/Kathmandu/
+          cp shop/godot/goods/ValleyGoods.glb scene/godot/goods/
+          cp shop/godot/shaders/{shop_far.gdshader,shop_goods.gdshader,shop_sheets.gdshaderinc} scene/godot/shaders/
+          git -C shop show HEAD:godot/textures/shop_parcels.jpg.import > scene/godot/textures/shop_parcels.jpg.import
           cp -r .github/Candidate/godot/* scene/godot/
-          cp .github/Press/*.py scene/godot/tools/
+          cp .github/Press/{counter_print,reletter}.py scene/godot/tools/
+          cp .github/Press/labels.py scene/godot/tools/goods/
           cp godot/tests/{PhysicalLetteringTests,InstrumentFontTests}.cs scene/godot/tests/
           cp .github/SignViews.cs scene/godot/src/Kathmandu/City.SignViews.cs
           sed -i 's/CallDeferred(nameof(CheckCity))/CallDeferred(nameof(CheckSigns))/g' scene/godot/src/Kathmandu/City.cs
           python3 -m venv "$RUNNER_TEMP/draw"
           source "$RUNNER_TEMP/draw/bin/activate"
-          pip install fonttools==4.59.2 uharfbuzz==0.51.0
+          pip install pillow==11.3.0 ruff fonttools==4.59.2 uharfbuzz==0.51.0
           python scene/godot/tools/counter_print.py
           python scene/godot/tools/reletter.py
+          ruff format scene/godot/tools/goods/labels.py
+          ruff check scene/godot/tools/goods/labels.py
+          python scene/godot/tools/goods/labels.py scene/godot/textures/shop_parcels.jpg
+          python -c "from PIL import Image; p=Image.open('scene/godot/textures/shop_parcels.jpg'); p.thumbnail((1864,1792)); p.save('stock.png')"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: packets
+          retention-days: 6
+          path: |
+            scene/godot/tools/goods/labels.py
+            scene/godot/textures/shop_parcels.jpg
+            stock.png
       - name: Compile the visit without rendering
         working-directory: scene/godot
         run: dotnet build Everest.csproj -c Debug --nologo -warnaserror
@@ -47,3 +65,19 @@ jobs:
         if: always()
         working-directory: scene/godot
         run: dotnet test tests/Everest.Tests.csproj --filter "FullyQualifiedName~PhysicalLetteringTests|FullyQualifiedName~InstrumentFontTests|FullyQualifiedName~ShopSignTests|FullyQualifiedName~WayfindingTests"
+
+      - name: Import and verify every combined layout against the shop budget
+        working-directory: scene/godot
+        run: |
+          url=https://github.com/godotengine/godot/releases/download/4.8-stable
+          editor=Godot_v4.8-stable_mono_linux_x86_64.zip
+          cd "$RUNNER_TEMP"
+          curl -fsSL --retry 4 -O "$url/$editor"
+          curl -fsSL --retry 4 -O "$url/SHA512-SUMS.txt"
+          grep -F "  $editor" SHA512-SUMS.txt | sha512sum -c -
+          unzip -q "$editor"
+          godot=$(ls "$RUNNER_TEMP"/Godot_v*_mono_linux_x86_64/Godot_v*_mono_linux.x86_64)
+          cd "$GITHUB_WORKSPACE"/scene/godot
+          "$godot" --headless --path . --import > "$RUNNER_TEMP/import.log"
+          "$godot" --headless --path . --script res://tools/check-shop-rooms.gd 2>&1 | tee "$RUNNER_TEMP/rooms.log"
+          grep -E 'ROOM CHECK layouts=63 .* failures=0' "$RUNNER_TEMP/rooms.log"
