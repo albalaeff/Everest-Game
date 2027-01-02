@@ -58,7 +58,7 @@ func tour():
         var s := -1. if room._layout == 1 else 1.
         var bay: float = s * (room.half_width()-.52)
         if i in [0,1,2,57,58,59,60,61,62]:
-            await close_look(detail,room,Vector3(.23,1.59,-3.69),Vector3(1.16,1.43,-7.16),48.,label+"-reserve")
+            await close_look(detail,room,Vector3(.26,1.59,-3.98),Vector3(1.45,1.48,-7.16),49.,label+"-reserve")
         if i in [42,43,44,45,46,13,14,59]:
             await close_look(detail,room,Vector3(0,1.61,.73),Vector3(0,1.1,-4.35),68.,label+"-entrance")
         if i >= 42 and i <= 56:
@@ -91,12 +91,12 @@ func tour():
             if room._offered or room._slide > .01:
                 fail("Tray return "+label,feet.position)
         elif i not in [0,1,2,57,58,60,61]:
-            await close_look(detail,room,Vector3(-s*.33,1.61,-3.34),Vector3(bay,1.13,-3.37),45.,label+"-bench")
+            await close_look(detail,room,Vector3(-s*.33,1.61,-3.34),Vector3(bay,1.24,-3.37),56.,label+"-bench")
         if i in [43,45,11,12,13,59,62,14,15]:
             var half: float = room.half_width()-1.60
             var amount := clampi(floori((half-.765)/.181),1,6)
             var x: float = -half+.045+amount*.0905
-            await close_look(detail,room,Vector3(x+.21,1.41,-4.74),Vector3(x,1.162,-5.51),48.,label+"-pack")
+            await close_look(detail,room,Vector3(x+.18,1.41,-4.57),Vector3(x,1.162,-5.51),52.,label+"-pack")
         camera.make_current()
         await physics_frame
     detail.queue_free()
@@ -107,6 +107,11 @@ func tour():
     quit(1 if failures else 0)
 
 func close_look(camera: Camera3D, room: Node3D, eye: Vector3, target: Vector3, fov: float, label: String):
+    # The production first-person body hides the head. Move only its visual
+    # out of the detached camera's shots and restore it before any input.
+    var body := current_scene.get_node("Traveller") as Node3D
+    var was_visible := body.visible
+    body.visible = false
     camera.fov = fov
     camera.global_position = room.to_global(eye)
     camera.look_at(room.to_global(target),Vector3.UP)
@@ -116,7 +121,10 @@ func close_look(camera: Camera3D, room: Node3D, eye: Vector3, target: Vector3, f
         await process_frame
     if root.get_camera_3d() != camera:
         fail("Camera changed",feet.position)
+    if body.visible:
+        fail("Player obscures detached camera",feet.position)
     await shot(room,label)
+    body.visible = was_visible
 
 func look(room: Node3D, angle: float, pitch: float):
     var camera := root.get_camera_3d()
