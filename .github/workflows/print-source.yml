@@ -1,0 +1,49 @@
+name: Lettering source and import checks
+on:
+  push:
+    branches: [qa/933-source]
+permissions:
+  contents: read
+jobs:
+  code:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 9
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 601365e7376c1e9060786f50f634c9b41914ad5c
+          path: scene
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 548723676e0ffc7385166858d28d2cfc287a2d8a
+          path: shop
+          persist-credentials: false
+          sparse-checkout: |
+            godot/src/Kathmandu
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: "10.0.x"
+      - name: Assemble the same source files for quick diagnosis
+        run: |
+          cp shop/godot/src/Kathmandu/{ShopInteriors.cs,Frontage.cs,ShopShutter.gd,Valley.cs,Valley.Houses.cs} scene/godot/src/Kathmandu/
+          cp -r .github/Candidate/godot/* scene/godot/
+          cp .github/Press/*.py scene/godot/tools/
+          cp godot/tests/{PhysicalLetteringTests,InstrumentFontTests}.cs scene/godot/tests/
+          cp .github/SignViews.cs scene/godot/src/Kathmandu/City.SignViews.cs
+          sed -i 's/CallDeferred(nameof(CheckCity))/CallDeferred(nameof(CheckSigns))/g' scene/godot/src/Kathmandu/City.cs
+          python3 -m venv "$RUNNER_TEMP/draw"
+          source "$RUNNER_TEMP/draw/bin/activate"
+          pip install fonttools==4.59.2 uharfbuzz==0.51.0
+          python scene/godot/tools/counter_print.py
+          python scene/godot/tools/reletter.py
+      - name: Compile the visit without rendering
+        working-directory: scene/godot
+        run: dotnet build Everest.csproj -c Debug --nologo -warnaserror
+      - name: Inspect lettering and glyph tests
+        if: always()
+        working-directory: scene/godot
+        run: dotnet test tests/Everest.Tests.csproj --filter "FullyQualifiedName~PhysicalLetteringTests|FullyQualifiedName~InstrumentFontTests|FullyQualifiedName~ShopSignTests|FullyQualifiedName~WayfindingTests"
