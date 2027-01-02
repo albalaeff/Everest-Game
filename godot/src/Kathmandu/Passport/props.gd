@@ -151,7 +151,10 @@ func computer(stage: Node3D) -> void:
 	status = Label3D.new()
 	status.position = Vector3(1.052,1.63,-.795)
 	status.rotation.y = -PI/2
-	status.font_size = 60
+	status.font = preload("res://fonts/Khand.ttf")
+	status.double_sided = false
+	status.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	status.font_size = 72
 	status.pixel_size = .00055
 	status.outline_size = 0
 	status.modulate = Color("acfffd")

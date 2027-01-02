@@ -21,8 +21,7 @@ internal sealed partial class Valley
         _m.Box(p + new Vector3(0,1.43f,-.34f),new(.085f,1.12f,.09f),Wood);
         var sign = p + new Vector3(0,1.85f,-.34f);
         _m.Box(sign,new(1.78f,.43f,.095f),new("20463e"));
-        _m.Sign(sign + P(0,.053f),0,"PARCELS",.21f,White);
-        _m.Sign(sign - P(0,.053f),Mathf.Pi,"PARCELS",.21f,White);
+        _m.Lettering.Parcels(sign + Y(_m.Offset));
         Parcel = new Node3D { Position = p + Y(_m.Offset + 1.074f) };
         _root.AddChild(Parcel);
         void Wrap(Vector3 size, Color tint) => Parcel.AddChild(new MeshInstance3D

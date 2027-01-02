@@ -182,15 +182,33 @@ func rod(a: Vector3, b: Vector3, diameter: float, colour: String, finish := "pai
     var q := Quaternion(Vector3.UP, direction.normalized())
     _piece(2, (a+b)*.5, Vector3(diameter,direction.length(),diameter), colour, finish, Basis(q))
 
-func label(p: Vector3, caption: String, size: float, colour: String, yaw := 0.0) -> Label3D:
+# Painted fascia, handwritten specials, paper tickets and illuminated readouts.
+# Size is the nominal em in metres. Cap the width after shaping entire lines.
+enum Lettering { PAINT, CHALK, TICKET, SCREEN, SERIF }
+
+func label(p: Vector3, caption: String, size: float, colour: String,
+        style := Lettering.PAINT, width := INF) -> Label3D:
     var text := Label3D.new()
-    text.transform = _frame * Transform3D(Basis(Vector3.UP,yaw),p)
+    text.transform = _frame * Transform3D(Basis.IDENTITY,p)
     text.text = caption
-    text.font_size = 56
-    var path := "res://fonts/NotoSansDevanagari.ttf" if caption.unicode_at(0) >= 0x900 else "res://fonts/Inter.ttf"
-    if ResourceLoader.exists(path):
-        text.font = load(path)
-    text.pixel_size = size/52.
+    text.font_size = 88
+    var nepali := caption.unicode_at(0) >= 0x900 and caption.unicode_at(0) <= 0x97f
+    text.language = "ne" if nepali else "en"
+    match style:
+        Lettering.CHALK:
+            text.font = preload("res://fonts/Kalam.ttf")
+        Lettering.SERIF:
+            text.font = preload("res://fonts/Laila.ttf")
+        Lettering.TICKET:
+            text.font = preload("res://fonts/Mukta.ttf")
+        Lettering.SCREEN:
+            text.font = preload("res://fonts/Khand.ttf")
+        _:
+            text.font = preload("res://fonts/YatraOne.ttf") if nepali else preload("res://fonts/Khand.ttf")
+    var ink := text.font.get_multiline_string_size(caption,HORIZONTAL_ALIGNMENT_LEFT,-1,text.font_size)
+    text.pixel_size = minf(size * 1.24 / text.font_size, width / maxf(1., ink.x))
+    text.shaded = style != Lettering.SCREEN
+    text.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
     text.outline_size = 0
     text.modulate = Color(colour)
     text.double_sided = false

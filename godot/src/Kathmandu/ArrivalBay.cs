@@ -16,7 +16,6 @@ internal sealed class ArrivalBay(Node3D root, StreetMesh city)
     private readonly Color _wood = new("925035"), _rosewood = new("582f27"), _bronze = new("c99554"),
         _slate = new("163139"), _dark = new("172129"), _alloy = new("adb4af"), _cream = new("e8dac0"),
         _glow = new("ffd69a"), _linen = new("f6ecd9"), _green = new("40dcac");
-    private const float East = Mathf.Pi / 2;
 
     internal void Build()
     {
@@ -244,15 +243,8 @@ internal sealed class ArrivalBay(Node3D root, StreetMesh city)
         }
         Part(676, 2.721f, z, .41f, .574f, 2.78f, _rosewood, Surface.Rail);
         Part(676.215f, 2.721f, z, .051f, .501f, 2.69f, _dark);
-        Part(676.246f, 2.721f, z + .926f, .028f, .482f, .72f, open ? new("077455") : _slate);
-        city.Sign(new(676.273f, 2.724f, z + .926f), East, $"{lane:00}", .277f, _linen);
-        if (open)
-        {
-            city.Sign(new(676.263f, 2.724f, z - .293f), East, "Open", .213f, _green);
-            Part(676.268f, 2.722f, z - .95f, .032f, .121f, .121f, _green, Surface.Light);
-            Part(676, 2.424f, z, .268f, .024f, 2.33f, _glow, Surface.Light);
-        }
-        else city.Sign(new(676.263f, 2.725f, z - .317f), East, "Closed", .148f, _alloy);
+        city.Lettering.Lane(lane, z);
+        if (open) Part(676, 2.424f, z, .268f, .024f, 2.33f, _glow, Surface.Light);
     }
 
     private void Directory()
@@ -263,10 +255,8 @@ internal sealed class ArrivalBay(Node3D root, StreetMesh city)
         Part(676.328f, 3.048f, 150, .029f, .026f, 23.5f, _bronze, Surface.Metal);
         Part(676.342f, 3.416f, 150.55f, .13f, .784f, 7.23f, _dark);
         Part(676.423f, 3.416f, 150.55f, .045f, .697f, 7.104f, _slate);
-        Part(676.464f, 3.416f, 150.57f, .017f, .393f, .013f, _bronze, Surface.Metal);
-        city.Sign(new(676.461f, 3.414f, 152.02f), East, "अध्यागमन", .32f, _linen);
-        city.Sign(new(676.461f, 3.414f, 148.9f), East, "Passport control", .289f, _linen);
-        // Original folded ridge mark. It repeats in miniature on the service counters.
+        city.Lettering.PassportControl();
+        // Folded ridge inlays on the service counters.
         void Ridge(float x, float y, float z, float scale)
         {
             foreach (int s in new[] { -1, 1 })
@@ -275,7 +265,6 @@ internal sealed class ArrivalBay(Node3D root, StreetMesh city)
                 Part(x, y - .054f * scale, z + s * .063f * scale, .019f, .022f * scale, .173f * scale, _bronze, Surface.Metal, angle: s * .792f);
             }
         }
-        Ridge(676.476f, 3.422f, 153.526f, 1.34f);
         for (int z = 141; z <= 157; z += 4) Ridge(676.659f, .625f, z, .76f);
     }
 
@@ -284,8 +273,7 @@ internal sealed class ArrivalBay(Node3D root, StreetMesh city)
         Part(666.31f, 3.61f, 150, .061f, 1.42f, 4.08f, _rosewood, Surface.Rail);
         Part(666.36f, 3.55f, 150, .061f, .739f, 3.96f, _slate);
         Part(666.38f, 3.048f, 150, .102f, .035f, 4.08f, _glow, Surface.Light);
-        city.Sign(new(666.41f, 3.553f, 150.97f), East, "बाहिर", .258f, _linen);
-        city.Sign(new(666.41f, 3.553f, 149.56f), East, "Exit   ↑", .259f, _linen);
+        city.Lettering.Exit();
         foreach (int side in new[] { -1, 1 })
         {
             float z = 150 + side * 7;

@@ -251,6 +251,21 @@ public partial class City
             if (OS.GetEnvironment("EVEREST_KTM_FACES") == "1") await Portraits();
             var signs = GD.Load<Texture2D>("res://textures/kt_signs.svg");
             Verify(signs.GetWidth() == 4096 && signs.GetHeight() == 2048, "shop artwork imported");
+            foreach (string language in new[] { "ne", "en" })
+            {
+                var name = GetNode<MeshInstance3D>("Terminal_" + language);
+                var box = name.Transform * name.GetAabb();
+                Verify(name.Mesh is TextMesh && name.Basis.Z.X < -.99f &&
+                    box.Position.Y > 5.44f && box.End.Y < 7.915f && box.Size.Y > .58f &&
+                    box.Size.Z > 9 && box.Position.Z > 137.5f && box.End.Z < 162.5f &&
+                    Math.Abs(box.End.X - 656.70f) < .002f, $"raised terminal letters {language} fit the brick fascia");
+            }
+            var cityFace = GetNode<MeshInstance3D>("ToCity");
+            var airportFace = GetNode<MeshInstance3D>("ToAirport");
+            Verify(cityFace.Basis.Z.X > .99f && airportFace.Basis.Z.X < -.99f &&
+                cityFace.Position.X > 583.20f && airportFace.Position.X < 582.80f &&
+                GD.Load<Texture2D>("res://textures/wayfinding.svg").GetSize() == new Vector2(2048, 2048),
+                "outbound and inbound panels clear the gantry and face approaching players");
             await Capture("arrival");
             // Deliver to this node only. Closing the root window would end the probe.
             if (OS.GetEnvironment("EVEREST_KTM_CURSOR") == "1")
