@@ -28,6 +28,24 @@ Pass names to rebuild just those items. The remaining items come from the cache 
 
 Two traps: Godot turns a node whose name ends in `_wheel`, `_col` or another of its [suffixes](https://docs.godotengine.org/en/stable/tutorials/assets_pipeline/importing_3d_scenes/node_type_customization.html) into something else, and the good is gone; and a surface wound the wrong way looks whole from one side, so look at a new good from both.
 
+## Close-up goods in the walk-in shops
+
+The 17 [Valley products](../godot/tools/goods/valley.py) have two cuts. The shopkeeper's tray, a centrepiece on each island and the working bench use the fine cut. The surrounding rows use the shelf cut. Godot builds intermediate distance levels for both. Each cut stands on its own measured footprint. The bake checks that the two envelopes agree within 2 mm.
+
+- Thrown vessels have 128 angular samples on the fine model, with a return into the interior. The raised bands follow a closed periodic curve. Look into the mouth of the karuwa, along the spout of a diyo and down through the top hoop of a lokta lantern.
+- The sel roti rings have a rippled, browned skin. The yomari taper into a curved pinch. The surface of the curd carries individual air bubbles. In the tea bowls, look for separate rolled leaves above the granular base.
+- [Cartons and pouches](../godot/tools/goods/parcels.py) have distinct front and reverse UVs. Cartons have a lap, a tuck flap and a foil seal. Pouches have a recessed base, a crease below the crimp and press lines. The same two-sided artwork wraps around the Ilam caddy.
+- The [print sheet](../godot/tools/goods/labels.py) pairs 24 original fronts with 24 backs. It uses the game's Inter and Noto Sans Devanagari fonts. Keep the order aligned with [ShopParcels.gd](../godot/src/Kathmandu/ShopParcels.gd), including tea at indices 4 and 7. On the sheet, each 512 × 640 panel has its reverse three rows below. The stock number is decorative.
+
+From `godot/tools/goods` on a hosted Linux runner with the dependencies above and Pillow 11.3.0 with RAQM support, run
+
+```sh
+python valley.py ../../goods/ValleyGoods.glb
+python labels.py ../../textures/shop_parcels.jpg
+```
+
+After import, run the [room and street checks](kathmandu-shops.md#6-acceptance-checklist). Look across the counter at the stepped packs from the narrowest layout and check the edges of the tray while it slides. Move back through the 13 m transition and check that the printed facing persists. A customer must still have room to reach the seller.
+
 ## How a shop is filled
 
 [ShopStock.gd](../godot/src/Kathmandu/ShopStock.gd) says which goods, prints and colours each trade has and sets them out: `shelf` fills a 52 cm bay, `feature` a display table and `under` the spare stock on the board below it. `fill` lays straight facings from the front edge back, `pegs` hangs cards on hooks, `rail` hangs clothes. Backed racks in small shop fronts use the front row to show each print and colour. Gaps in a single row reveal a reserve pack set back one place. Open displays keep multiple rows. Selected stacks of groceries and medicine boxes go two deep in both shop fronts and walk-in rooms. The fruit and vegetables are Asan's own (`Asan/Wares.cs`), lent to the shops by `Produce.cs`.

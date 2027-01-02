@@ -186,3 +186,47 @@ func _grain(k: Kit, d: Kit, layout: int) -> void:
             k.rod(Vector3(post,2.32,-.266),Vector3(post,2.32,.078),.021,STEEL,"metal")
         for j in 9:
             stock.put(d,"sachets",Vector3(x+(j-4)*.088,2.32,.078),0,j/2+layout)
+
+# The space to the right of the order sheet varies with the shop house.
+# Keep both the electrical box and the seller's working position clear.
+static func reserve_width(trade: String, half: float) -> float:
+    var width := minf(1.72,half-2.73)
+    return width if width >= .64 and trade in ["trek","oxygen","kirana"] else 0.
+
+static func reserve_centre(width: float) -> Vector3:
+    return Vector3(2.08+width*.5,1.54,-7.504)
+
+func reserve(k: Kit, trade: String, layout: int, width: float) -> void:
+    var p := reserve_centre(width)
+    var inside := width-.088
+    var colour := BLUE if trade=="oxygen" else WALNUT
+    var finish := "metal" if trade=="oxygen" else "wood"
+    k.box(p+Vector3(0,0,-.251),Vector3(width,.984,.064),colour,finish)
+    for side in [-1,1]:
+        k.box(p+Vector3((width-.044)*.5*side,0,0),Vector3(.044,.984,.478),colour,finish)
+    var levels := [1.10,2.032]
+    var line := ["backpack"]
+    if trade == "kirana":
+        levels = [1.10,1.417,1.705,2.032]
+        line = ["jar_big","jar_label","jar_label"]
+    elif trade == "oxygen":
+        levels = [1.10,1.755,2.032]
+        line = ["cylinder","regulator"]
+        for y in [1.22,1.468]:
+            k.box(Vector3(p.x,y,-7.365),Vector3(inside,.039,.022),STEEL,"metal")
+    for row in levels.size():
+        var top := Vector3(p.x,levels[row],p.z)
+        k.box(top+Vector3(0,-.024,.01),Vector3(inside,.048,.459),colour,finish)
+        k.box(top+Vector3(0,-.023,.24),Vector3(inside-.018,.013,.005),"dca85a","brass")
+        if row == line.size():
+            break
+        var good: String = line[row]
+        var size := 1.18 if good=="jar_label" else (1.09 if good=="jar_big" else 1.)
+        var bounds := Kit.bounds(good)
+        var pitch := maxf(bounds.size.x*size+.025,.158)
+        var count := floori(inside/pitch)
+        var centre := bounds.get_center()
+        var foot := Vector3(centre.x,bounds.position.y,centre.z)
+        for i in count:
+            var x := inside*((i+.5)/count-.5)
+            stock.put(k,good,top+Vector3(x,0,0)-foot*size,0,i+row*3+layout,size)
